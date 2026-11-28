@@ -6,6 +6,7 @@ import { z } from 'zod/v4';
 import { bodyInput } from './body.js';
 import { checkInput } from './checks.js';
 import { comboInput } from './combos.js';
+import { contentSearchQuery } from './content-search.js';
 import { exportQuery } from './export.js';
 import { foodInput, searchQuery } from './foods.js';
 import { habitInput } from './habits.js';
@@ -255,6 +256,12 @@ export const operations: Record<string, Operation> = {
     produces: 'text/csv',
   },
 
+  'GET /api/search': {
+    summary:
+      'Search foods, combos, clinic visits, medications, lab results (names and notes only) and day notes for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+    query: contentSearchQuery,
+    status: [200, 400],
+  },
   'GET /api/labs': {
     summary: 'List checkup and blood test results, filtered by test name, one page at a time',
     query: labListQuery,

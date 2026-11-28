@@ -53,7 +53,8 @@ test(
         both.map((r) => r.href),
         ['/labs'],
       );
-      assert.deepEqual((await call('/api/search?q=%25')).data.results, []);
+      // A literal % after the marker matches nothing; as a wildcard it would match the rows above.
+      assert.deepEqual((await call(`/api/search?q=${marker}%25`)).data.results, []);
     });
   },
 );

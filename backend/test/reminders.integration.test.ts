@@ -42,8 +42,7 @@ type Reminder =
       dueOn: string;
       daysLeft: number;
       clinic: string;
-      department: string | null;
-      procedures: string[];
+      treatment: string | null;
     }
   | { kind: 'medication'; id: number; dueOn: string; daysLeft: number; name: string };
 
@@ -92,8 +91,7 @@ test(
       pool,
       async (call) => {
         const dueToday = await visit(call, today, {
-          department: '피부과',
-          procedures: [{ name: '가상시술A' }, { name: '가상시술B' }],
+          treatment: '가상시술A',
         });
         const dueTomorrow = await medicine(call, '1985-11-11');
         // Saved first, yet on the same day the appointment is listed before the medicine.
@@ -116,8 +114,7 @@ test(
             dueOn: today,
             daysLeft: 0,
             clinic: `${tag}의원`,
-            department: '피부과',
-            procedures: ['가상시술A', '가상시술B'],
+            treatment: '가상시술A',
           },
           {
             kind: 'medication',
@@ -132,8 +129,7 @@ test(
             dueOn: '1985-11-17',
             daysLeft: 7,
             clinic: `${tag}의원`,
-            department: null,
-            procedures: [],
+            treatment: null,
           },
           {
             kind: 'medication',

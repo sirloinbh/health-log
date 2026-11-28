@@ -16,7 +16,6 @@ test('the kinds match what the API offers, each once, in the order shown', () =>
     'checks',
     'intake',
     'visits',
-    'procedures',
     'medications',
     'labs',
   ]);

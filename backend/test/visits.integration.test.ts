@@ -35,17 +35,9 @@ type Visit = {
   id: number;
   date: string;
   clinic: string;
-  department: string | null;
-  note: string | null;
-  cost: number | null;
+  reason: string | null;
+  treatment: string | null;
   nextVisitOn: string | null;
-  procedures: {
-    name: string;
-    area: string | null;
-    amount: string | null;
-    cost: number | null;
-    note: string | null;
-  }[];
 };
 
 type Call = Parameters<Parameters<typeof withApi>[1]>[0];
@@ -56,59 +48,45 @@ const create = async (call: Call, body: object) => {
   return data as unknown as Visit;
 };
 
-const proceduresOf = async (id: number) =>
-  (await pool.query('SELECT count(*)::int AS n FROM clinic_procedures WHERE visit_id = $1', [id]))
-    .rows[0].n as number;
-
-test(
-  'a visit is saved with its procedures in order and read back by its day',
-  { skip },
-  async (t) => {
-    t.after(clean);
-    await withApi(pool, async (call) => {
-      const saved = await create(call, {
-        date: '1985-07-02',
-        clinic: `  ${tag}피부과  `,
-        department: '피부과',
-        note: '가상 증상 메모',
-        cost: 12000,
-        nextVisitOn: '1985-07-30',
-        procedures: [
-          { name: `${tag} 레이저`, area: '이마', amount: '1회차', cost: 50000, note: '가상' },
-          { name: `${tag} 보습 관리`, area: '', amount: null },
-        ],
-      });
-      assert.deepEqual(saved, {
-        id: saved.id,
-        date: '1985-07-02',
-        clinic: `${tag}피부과`,
-        department: '피부과',
-        note: '가상 증상 메모',
-        cost: 12000,
-        nextVisitOn: '1985-07-30',
-        procedures: [
-          { name: `${tag} 레이저`, area: '이마', amount: '1회차', cost: 50000, note: '가상' },
-          { name: `${tag} 보습 관리`, area: null, amount: null, cost: null, note: null },
-        ],
-      });
-      const day = await call('/api/visits?date=1985-07-02');
-      assert.equal(day.status, 200);
-      assert.deepEqual(day.data, { visits: [saved], more: false });
-      const other = await call('/api/visits?date=1985-07-03');
-      assert.deepEqual(other.data, { visits: [], more: false });
+test('a visit is saved and read back by its day', { skip }, async (t) => {
+  t.after(clean);
+  await withApi(pool, async (call) => {
+    const saved = await create(call, {
+      date: '1985-07-02',
+      clinic: `  ${tag}피부과  `,
+      reason: '가상 기침',
+      treatment: '',
+      nextVisitOn: '1985-07-30',
     });
-  },
-);
+    assert.deepEqual(saved, {
+      id: saved.id,
+      date: '1985-07-02',
+      clinic: `${tag}피부과`,
+      reason: '가상 기침',
+      treatment: null,
+      nextVisitOn: '1985-07-30',
+    });
+    const day = await call('/api/visits?date=1985-07-02');
+    assert.equal(day.status, 200);
+    assert.deepEqual(day.data, { visits: [saved], more: false });
+    const other = await call('/api/visits?date=1985-07-03');
+    assert.deepEqual(other.data, { visits: [], more: false });
+  });
+});
 
-test('clinics and procedures can be found by name', { skip }, async (t) => {
+test('visits can be found by clinic, reason or treatment', { skip }, async (t) => {
   t.after(clean);
   await withApi(pool, async (call) => {
     const derm = await create(call, {
       date: '1985-07-05',
       clinic: `${tag}맑은피부과`,
-      procedures: [{ name: `${tag}물광주사` }],
+      treatment: `${tag}물광주사`,
     });
-    const dentist = await create(call, { date: '1985-07-06', clinic: `${tag}튼튼치과` });
+    const dentist = await create(call, {
+      date: '1985-07-06',
+      clinic: `${tag}튼튼치과`,
+      reason: `${tag}충치`,
+    });
     const found = async (q: string) =>
       ((await call(`/api/visits?q=${encodeURIComponent(q)}`)).data.visits as Visit[]).map(
         (visit) => visit.id,
@@ -116,6 +94,7 @@ test('clinics and procedures can be found by name', { skip }, async (t) => {
     assert.deepEqual(await found(`${tag}맑은`), [derm.id]);
     assert.deepEqual(await found(`${tag}물광`), [derm.id]);
     assert.deepEqual(await found(`${tag}튼튼`), [dentist.id]);
+    assert.deepEqual(await found(`${tag}충치`), [dentist.id]);
     // Newest first, and a search word with % or _ is matched as written.
     assert.deepEqual(await found(tag), [dentist.id, derm.id]);
     assert.deepEqual(await found(`${tag}%`), []);
@@ -168,28 +147,24 @@ test(
   },
 );
 
-test('saving again replaces the visit and its whole list of procedures', { skip }, async (t) => {
+test('saving again replaces the visit', { skip }, async (t) => {
   t.after(clean);
   await withApi(pool, async (call) => {
     const saved = await create(call, {
       date: '1985-07-10',
       clinic: `${tag}의원`,
-      cost: 5000,
-      procedures: [{ name: `${tag}가` }, { name: `${tag}나` }],
+      reason: '가상 이유',
+      treatment: '가상 처치',
     });
     const { status, data } = await call(`/api/visits/${saved.id}`, {
       method: 'PUT',
-      body: { date: '1985-07-11', clinic: `${tag}의원`, procedures: [{ name: `${tag}다` }] },
+      body: { date: '1985-07-11', clinic: `${tag}의원`, treatment: `${tag}다` },
     });
     assert.equal(status, 200, JSON.stringify(data));
     const updated = data as unknown as Visit;
     assert.equal(updated.date, '1985-07-11');
-    assert.equal(updated.cost, null);
-    assert.deepEqual(
-      updated.procedures.map((item) => item.name),
-      [`${tag}다`],
-    );
-    assert.equal(await proceduresOf(saved.id), 1);
+    assert.equal(updated.reason, null);
+    assert.equal(updated.treatment, `${tag}다`);
     const missing = await call('/api/visits/999999999', {
       method: 'PUT',
       body: { date: '1985-07-11', clinic: `${tag}의원` },
@@ -198,96 +173,25 @@ test('saving again replaces the visit and its whole list of procedures', { skip 
   });
 });
 
-test('deleting a visit takes its procedures with it', { skip }, async (t) => {
+test('a visit is deleted, and deleting it again is a 404', { skip }, async (t) => {
   t.after(clean);
   await withApi(pool, async (call) => {
-    const saved = await create(call, {
-      date: '1985-07-15',
-      clinic: `${tag}의원`,
-      procedures: [{ name: `${tag}가` }, { name: `${tag}나` }],
-    });
-    assert.equal(await proceduresOf(saved.id), 2);
+    const saved = await create(call, { date: '1985-07-15', clinic: `${tag}의원` });
     assert.equal((await call(`/api/visits/${saved.id}`, { method: 'DELETE' })).status, 204);
-    assert.equal(await proceduresOf(saved.id), 0);
     assert.equal((await call(`/api/visits/${saved.id}`, { method: 'DELETE' })).status, 404);
   });
 });
 
-// The second procedure fails after the visit and the first procedure were written.
-const failingOnSecondProcedure = () => {
-  const failing = Object.create(pool) as Pool;
-  failing.connect = (async () => {
-    const client = await pool.connect();
-    const query = client.query.bind(client);
-    // A stand-in, so the client goes back to the pool unchanged.
-    return Object.assign(Object.create(client) as typeof client, {
-      release: (error?: Error | boolean) => client.release(error),
-      query: (text: unknown, values?: unknown[]) => {
-        if (
-          typeof text === 'string' &&
-          text.includes('INSERT INTO clinic_procedures') &&
-          values?.[1] === 2
-        ) {
-          return Promise.reject(new Error('second procedure failed'));
-        }
-        return query(text as string, values);
-      },
-    });
-  }) as unknown as Pool['connect'];
-  return failing;
-};
-
-test('a visit whose procedures fail partway is not saved at all', { skip }, async (t) => {
-  t.after(clean);
-  await withApi(failingOnSecondProcedure(), async (call) => {
-    const { status } = await call('/api/visits', {
-      method: 'POST',
-      body: {
-        date: '1985-08-01',
-        clinic: `${tag}의원`,
-        procedures: [{ name: `${tag}가` }, { name: `${tag}나` }],
-      },
-    });
-    assert.equal(status, 500);
-  });
-  const { rows } = await pool.query('SELECT id FROM clinic_visits WHERE visit_date = $1', [
-    '1985-08-01',
-  ]);
-  assert.deepEqual(rows, []);
-});
-
-test('a change that fails partway leaves the earlier visit whole', { skip }, async (t) => {
-  t.after(clean);
-  let id = 0;
-  await withApi(pool, async (call) => {
-    id = (
-      await create(call, {
-        date: '1985-08-02',
-        clinic: `${tag}의원`,
-        procedures: [{ name: `${tag}가` }],
-      })
-    ).id;
-  });
-  await withApi(failingOnSecondProcedure(), async (call) => {
-    const { status } = await call(`/api/visits/${id}`, {
-      method: 'PUT',
-      body: {
-        date: '1985-08-03',
-        clinic: `${tag}바뀐의원`,
-        procedures: [{ name: `${tag}다` }, { name: `${tag}라` }],
-      },
-    });
-    assert.equal(status, 500);
-  });
-  await withApi(pool, async (call) => {
-    const visits = (await call('/api/visits?date=1985-08-02')).data.visits as Visit[];
-    assert.equal(visits.length, 1);
-    assert.equal(visits[0].clinic, `${tag}의원`);
-    assert.deepEqual(
-      visits[0].procedures.map((item) => item.name),
-      [`${tag}가`],
-    );
-  });
+test('the old tables and columns are gone', { skip }, async () => {
+  const { rows } = await pool.query<{ name: string }>(
+    `SELECT column_name AS name FROM information_schema.columns WHERE table_name = 'clinic_visits'`,
+  );
+  const names = rows.map((row) => row.name);
+  for (const gone of ['department', 'cost', 'note']) assert.ok(!names.includes(gone), gone);
+  for (const kept of ['reason', 'treatment', 'next_visit_on'])
+    assert.ok(names.includes(kept), kept);
+  const table = await pool.query(`SELECT to_regclass('public.clinic_procedures') AS found`);
+  assert.equal(table.rows[0].found, null);
 });
 
 test('the database refuses what the API would never write', { skip }, async (t) => {
@@ -299,8 +203,12 @@ test('the database refuses what the API would never write', { skip }, async (t) 
       ['1985-08-10', `${tag}의원`, '1985-08-09'],
     ],
     [
-      'INSERT INTO clinic_visits (visit_date, clinic, cost) VALUES ($1, $2, $3)',
-      ['1985-08-10', `${tag}의원`, -1],
+      'INSERT INTO clinic_visits (visit_date, clinic, reason) VALUES ($1, $2, $3)',
+      ['1985-08-10', `${tag}의원`, '가'.repeat(301)],
+    ],
+    [
+      'INSERT INTO clinic_visits (visit_date, clinic, treatment) VALUES ($1, $2, $3)',
+      ['1985-08-10', `${tag}의원`, ''],
     ],
   ] as const) {
     await assert.rejects(pool.query(sql, [...values]), /violates check constraint/);

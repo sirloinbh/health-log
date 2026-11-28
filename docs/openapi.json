@@ -1672,7 +1672,6 @@
                 "checks",
                 "intake",
                 "visits",
-                "procedures",
                 "medications",
                 "labs"
               ]
@@ -2831,7 +2830,7 @@
         }
       },
       "post": {
-        "summary": "Add a clinic visit with its procedures",
+        "summary": "Add a clinic visit",
         "requestBody": {
           "required": true,
           "content": {
@@ -3904,31 +3903,18 @@
           "clinic": {
             "type": "string"
           },
-          "department": {
+          "reason": {
             "default": null,
             "type": [
               "string",
               "null"
             ]
           },
-          "note": {
+          "treatment": {
             "default": null,
             "type": [
               "string",
               "null"
-            ]
-          },
-          "cost": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100000000
-              },
-              {
-                "type": "null"
-              }
             ]
           },
           "nextVisitOn": {
@@ -3937,55 +3923,6 @@
               "string",
               "null"
             ]
-          },
-          "procedures": {
-            "maxItems": 10,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "area": {
-                  "default": null,
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "amount": {
-                  "default": null,
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "cost": {
-                  "default": null,
-                  "anyOf": [
-                    {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 100000000
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "note": {
-                  "default": null,
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "name"
-              ]
-            }
           }
         },
         "required": [

@@ -1,7 +1,7 @@
 // Reminders as the API sends them (#48), and how they read on screen.
 import { plural } from './lib/format';
 import { medicationsPagePath } from './med-text';
-import { clinicText, visitsPagePath } from './visit-text';
+import { visitsPagePath } from './visit-text';
 
 type Due = {
   id: number;
@@ -14,9 +14,8 @@ export type Reminder =
   | (Due & {
       kind: 'visit';
       clinic: string;
-      department: string | null;
-      /** The procedures done at that visit, in the order entered. */
-      procedures: string[];
+      /** The treatment given at that visit. */
+      treatment: string | null;
     })
   | (Due & { kind: 'medication'; name: string });
 
@@ -44,13 +43,11 @@ export const whenText = (daysLeft: number) =>
 
 /** "Sample Clinic · Dermatology appointment", "Sample tablet ends". */
 export const reminderTitle = (item: Reminder) =>
-  item.kind === 'visit' ? `${clinicText(item)} appointment` : `${item.name} ends`;
+  item.kind === 'visit' ? `${item.clinic} appointment` : `${item.name} ends`;
 
-/** What came before, when it helps: "Last procedure: laser", "Last procedures: laser, injection". */
+/** What came before, when it helps: "Last treatment: laser". */
 export const reminderDetail = (item: Reminder) =>
-  item.kind === 'visit' && item.procedures.length
-    ? `${item.procedures.length === 1 ? 'Last procedure' : 'Last procedures'}: ${item.procedures.join(', ')}`
-    : null;
+  item.kind === 'visit' && item.treatment ? `Last treatment: ${item.treatment}` : null;
 
 /** The page the record is written on. */
 export const reminderPage = (item: Reminder) =>

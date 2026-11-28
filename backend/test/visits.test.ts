@@ -40,23 +40,11 @@ test('lengths are counted in characters, so the limit holds for emoji as well', 
     { ...visit, clinic: '🏥'.repeat(101) },
     'Clinic name must be 100 characters or fewer',
   );
+  await rejects({ ...visit, reason: '가'.repeat(301) }, 'Reason must be 300 characters or fewer');
   await rejects(
-    { ...visit, department: '가'.repeat(51) },
-    'Department must be 50 characters or fewer',
+    { ...visit, treatment: '🏥'.repeat(301) },
+    'Treatment must be 300 characters or fewer',
   );
-  await rejects({ ...visit, note: '가'.repeat(1001) }, '1000 characters or fewer');
-});
-
-test('costs are whole won from 0 to 100 million', async () => {
-  for (const [value, message] of [
-    ['1000', 'a number'],
-    [12.5, 'a whole number of won'],
-    [-1, '0 won or more'],
-    [100_000_001, '100 million won or less'],
-  ] as const) {
-    await rejects({ ...visit, cost: value }, `Visit cost must be ${message}`);
-    await rejects({ ...visit, procedures: [{ name: '가상 시술', cost: value }] }, message);
-  }
 });
 
 test('the next appointment cannot come before the visit', async () => {
@@ -64,22 +52,13 @@ test('the next appointment cannot come before the visit', async () => {
   await rejects({ ...visit, nextVisitOn: '2026-13-01' }, 'The next appointment date is not valid');
 });
 
-test('procedures need a name and stop at ten', async () => {
-  await rejects({ ...visit, procedures: [{ area: '이마' }] }, 'Enter procedure name');
-  await rejects({ ...visit, procedures: ['가상 시술'] }, 'The procedure is not valid');
-  await rejects(
-    { ...visit, procedures: Array.from({ length: 11 }, () => ({ name: '가상 시술' })) },
-    'up to 10 procedures',
-  );
-});
-
 test('refusals never repeat what was entered', async () => {
   const secret = '가상비밀메모';
   await withApi(untouched(), async (call) => {
     for (const body of [
-      { ...visit, note: secret.repeat(200) },
+      { ...visit, reason: secret.repeat(200) },
+      { ...visit, treatment: secret.repeat(200) },
       { ...visit, clinic: secret.repeat(20) },
-      { ...visit, procedures: [{ name: secret, note: secret.repeat(100) }] },
     ]) {
       const { status, data } = await call('/api/visits', { method: 'POST', body });
       assert.equal(status, 400);

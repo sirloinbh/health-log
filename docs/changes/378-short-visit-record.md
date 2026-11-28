@@ -40,3 +40,7 @@ Made-up values only.
 
 - Costs of visits are no longer recorded anywhere.
 - Lab results (#330) and medications keep their optional link to a visit, which is unchanged.
+
+## After merging origin/main
+
+- `backend/src/content-search.ts` (#390, top-bar search) read `department` and `note` of visits; it now searches the clinic, reason and treatment.

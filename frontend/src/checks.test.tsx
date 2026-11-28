@@ -12,12 +12,16 @@ const saveSent = (fetchMock: { mock: { calls: unknown[][] } }) =>
 
 const date = '2026-11-04';
 type Rate = { days: number; yes: number };
+type DietRate = Rate & { normal?: number; overate?: number };
 const noRate: Rate = { days: 0, yes: 0 };
-const dayOf = (record: unknown, diet = noRate, sleep = noRate) => ({
-  record,
-  week: { from: '2026-11-02', to: '2026-11-08', diet, sleep },
-  month: { from: '2026-11-01', to: '2026-11-30', diet, sleep },
-});
+const dayOf = (record: unknown, dietRate: DietRate = noRate, sleep = noRate) => {
+  const diet = { normal: 0, overate: 0, ...dietRate };
+  return {
+    record,
+    week: { from: '2026-11-02', to: '2026-11-08', diet, sleep },
+    month: { from: '2026-11-01', to: '2026-11-30', diet, sleep },
+  };
+};
 
 type Reply = { status?: number; body?: unknown };
 
@@ -47,7 +51,7 @@ const group = (name: string) => screen.getByRole('group', { name });
 test('a day with no check starts with both questions unchecked and no rate', async () => {
   const fetchMock = server({ body: dayOf(null) });
   renderWithQuery(<ChecksCard date={date} />);
-  const diet = await screen.findByRole('group', { name: 'Did you keep your diet?' });
+  const diet = await screen.findByRole('group', { name: 'How was your diet?' });
   expect(within(diet).getByRole('button', { name: 'Not checked' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -65,7 +69,7 @@ test('a day with no check starts with both questions unchecked and no rate', asy
 test('one answered question is sent with the other left unchecked, not as a no', async () => {
   const saved = {
     date,
-    dietKept: true,
+    dietLevel: 'kept',
     sleepGood: null,
     mood: null,
     energy: null,
@@ -75,12 +79,9 @@ test('one answered question is sent with the other left unchecked, not as a no',
   const fetchMock = server({ body: dayOf(null) }, { body: dayOf(saved, { days: 1, yes: 1 }) });
   renderWithQuery(<ChecksCard date={date} />);
   fireEvent.click(
-    within(await screen.findByRole('group', { name: 'Did you keep your diet?' })).getByRole(
-      'button',
-      {
-        name: 'Kept',
-      },
-    ),
+    within(await screen.findByRole('group', { name: 'How was your diet?' })).getByRole('button', {
+      name: 'Kept',
+    }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -93,27 +94,31 @@ test('one answered question is sent with the other left unchecked, not as a no',
   expect(request(fetchMock, 1)).toEqual({
     url: `/api/checks/${date}`,
     method: 'PUT',
-    body: { dietKept: true, sleepGood: null, mood: null, energy: null, stress: null, memo: null },
+    body: {
+      dietLevel: 'kept',
+      sleepGood: null,
+      mood: null,
+      energy: null,
+      stress: null,
+      memo: null,
+    },
   });
   const week = screen.getByRole('region', { name: 'This week' });
-  expect(within(week).getByText('Diet: Kept on 1/1 day (100%)')).toBeInTheDocument();
+  expect(within(week).getByText('Diet: Kept 1, Normal 0, Overate 0 of 1 day')).toBeInTheDocument();
   expect(within(week).getByText('Sleep: No records')).toBeInTheDocument();
 });
 
 test('no answers and a memo are saved as they are, the memo trimmed', async () => {
-  const saved = { date, dietKept: false, sleepGood: false, memo: '야근' };
+  const saved = { date, dietLevel: 'overate', sleepGood: false, memo: '야근' };
   const fetchMock = server(
     { body: dayOf(null) },
-    { body: dayOf(saved, { days: 1, yes: 0 }, { days: 1, yes: 0 }) },
+    { body: dayOf(saved, { days: 1, yes: 0, overate: 1 }, { days: 1, yes: 0 }) },
   );
   renderWithQuery(<ChecksCard date={date} />);
   fireEvent.click(
-    within(await screen.findByRole('group', { name: 'Did you keep your diet?' })).getByRole(
-      'button',
-      {
-        name: 'Not kept',
-      },
-    ),
+    within(await screen.findByRole('group', { name: 'How was your diet?' })).getByRole('button', {
+      name: 'Overate',
+    }),
   );
   fireEvent.click(
     within(group('Did you sleep well?')).getByRole('button', { name: 'Slept badly' }),
@@ -122,10 +127,10 @@ test('no answers and a memo are saved as they are, the memo trimmed', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(await screen.findByText('야근')).toBeInTheDocument();
-  expect(screen.getByText('Not kept')).toBeInTheDocument();
+  expect(screen.getByText('Overate')).toBeInTheDocument();
   expect(screen.getByText('Slept badly')).toBeInTheDocument();
   expect(request(fetchMock, 1).body).toEqual({
-    dietKept: false,
+    dietLevel: 'overate',
     sleepGood: false,
     mood: null,
     energy: null,
@@ -134,7 +139,7 @@ test('no answers and a memo are saved as they are, the memo trimmed', async () =
   });
   expect(
     within(screen.getByRole('region', { name: 'This week' })).getByText(
-      'Diet: Kept on 0/1 day (0%)',
+      'Diet: Kept 0, Normal 0, Overate 1 of 1 day',
     ),
   ).toBeInTheDocument();
 });
@@ -149,7 +154,7 @@ test('nothing checked and no memo is refused before anything is sent', async () 
 });
 
 test('a saved day opens its own answers for editing, and an answer can be taken back', async () => {
-  const record = { date, dietKept: true, sleepGood: false, memo: 'Note' };
+  const record = { date, dietLevel: 'kept', sleepGood: false, memo: 'Note' };
   const fetchMock = server(
     { body: dayOf(record, { days: 1, yes: 1 }, { days: 1, yes: 0 }) },
     { body: dayOf({ ...record, sleepGood: null }, { days: 1, yes: 1 }) },
@@ -157,9 +162,10 @@ test('a saved day opens its own answers for editing, and an answer can be taken 
   renderWithQuery(<ChecksCard date={date} />);
   expect(await screen.findByText('Kept')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-  expect(
-    within(group('Did you keep your diet?')).getByRole('button', { name: 'Kept' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  expect(within(group('How was your diet?')).getByRole('button', { name: 'Kept' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   expect(
     within(group('Did you sleep well?')).getByRole('button', { name: 'Slept badly' }),
   ).toHaveAttribute('aria-pressed', 'true');
@@ -172,7 +178,7 @@ test('a saved day opens its own answers for editing, and an answer can be taken 
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument(),
   );
   expect(request(fetchMock, 1).body).toEqual({
-    dietKept: true,
+    dietLevel: 'kept',
     sleepGood: null,
     mood: null,
     energy: null,
@@ -186,7 +192,7 @@ test('cancelling an edit keeps the saved answers', async () => {
   server({
     body: dayOf({
       date,
-      dietKept: true,
+      dietLevel: 'kept',
       sleepGood: null,
       mood: null,
       energy: null,
@@ -196,9 +202,7 @@ test('cancelling an edit keeps the saved answers', async () => {
   });
   renderWithQuery(<ChecksCard date={date} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-  fireEvent.click(
-    within(group('Did you keep your diet?')).getByRole('button', { name: 'Not kept' }),
-  );
+  fireEvent.click(within(group('How was your diet?')).getByRole('button', { name: 'Overate' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(screen.getByText('Kept')).toBeInTheDocument();
 });
@@ -209,7 +213,7 @@ test('deleting asks first, then reloads the rates without the day', async () => 
       body: dayOf(
         {
           date,
-          dietKept: true,
+          dietLevel: 'kept',
           sleepGood: null,
           mood: null,
           energy: null,
@@ -247,18 +251,16 @@ test('a server refusal is shown and the answers stay', async () => {
   );
   renderWithQuery(<ChecksCard date={date} />);
   fireEvent.click(
-    within(await screen.findByRole('group', { name: 'Did you keep your diet?' })).getByRole(
-      'button',
-      {
-        name: 'Kept',
-      },
-    ),
+    within(await screen.findByRole('group', { name: 'How was your diet?' })).getByRole('button', {
+      name: 'Kept',
+    }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await findLive('alert')).toHaveTextContent('200 characters or fewer');
-  expect(
-    within(group('Did you keep your diet?')).getByRole('button', { name: 'Kept' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  expect(within(group('How was your diet?')).getByRole('button', { name: 'Kept' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-disabled');
 });
 
@@ -268,7 +270,7 @@ test('a failed load can be tried again', async () => {
   expect(await findLive('alert')).toHaveTextContent('Server error occurred');
   expect(screen.queryByRole('region', { name: 'This week' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByRole('group', { name: 'Did you keep your diet?' })).toBeInTheDocument();
+  expect(await screen.findByRole('group', { name: 'How was your diet?' })).toBeInTheDocument();
 });
 
 test('while saving, the answers and the memo cannot change under the save', async () => {
@@ -282,16 +284,14 @@ test('while saving, the answers and the memo cannot change under the save', asyn
     ),
   );
   renderWithQuery(<ChecksCard date={date} />);
-  const diet = await screen.findByRole('group', { name: 'Did you keep your diet?' });
+  const diet = await screen.findByRole('group', { name: 'How was your diet?' });
   fireEvent.click(within(diet).getByRole('button', { name: 'Kept' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() =>
-    expect(within(diet).getByRole('button', { name: 'Not kept' })).toBeDisabled(),
-  );
+  await waitFor(() => expect(within(diet).getByRole('button', { name: 'Overate' })).toBeDisabled());
   expect(screen.getByLabelText('Note')).toHaveAttribute('readonly');
   finish(new Response(JSON.stringify({ error: 'Server error occurred' }), { status: 500 }));
   expect(await findLive('alert')).toHaveTextContent('Server error occurred');
-  expect(within(diet).getByRole('button', { name: 'Not kept' })).toBeEnabled();
+  expect(within(diet).getByRole('button', { name: 'Overate' })).toBeEnabled();
   expect(screen.getByLabelText('Note')).not.toHaveAttribute('readonly');
 });
 
@@ -308,7 +308,7 @@ test('200 emoji are sent as the hint says, and one more is refused before sendin
   const memo = '🍙'.repeat(200);
   const fetchMock = server(
     { body: dayOf(null) },
-    { body: dayOf({ date, dietKept: null, sleepGood: null, memo }) },
+    { body: dayOf({ date, dietLevel: null, sleepGood: null, memo }) },
   );
   renderWithQuery(<ChecksCard date={date} />);
   const field = await screen.findByLabelText('Note');
@@ -322,7 +322,7 @@ test('200 emoji are sent as the hint says, and one more is refused before sendin
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(request(fetchMock, 1).body).toEqual({
-    dietKept: null,
+    dietLevel: null,
     sleepGood: null,
     mood: null,
     energy: null,
@@ -342,12 +342,9 @@ test('a save that fails after leaving the day still says so', async () => {
   vi.stubGlobal('fetch', fetchMock);
   const { unmount } = renderWithQuery(<ChecksCard date={date} />);
   fireEvent.click(
-    within(await screen.findByRole('group', { name: 'Did you keep your diet?' })).getByRole(
-      'button',
-      {
-        name: 'Kept',
-      },
-    ),
+    within(await screen.findByRole('group', { name: 'How was your diet?' })).getByRole('button', {
+      name: 'Kept',
+    }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   unmount();
@@ -374,7 +371,7 @@ test('pressing Enter in the memo keeps the focus there when the save fails', asy
 });
 
 test('coming back while a save is on its way shows the saved check, not a blank form', async () => {
-  const check = { date, dietKept: null, sleepGood: null, memo: '야식 참음' };
+  const check = { date, dietLevel: null, sleepGood: null, memo: '야식 참음' };
   let saved = false;
   let finishSave = () => {};
   const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
@@ -411,7 +408,7 @@ test('coming back while a save is on its way shows the saved check, not a blank 
 test('a failed delete says why and keeps the check and the dialog', async () => {
   const shown = vi.spyOn(toast, 'error');
   server(
-    { body: dayOf({ date, dietKept: true, sleepGood: null, memo: '야식 참음' }) },
+    { body: dayOf({ date, dietLevel: 'kept', sleepGood: null, memo: '야식 참음' }) },
     { status: 500, body: { error: 'Server error occurred' } },
   );
   renderWithQuery(<ChecksCard date={date} />);
@@ -431,7 +428,7 @@ test('trying again moves focus to the card, as the button it was on goes away', 
   const again = await screen.findByRole('button', { name: 'Try again' });
   again.focus();
   fireEvent.click(again);
-  expect(await screen.findByRole('group', { name: 'Did you keep your diet?' })).toBeInTheDocument();
+  expect(await screen.findByRole('group', { name: 'How was your diet?' })).toBeInTheDocument();
   await waitFor(() =>
     expect(screen.getByRole('heading', { name: 'Daily check' }).parentElement).toHaveFocus(),
   );
@@ -459,7 +456,7 @@ test('a retry cannot be started twice, so no older answer can land after a newer
 test('scores are picked per item, saved and shown, and Not rated takes one back', async () => {
   const saved = {
     date,
-    dietKept: null,
+    dietLevel: null,
     sleepGood: null,
     mood: 4,
     energy: null,
@@ -490,7 +487,7 @@ test('scores are picked per item, saved and shown, and Not rated takes one back'
   expect(screen.getByText('2 of 5')).toBeInTheDocument();
   expect(screen.getByText('Not rated')).toBeInTheDocument();
   expect(request(fetchMock, 1).body).toEqual({
-    dietKept: null,
+    dietLevel: null,
     sleepGood: null,
     mood: 4,
     energy: null,
@@ -502,7 +499,7 @@ test('scores are picked per item, saved and shown, and Not rated takes one back'
 test('a day with only a score can be saved', async () => {
   const saved = {
     date,
-    dietKept: null,
+    dietLevel: null,
     sleepGood: null,
     mood: null,
     energy: 5,

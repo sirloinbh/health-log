@@ -3,7 +3,7 @@ import { plural } from './lib/format';
 /** null: not checked. It is never read as a no. */
 export type DayCheck = {
   date: string;
-  dietKept: boolean | null;
+  dietLevel: DietLevel | null;
   sleepGood: boolean | null;
   mood: number | null;
   energy: number | null;
@@ -11,18 +11,29 @@ export type DayCheck = {
   memo: string | null;
 };
 
+export type DietLevel = 'kept' | 'normal' | 'overate';
 type Rate = { days: number; yes: number };
-export type CheckSummary = { from: string; to: string; diet: Rate; sleep: Rate };
+type DietCount = Rate & { normal: number; overate: number };
+export type CheckSummary = { from: string; to: string; diet: DietCount; sleep: Rate };
 export type CheckDay = { record: DayCheck | null; week: CheckSummary; month: CheckSummary };
 
+/** The day's diet in three levels, not per meal and not by calories. */
+export const dietChoices: { value: DietLevel; label: string }[] = [
+  { value: 'kept', label: 'Kept' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'overate', label: 'Overate' },
+];
+
+export const dietText = (level: DietLevel | null) =>
+  dietChoices.find((choice) => choice.value === level)?.label ?? 'Not checked';
+
+/** "Kept 2, Normal 1, Overate 1 of 4 days", or "No records". */
+export const dietSummaryText = ({ days, yes, normal, overate }: DietCount) =>
+  days === 0
+    ? 'No records'
+    : `Kept ${yes}, Normal ${normal}, Overate ${overate} of ${plural(days, 'day')}`;
+
 export const questions = [
-  {
-    key: 'dietKept',
-    title: 'Diet',
-    question: 'Did you keep your diet?',
-    yes: 'Kept',
-    no: 'Not kept',
-  },
   {
     key: 'sleepGood',
     title: 'Sleep',

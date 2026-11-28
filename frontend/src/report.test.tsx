@@ -19,7 +19,7 @@ const empty = {
   calories: { days: 0, incompleteDays: 0, average: null },
   drinking: { days: 0, drinkingDays: 0 },
   smoking: { days: 0, cigarettes: null, averagePerDay: null },
-  diet: { days: 0, yes: 0 },
+  diet: { days: 0, yes: 0, normal: 0, overate: 0 },
   sleepGood: { days: 0, yes: 0 },
 };
 const week = { from: '2026-11-02', to: '2026-11-08' };
@@ -45,7 +45,7 @@ const reportOf = (overrides: Record<string, unknown> = {}) => ({
     calories: { days: 3, incompleteDays: 1, average: 1850 },
     drinking: { days: 5, drinkingDays: 2 },
     smoking: { days: 2, cigarettes: 9, averagePerDay: 4.5 },
-    diet: { days: 4, yes: 3 },
+    diet: { days: 4, yes: 3, normal: 1, overate: 0 },
     sleepGood: { days: 3, yes: 2 },
   },
   previous: {
@@ -53,7 +53,7 @@ const reportOf = (overrides: Record<string, unknown> = {}) => ({
     to: '2026-11-01',
     ...empty,
     sleep: { days: 5, averageMinutes: 420 },
-    diet: { days: 2, yes: 2 },
+    diet: { days: 2, yes: 2, normal: 0, overate: 0 },
   },
   days: weekDays.map((date, index) => ({
     date,
@@ -119,7 +119,9 @@ test('the dashboard asks for this week from the server date and shows each avera
   expect(stat('Average daily smoking')).toHaveTextContent('4.5 cigarettes');
   expect(stat('Average daily smoking')).toHaveTextContent('total 9 cigarettes');
   expect(stat('Diet kept')).toHaveTextContent('75%');
-  expect(stat('Diet kept')).toHaveTextContent('4 days checked · -25%p vs last week (2 days)');
+  expect(stat('Diet kept')).toHaveTextContent(
+    '4 days checked · 1 normal · 0 overate · -25%p vs last week (2 days)',
+  );
   expect(stat('Sleep good')).toHaveTextContent('67%');
 });
 

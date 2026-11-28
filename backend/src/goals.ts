@@ -198,8 +198,8 @@ const readDay = async (db: Db, date: string) => {
       [week.from, week.to],
     )
   ).rows[0];
-  const checks = await db.query<{ dietKept: boolean | null; sleepGood: boolean | null }>(
-    `SELECT diet_kept AS "dietKept", sleep_good AS "sleepGood"
+  const checks = await db.query<{ dietLevel: string | null; sleepGood: boolean | null }>(
+    `SELECT diet_level AS "dietLevel", sleep_good AS "sleepGood"
      FROM day_checks WHERE record_date = $1`,
     [date],
   );

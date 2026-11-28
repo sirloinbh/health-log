@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
-import { answerText, questions } from './check-text';
+import { answerText, dietText, questions } from './check-text';
 import { BusyButton } from './components/busy-button/busy-button';
 import { addDays } from './components/period-nav/periods';
 import { Badge } from './components/ui/badge';
@@ -420,9 +420,21 @@ export function GoalsSettings() {
   );
 }
 
-const groups: { title: string; items: GoalItem[]; check?: (typeof questions)[number] }[] = [
-  { title: 'Diet', items: ['calories', 'protein'], check: questions[0] },
-  { title: 'Sleep', items: ['sleep'], check: questions[1] },
+const groups: {
+  title: string;
+  items: GoalItem[];
+  check?: (checks: GoalDay['checks']) => string;
+}[] = [
+  {
+    title: 'Diet',
+    items: ['calories', 'protein'],
+    check: (checks) => dietText(checks?.dietLevel ?? null),
+  },
+  {
+    title: 'Sleep',
+    items: ['sleep'],
+    check: (checks) => answerText(checks?.sleepGood ?? null, questions[0].yes, questions[0].no),
+  },
   { title: 'Alcohol-free', items: ['sober_days'] },
   { title: 'Eating time', items: ['last_meal'] },
 ];
@@ -541,11 +553,7 @@ export function GoalsCard({ date }: { date: string }) {
                 {group.check ? (
                   <p className="break-keep">
                     <span className="text-muted-foreground">Manual check: </span>
-                    {answerText(
-                      day.checks?.[group.check.key] ?? null,
-                      group.check.yes,
-                      group.check.no,
-                    )}
+                    {group.check(day.checks)}
                   </p>
                 ) : null}
               </section>

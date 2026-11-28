@@ -103,7 +103,7 @@ test('each goal shows its verdict beside the day check of the same kind', async 
         protein: { goal: { from, target: 100 }, status: 'missed', actual: meals(3, 80) },
         sleep: { goal: { from, target: 420 }, status: 'none' },
       },
-      { dietKept: false, sleepGood: null },
+      { dietLevel: 'overate', sleepGood: null },
     ),
   });
   renderCard();
@@ -115,7 +115,7 @@ test('each goal shows its verdict beside the day check of the same kind', async 
   expect(within(diet).getByText('Missed')).toBeInTheDocument();
   expect(within(diet).getByText('80g · Goal: At least 100g a day')).toBeInTheDocument();
   // The person's own answer sits next to the automatic one, and can disagree with it.
-  expect(within(diet).getByText('Not kept')).toBeInTheDocument();
+  expect(within(diet).getByText('Overate')).toBeInTheDocument();
 
   // No sleep recorded is "No records", not a miss.
   const sleep = screen.getByRole('region', { name: 'Sleep' });

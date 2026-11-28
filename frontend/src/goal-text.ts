@@ -1,4 +1,5 @@
 import { kcalText } from './calorie-text';
+import { type DietLevel } from './check-text';
 import { spanText } from './habit-text';
 import { plural } from './lib/format';
 import { meals } from './meal-entry';
@@ -35,7 +36,7 @@ export type GoalDayItem =
 export type GoalDay = {
   date: string;
   items: GoalDayItem[];
-  checks: { dietKept: boolean | null; sleepGood: boolean | null } | null;
+  checks: { dietLevel: DietLevel | null; sleepGood: boolean | null } | null;
 };
 
 /** What the person types, and what it becomes for the API. Sleep is typed in hours and minutes. */

@@ -107,6 +107,15 @@ test(
         assert.deepEqual(await snapshot(client, schema), before);
       });
 
+      // An empty Docker volume runs every file from /docker-entrypoint-initdb.d without a history
+      // table, and the first deploy then runs the runner on top of it.
+      await t.test('a database set up before the history takes every file once more', async () => {
+        await client.query('DROP TABLE schema_migrations');
+        assert.deepEqual(await migrate(client, files), names);
+        assert.deepEqual(await snapshot(client, schema), before);
+        assert.deepEqual(await recorded(client), names);
+      });
+
       await t.test('a changed file stops before anything runs', async () => {
         const changed = files.map((file, index) =>
           index === 0 ? { ...file, sql: 'SELECT 2', checksum: checksum('SELECT 2') } : file,
@@ -141,22 +150,20 @@ test(
   },
 );
 
-// A database set up without a history table (files run by hand, as an old Docker volume did) takes
-// every file once more. A file that dropped a column cannot replay on the final schema (022 names
-// diet_kept), so the replay is checked from the schema as it was before 028 (#370).
+// Old rows are mapped, and the legacy column stays so every file can run again (#370).
 test('migration 028 maps old diet_kept rows to diet levels', { skip }, async () => {
   const files = await readMigrations(dir);
   await withEmptySchema('diet_level', async (client) => {
-    for (const file of files.filter((candidate) => candidate.name < '028_')) {
-      await client.query(file.sql);
-    }
+    await migrate(
+      client,
+      files.filter((candidate) => candidate.name < '028_'),
+    );
     await client.query(
       `INSERT INTO day_checks (record_date, diet_kept, sleep_good, memo) VALUES
        ('1990-07-01', true, NULL, NULL), ('1990-07-02', false, NULL, NULL),
        ('1990-07-03', NULL, true, NULL), ('1990-07-04', NULL, NULL, 'note')`,
     );
-    const names = files.map((file) => file.name);
-    assert.deepEqual(await migrate(client, files), names);
+    assert.deepEqual(await migrate(client, files), ['028_diet_level.sql']);
     const { rows } = await client.query<{ date: string; level: string | null }>(
       `SELECT to_char(record_date, 'YYYY-MM-DD') AS date, diet_level AS level
        FROM day_checks ORDER BY record_date`,

@@ -16,7 +16,9 @@ BEGIN
 END $$;
 
 ALTER TABLE day_checks DROP CONSTRAINT IF EXISTS day_checks_not_empty;
-ALTER TABLE day_checks DROP COLUMN IF EXISTS diet_kept;
+-- diet_kept stays as an unused legacy column: CI applies every file twice on one database
+-- (.standards/ci-migrate.sh), so 022 must still find it when it runs again. No code reads or writes it.
+COMMENT ON COLUMN day_checks.diet_kept IS 'Legacy (#370): replaced by diet_level; not read or written.';
 ALTER TABLE day_checks ADD CONSTRAINT day_checks_not_empty CHECK (
   diet_level IS NOT NULL OR sleep_good IS NOT NULL OR memo IS NOT NULL
   OR mood IS NOT NULL OR energy IS NOT NULL OR stress IS NOT NULL

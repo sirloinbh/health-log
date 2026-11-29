@@ -36,8 +36,8 @@ type SummaryRow = {
   calorieAverage: string | null;
   drinkRecordedDays: number;
   drinkingDays: number;
+  smokingRecordedDays: number;
   smokingDays: number;
-  cigarettes: number | null;
   dietDays: number;
   dietKept: number;
   dietNormal: number;
@@ -62,10 +62,6 @@ const mealDaysSql = (from: string, to: string) => `
   FROM meal_entries WHERE entry_date BETWEEN ${from} AND ${to}
   GROUP BY entry_date`;
 
-/** Whether any drink is recorded on the day in the column `day` of the outer query. */
-const drankSql = (day: string) =>
-  `EXISTS (SELECT 1 FROM habit_drinks x WHERE x.record_date = ${day})`;
-
 // Every average and rate is over the days that have that record, so a day with nothing recorded
 // never pulls an average down. A day of meals counts for calories only when every entry's
 // calories are known; days with an unknown entry are counted apart.
@@ -80,11 +76,9 @@ const summarySql = `
       avg(calories) FILTER (WHERE complete) AS "calorieAverage"
     FROM meal_days
   ), habits AS (
-    SELECT count(*) FILTER (WHERE drinks_recorded) AS "drinkRecordedDays",
-      count(*) FILTER (WHERE ${drankSql('habit_days.record_date')}) AS "drinkingDays",
-      count(cigarettes) AS "smokingDays",
-      sum(cigarettes) AS cigarettes
-    FROM habit_days WHERE record_date BETWEEN $1 AND $2
+    SELECT count(drank) AS "drinkRecordedDays", count(*) FILTER (WHERE drank) AS "drinkingDays",
+      count(smoked) AS "smokingRecordedDays", count(*) FILTER (WHERE smoked) AS "smokingDays"
+    FROM day_checks WHERE record_date BETWEEN $1 AND $2
   ), checks AS (
     SELECT count(diet_level) AS "dietDays",
       count(*) FILTER (WHERE diet_level = 'kept') AS "dietKept",
@@ -98,7 +92,6 @@ const summarySql = `
 const readSummary = async (db: Db, span: Span) => {
   const { rows } = await db.query<SummaryRow>(summarySql, [span.from, span.to]);
   const row = rows[0];
-  const { smokingDays, cigarettes } = row;
   return {
     ...span,
     sleep: { days: row.sleepDays, averageMinutes: rounded(row.sleepAverage) },
@@ -108,11 +101,7 @@ const readSummary = async (db: Db, span: Span) => {
       average: rounded(row.calorieAverage),
     },
     drinking: { days: row.drinkRecordedDays, drinkingDays: row.drinkingDays },
-    smoking: {
-      days: smokingDays,
-      cigarettes,
-      averagePerDay: smokingDays ? Number((Number(cigarettes) / smokingDays).toFixed(1)) : null,
-    },
+    smoking: { days: row.smokingRecordedDays, smokingDays: row.smokingDays },
     diet: {
       days: row.dietDays,
       yes: row.dietKept,
@@ -135,11 +124,11 @@ const readDays = async (db: Db, span: Span) => {
   const { rows } = await db.query<DayRow>(
     `SELECT d.date::text AS date, s.duration_minutes AS "sleepMinutes",
        CASE WHEN m.complete THEN m.calories END AS calories,
-       CASE WHEN h.drinks_recorded THEN ${drankSql('d.date')} END AS drank
+       h.drank AS drank
      FROM unnest($1::date[]) AS d(date)
      LEFT JOIN sleep_records s ON s.sleep_date = d.date
      LEFT JOIN (${mealDaysSql('$2', '$3')}) m ON m.entry_date = d.date
-     LEFT JOIN habit_days h ON h.record_date = d.date
+     LEFT JOIN day_checks h ON h.record_date = d.date
      ORDER BY d.date`,
     [datesIn(span), span.from, span.to],
   );
@@ -153,10 +142,10 @@ type AfterRow = { drank: boolean; nights: number; average: string | null };
 // Only nights whose previous day's drinking was recorded take part.
 const readSleepAfterDrinking = async (db: Db, span: Span) => {
   const { rows } = await db.query<AfterRow>(
-    `SELECT ${drankSql('h.record_date')} AS drank,
+    `SELECT h.drank AS drank,
        count(*) AS nights, avg(s.duration_minutes) AS average
      FROM sleep_records s
-     JOIN habit_days h ON h.record_date = s.sleep_date - 1 AND h.drinks_recorded
+     JOIN day_checks h ON h.record_date = s.sleep_date - 1 AND h.drank IS NOT NULL
      WHERE s.sleep_date BETWEEN $1 AND $2
      GROUP BY 1`,
     [shiftDay(span.from, 1), shiftDay(span.to, 1)],
@@ -246,7 +235,7 @@ const conditionSplit = async (db: Db, from: string, to: string, join: string, wh
 const shortSleepMinutes = 360;
 
 // The condition of the day after each input (#324). A night's sleep is filed under the day of
-// waking, so its condition is that same day's; drinking and junk food are of day D, so their
+// waking, so its condition is that same day's; drinking and sugar are of day D, so their
 // condition is day D + 1's. Days without the input's own record are left out, never counted as no.
 const readConditionAfter = async (db: Db, span: Span) => {
   const next = [shiftDay(span.from, 1), shiftDay(span.to, 1)] as const;
@@ -262,15 +251,15 @@ const readConditionAfter = async (db: Db, span: Span) => {
     drinking: await conditionSplit(
       db,
       ...next,
-      `JOIN (SELECT record_date + 1 AS day, ${drankSql('habit_days.record_date')} AS flag
-             FROM habit_days WHERE drinks_recorded) x ON x.day = c.record_date`,
+      `JOIN (SELECT record_date + 1 AS day, drank AS flag
+             FROM day_checks WHERE drank IS NOT NULL) x ON x.day = c.record_date`,
       'c.record_date BETWEEN $1 AND $2',
     ),
-    junkFood: await conditionSplit(
+    muchSugar: await conditionSplit(
       db,
       ...next,
-      `JOIN (SELECT entry_date + 1 AS day, bool_or(is_junk) AS flag
-             FROM meal_entries GROUP BY entry_date) x ON x.day = c.record_date`,
+      `JOIN (SELECT record_date + 1 AS day, much_sugar AS flag
+             FROM day_checks WHERE much_sugar IS NOT NULL) x ON x.day = c.record_date`,
       'c.record_date BETWEEN $1 AND $2',
     ),
   };

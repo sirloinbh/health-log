@@ -19,8 +19,26 @@ const dayOf = (record: unknown, dietRate: DietRate = noRate, sleep = noRate) => 
   const water = { normal: 0, little: 0, ...noRate };
   return {
     record,
-    week: { from: '2026-11-02', to: '2026-11-08', diet, water, sleep },
-    month: { from: '2026-11-01', to: '2026-11-30', diet, water, sleep },
+    week: {
+      from: '2026-11-02',
+      to: '2026-11-08',
+      diet,
+      water,
+      smoked: noRate,
+      drank: noRate,
+      sugar: noRate,
+      sleep,
+    },
+    month: {
+      from: '2026-11-01',
+      to: '2026-11-30',
+      diet,
+      water,
+      smoked: noRate,
+      drank: noRate,
+      sugar: noRate,
+      sleep,
+    },
   };
 };
 
@@ -72,6 +90,9 @@ test('one answered question is sent with the other left unchecked, not as a no',
     date,
     dietLevel: 'kept',
     waterLevel: null,
+    smoked: null,
+    drank: null,
+    muchSugar: null,
     sleepGood: null,
     mood: null,
     energy: null,
@@ -92,13 +113,16 @@ test('one answered question is sent with the other left unchecked, not as a no',
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument(),
   );
   expect(screen.getByText('Kept')).toBeInTheDocument();
-  expect(screen.getAllByText('Not checked')).toHaveLength(2);
+  expect(screen.getAllByText('Not checked')).toHaveLength(5);
   expect(request(fetchMock, 1)).toEqual({
     url: `/api/checks/${date}`,
     method: 'PUT',
     body: {
       dietLevel: 'kept',
       waterLevel: null,
+      smoked: null,
+      drank: null,
+      muchSugar: null,
       sleepGood: null,
       mood: null,
       energy: null,
@@ -135,6 +159,9 @@ test('no answers and a memo are saved as they are, the memo trimmed', async () =
   expect(request(fetchMock, 1).body).toEqual({
     dietLevel: 'overate',
     waterLevel: null,
+    smoked: null,
+    drank: null,
+    muchSugar: null,
     sleepGood: false,
     mood: null,
     energy: null,
@@ -184,6 +211,9 @@ test('a saved day opens its own answers for editing, and an answer can be taken 
   expect(request(fetchMock, 1).body).toEqual({
     dietLevel: 'kept',
     waterLevel: null,
+    smoked: null,
+    drank: null,
+    muchSugar: null,
     sleepGood: null,
     mood: null,
     energy: null,
@@ -199,6 +229,9 @@ test('cancelling an edit keeps the saved answers', async () => {
       date,
       dietLevel: 'kept',
       waterLevel: null,
+      smoked: null,
+      drank: null,
+      muchSugar: null,
       sleepGood: null,
       mood: null,
       energy: null,
@@ -221,6 +254,9 @@ test('deleting asks first, then reloads the rates without the day', async () => 
           date,
           dietLevel: 'kept',
           waterLevel: null,
+          smoked: null,
+          drank: null,
+          muchSugar: null,
           sleepGood: null,
           mood: null,
           energy: null,
@@ -331,6 +367,9 @@ test('200 emoji are sent as the hint says, and one more is refused before sendin
   expect(request(fetchMock, 1).body).toEqual({
     dietLevel: null,
     waterLevel: null,
+    smoked: null,
+    drank: null,
+    muchSugar: null,
     sleepGood: null,
     mood: null,
     energy: null,
@@ -466,6 +505,9 @@ test('scores are picked per item, saved and shown, and Not rated takes one back'
     date,
     dietLevel: null,
     waterLevel: null,
+    smoked: null,
+    drank: null,
+    muchSugar: null,
     sleepGood: null,
     mood: 4,
     energy: null,
@@ -498,6 +540,9 @@ test('scores are picked per item, saved and shown, and Not rated takes one back'
   expect(request(fetchMock, 1).body).toEqual({
     dietLevel: null,
     waterLevel: null,
+    smoked: null,
+    drank: null,
+    muchSugar: null,
     sleepGood: null,
     mood: 4,
     energy: null,
@@ -511,6 +556,9 @@ test('a day with only a score can be saved', async () => {
     date,
     dietLevel: null,
     waterLevel: null,
+    smoked: null,
+    drank: null,
+    muchSugar: null,
     sleepGood: null,
     mood: null,
     energy: 5,
@@ -559,4 +607,38 @@ test('water is chosen in three levels and sent with the other answers', async ()
       'Water: Enough 0, Normal 0, Little 1 of 1 day',
     ),
   ).toBeInTheDocument();
+});
+
+test('smoking, alcohol and sugar are yes/no answers sent with the others', async () => {
+  const saved = {
+    date,
+    dietLevel: null,
+    waterLevel: null,
+    smoked: false,
+    drank: true,
+    muchSugar: true,
+    sleepGood: null,
+    memo: null,
+  };
+  const fetchMock = server({ body: dayOf(null) }, { body: dayOf(saved) });
+  renderWithQuery(<ChecksCard date={date} />);
+  const choose = async (question: string, answer: string) =>
+    fireEvent.click(
+      within(await screen.findByRole('group', { name: question })).getByRole('button', {
+        name: answer,
+      }),
+    );
+  await choose('Did you smoke today?', 'No');
+  await choose('Did you drink alcohol today?', 'Yes');
+  await choose('Did you eat a lot of sugar today?', 'Yes');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument(),
+  );
+  expect(request(fetchMock, 1).body).toMatchObject({
+    smoked: false,
+    drank: true,
+    muchSugar: true,
+  });
+  expect(screen.getByText('Lots of sugar')).toBeInTheDocument();
 });

@@ -9,7 +9,6 @@ import { comboInput } from './combos.js';
 import { contentSearchQuery } from './content-search.js';
 import { exportQuery } from './export.js';
 import { foodInput, searchQuery } from './foods.js';
-import { habitInput } from './habits.js';
 import { intakeInput } from './intake.js';
 import { labInput, labListQuery, trendQuery } from './labs.js';
 import { entryInput, nutrientsInput } from './meals.js';
@@ -142,23 +141,6 @@ export const operations: Record<string, Operation> = {
   'DELETE /api/body/:date': {
     params: { date: z.iso.date() },
     summary: 'Delete the body record of a day',
-    status: [204, 400, 404],
-  },
-
-  'GET /api/habits/:date': {
-    params: { date: z.iso.date() },
-    summary: 'Get the alcohol and tobacco record of a day with period totals',
-    status: [200, 400],
-  },
-  'PUT /api/habits/:date': {
-    params: { date: z.iso.date() },
-    summary: 'Save the alcohol and tobacco record of a day',
-    body: ['Habit', habitInput],
-    status: [200, 400],
-  },
-  'DELETE /api/habits/:date': {
-    params: { date: z.iso.date() },
-    summary: 'Delete the alcohol and tobacco record of a day',
     status: [204, 400, 404],
   },
 

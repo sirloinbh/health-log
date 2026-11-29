@@ -11,7 +11,7 @@ export type ReportSummary = {
   sleep: { days: number; averageMinutes: number | null };
   calories: { days: number; incompleteDays: number; average: number | null };
   drinking: { days: number; drinkingDays: number };
-  smoking: { days: number; cigarettes: number | null; averagePerDay: number | null };
+  smoking: { days: number; smokingDays: number };
   diet: DietCount;
   sleepGood: Count;
 };
@@ -30,7 +30,7 @@ export type ConditionGroup = {
   stress: ConditionScore;
 };
 export type ConditionSplit = { with: ConditionGroup; without: ConditionGroup };
-type ConditionAfter = Record<'shortSleep' | 'drinking' | 'junkFood', ConditionSplit>;
+type ConditionAfter = Record<'shortSleep' | 'drinking' | 'muchSugar', ConditionSplit>;
 export type Report = {
   period: Period;
   current: ReportSummary;

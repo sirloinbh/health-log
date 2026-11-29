@@ -17,7 +17,6 @@ import {
   latestDate,
 } from './daily-date';
 import { GoalsCard } from './goals';
-import { HabitsCard } from './habits';
 import { type Health, healthText } from './health';
 import { IntakeCard } from './intake';
 import { MealCard } from './meals';
@@ -205,7 +204,6 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
         <SleepCard key={date} date={date} />
         <MealCard key={`meal-${date}`} date={date} />
         <BodyCard key={`body-${date}`} date={date} />
-        <HabitsCard key={`habits-${date}`} date={date} />
         <IntakeCard key={`intake-${date}`} date={date} />
         <ChecksCard key={`checks-${date}`} date={date} />
         <GoalsCard key={`goals-${date}`} date={date} />

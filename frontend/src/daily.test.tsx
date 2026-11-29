@@ -31,18 +31,6 @@ const noMeals = () =>
     }),
   );
 
-const emptyPeriod = {
-  smoking: { days: 0, cigarettes: null },
-  drinking: { days: 0, drinkingDays: 0, totals: [] },
-};
-const noHabits = () =>
-  new Response(
-    JSON.stringify({
-      record: null,
-      week: { from: '2026-03-09', to: '2026-03-15', ...emptyPeriod },
-      month: { from: '2026-03-01', to: '2026-03-31', ...emptyPeriod },
-    }),
-  );
 const noIntake = (url: string) =>
   new Response(
     JSON.stringify({
@@ -61,8 +49,26 @@ const noChecks = () =>
   new Response(
     JSON.stringify({
       record: null,
-      week: { from: '2026-03-09', to: '2026-03-15', diet: noRate, water: noRate, sleep: noRate },
-      month: { from: '2026-03-01', to: '2026-03-31', diet: noRate, water: noRate, sleep: noRate },
+      week: {
+        from: '2026-03-09',
+        to: '2026-03-15',
+        diet: noRate,
+        water: noRate,
+        smoked: noRate,
+        drank: noRate,
+        sugar: noRate,
+        sleep: noRate,
+      },
+      month: {
+        from: '2026-03-01',
+        to: '2026-03-31',
+        diet: noRate,
+        water: noRate,
+        smoked: noRate,
+        drank: noRate,
+        sugar: noRate,
+        sleep: noRate,
+      },
     }),
   );
 
@@ -96,21 +102,19 @@ const dayCard = (url: string) =>
       ? new Response(JSON.stringify({ items: [] }))
       : url.startsWith('/api/meals')
         ? noMeals()
-        : url.startsWith('/api/habits')
-          ? noHabits()
-          : url.startsWith('/api/workout-memo')
-            ? new Response(JSON.stringify({ state: 'ok', workouts: [] }))
-            : url.startsWith('/api/intake')
-              ? noIntake(url)
-              : url.startsWith('/api/checks')
-                ? noChecks()
-                : url.startsWith('/api/goals/days/')
-                  ? noGoals(url)
-                  : url === '/api/foods/recent'
-                    ? new Response(JSON.stringify({ foods: [] }))
-                    : url === '/api/reminders'
-                      ? new Response(JSON.stringify(noReminders))
-                      : null;
+        : url.startsWith('/api/workout-memo')
+          ? new Response(JSON.stringify({ state: 'ok', workouts: [] }))
+          : url.startsWith('/api/intake')
+            ? noIntake(url)
+            : url.startsWith('/api/checks')
+              ? noChecks()
+              : url.startsWith('/api/goals/days/')
+                ? noGoals(url)
+                : url === '/api/foods/recent'
+                  ? new Response(JSON.stringify({ foods: [] }))
+                  : url === '/api/reminders'
+                    ? new Response(JSON.stringify(noReminders))
+                    : null;
 
 const health = (body: object, status = 200) =>
   vi.stubGlobal(
@@ -428,7 +432,7 @@ test('a day shows a place for each record kind', () => {
     'Sleep',
     'What I ate',
     'Body',
-    'Alcohol and tobacco',
+    'Caffeine',
     'Daily check',
     'Clinic and medication',
   ]) {

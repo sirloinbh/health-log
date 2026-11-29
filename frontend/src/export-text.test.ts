@@ -12,7 +12,6 @@ test('the kinds match what the API offers, each once, in the order shown', () =>
     'meals',
     'sleep',
     'body',
-    'habits',
     'checks',
     'intake',
     'visits',

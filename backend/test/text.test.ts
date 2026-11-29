@@ -45,7 +45,7 @@ test('a NUL character anywhere in a body or query is refused before the database
       ['POST', '/api/foods', { name: '김\u0000밥', servingSize: 1, servingUnit: 'g' }],
       ['POST', '/api/combos', { name: '아침\u0000', items: [{ foodId: 1, servings: 1 }] }],
       ['POST', '/api/meals/2026-03-15', { name: '\u0000', calories: 1, servings: 1 }],
-      ['PUT', '/api/habits/2026-03-15', { cigarettes: 1, drinks: [{ kind: '\u0000' }] }],
+      ['PUT', '/api/checks/2026-03-15', { cigarettes: 1, drinks: [{ kind: '\u0000' }] }],
       ['PUT', '/api/checks/2026-03-15', { ['me\u0000mo']: 'a' }],
       ['GET', '/api/foods?q=%00', undefined],
     ] as const) {

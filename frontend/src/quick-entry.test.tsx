@@ -84,7 +84,7 @@ test('a failed add says why next to the items', async () => {
 test('water is no longer counted here', async () => {
   serve();
   renderPage();
-  await screen.findByRole('button', { name: /Kimchi stew/ });
+  await screen.findByRole('heading', { name: 'What I ate' });
   expect(screen.queryByRole('heading', { name: 'Water' })).not.toBeInTheDocument();
 });
 

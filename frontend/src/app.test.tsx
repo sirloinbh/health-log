@@ -135,7 +135,7 @@ test('the main menu follows the shared order: day log, Quick entry, ..., Dashboa
   ]);
   fireEvent.click(within(menu).getByRole('link', { name: 'Quick entry' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Quick entry' })).toBeInTheDocument();
-  expect(await screen.findByRole('heading', { level: 2, name: 'Meal' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 2, name: 'What I ate' })).toBeInTheDocument();
 });
 
 // Runs the app as the installed app (PWA) does: in the standalone display mode.

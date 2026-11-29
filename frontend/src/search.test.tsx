@@ -19,28 +19,33 @@ test('a word from a saved record shows the record in the search and opens its sc
           new Response(
             JSON.stringify({
               results: [
-                { title: 'Oat milk', href: '/foods', kind: 'content', snippet: 'Food · Acme' },
+                {
+                  title: 'Seoul Clinic',
+                  href: '/visits',
+                  kind: 'content',
+                  snippet: 'Clinic · 2026-11-02',
+                },
               ],
             }),
           ),
         );
       }
-      // The page the test starts on (Combos) lists nothing; /api/health answers the service date.
+      // The page the test starts on (Lab results) lists nothing; /api/health answers the service date.
       return Promise.resolve(
-        new Response(JSON.stringify({ today: '2026-11-10', combos: [], foods: [] })),
+        new Response(JSON.stringify({ today: '2026-11-10', results: [], more: false })),
       );
     }),
   );
-  window.history.replaceState(null, '', '/combos');
+  window.history.replaceState(null, '', '/labs');
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Search this app' }));
   fireEvent.change(screen.getByRole('combobox', { name: 'Search this app' }), {
-    target: { value: 'oat' },
+    target: { value: 'seoul' },
   });
-  const option = await screen.findByRole('option', { name: /Oat milk/ }, { timeout: 2000 });
-  expect(asked).toContain('/api/search?q=oat');
-  expect(option).toHaveTextContent('Food · Acme');
+  const option = await screen.findByRole('option', { name: /Seoul Clinic/ }, { timeout: 2000 });
+  expect(asked).toContain('/api/search?q=seoul');
+  expect(option).toHaveTextContent('Clinic · 2026-11-02');
   expect(screen.getByRole('group', { name: 'Content' })).toBeInTheDocument();
   fireEvent.click(option);
-  expect(window.location.pathname).toBe('/foods');
+  expect(window.location.pathname).toBe('/visits');
 });

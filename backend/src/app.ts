@@ -7,7 +7,6 @@ import { tools } from './ai-tools.js';
 import { bodyRouter } from './body.js';
 import { checksRouter } from './checks.js';
 import type { Estimator } from './claude-call.js';
-import { combosRouter } from './combos.js';
 import { contentSearchRouter } from './content-search.js';
 import { exportRouter } from './export.js';
 import { foodsRouter } from './foods.js';
@@ -16,7 +15,6 @@ import { intakeRouter } from './intake.js';
 import { labsRouter } from './labs.js';
 import { mealsRouter } from './meals.js';
 import { medicationsRouter } from './medications.js';
-import { mfdsLookup } from './mfds.js';
 import { remindersRouter } from './reminders.js';
 import { reportRouter } from './report.js';
 import { setInt8Parser } from './standard/db.js';
@@ -43,9 +41,6 @@ export function createApp(
     /** workout-memo's API address (WORKOUT_MEMO_URL); without it the daily screen says workout-memo cannot be reached (#333). */
     workoutMemoUrl?: string;
     workoutMemoFetch?: Parameters<typeof workoutMemoRouter>[1];
-    /** The Public Data Portal key (FOOD_NTR_SERVICE_KEY); without it the MFDS lookup answers "off" (#118). */
-    mfdsServiceKey?: string;
-    mfdsFetch?: Parameters<typeof mfdsLookup>[1];
     /** Estimates the nutrients of a typed food (#382); without it such items show "no estimate". */
     estimator?: Estimator;
   } = {},
@@ -66,11 +61,8 @@ export function createApp(
     await pool.query('SELECT 1');
     res.json({ ok: true, service: 'health-log', today: today() });
   });
-  // #118: a lookup in the MFDS database; it saves nothing.
-  app.get('/api/foods/mfds', mfdsLookup(options.mfdsServiceKey, options.mfdsFetch));
   app.use('/api/foods', foodsRouter(pool, today));
   app.use('/api/meals', mealsRouter(pool, options.estimator));
-  app.use('/api/combos', combosRouter(pool));
   app.use('/api/body', bodyRouter(pool));
   app.use('/api/intake', intakeRouter(pool, today));
   app.use('/api/checks', checksRouter(pool));

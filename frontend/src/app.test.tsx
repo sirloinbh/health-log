@@ -127,8 +127,6 @@ test('the main menu follows the shared order: day log, Quick entry, ..., Dashboa
   expect(names).toEqual([
     'Daily record',
     'Quick entry',
-    'Foods',
-    'Combos',
     'Clinic',
     'Medication',
     'Lab results',

@@ -164,13 +164,12 @@ export const operations: Record<string, Operation> = {
 
   'GET /api/intake/:date': {
     params: { date: z.iso.date() },
-    summary: 'Get the water (ml) and caffeine (mg) counts and totals of a day',
+    summary: 'Get the caffeine (mg) counts and total of a day',
     status: [200, 400],
   },
   'POST /api/intake/:date': {
     params: { date: z.iso.date() },
-    summary:
-      'Add one drink to a day: water adds 250 ml, caffeine drinks add their default mg (at most 50 per kind)',
+    summary: 'Add one caffeine drink to a day: it adds its default mg (at most 50 per kind)',
     body: ['Intake', intakeInput],
     status: [201, 400],
   },

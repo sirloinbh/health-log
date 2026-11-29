@@ -4,6 +4,7 @@ import { plural } from './lib/format';
 export type DayCheck = {
   date: string;
   dietLevel: DietLevel | null;
+  waterLevel: WaterLevel | null;
   sleepGood: boolean | null;
   mood: number | null;
   energy: number | null;
@@ -12,9 +13,17 @@ export type DayCheck = {
 };
 
 export type DietLevel = 'kept' | 'normal' | 'overate';
+export type WaterLevel = 'enough' | 'normal' | 'little';
 type Rate = { days: number; yes: number };
 type DietCount = Rate & { normal: number; overate: number };
-export type CheckSummary = { from: string; to: string; diet: DietCount; sleep: Rate };
+type WaterCount = Rate & { normal: number; little: number };
+export type CheckSummary = {
+  from: string;
+  to: string;
+  diet: DietCount;
+  water: WaterCount;
+  sleep: Rate;
+};
 export type CheckDay = { record: DayCheck | null; week: CheckSummary; month: CheckSummary };
 
 /** The day's diet in three levels, not per meal and not by calories. */
@@ -32,6 +41,22 @@ export const dietSummaryText = ({ days, yes, normal, overate }: DietCount) =>
   days === 0
     ? 'No records'
     : `Kept ${yes}, Normal ${normal}, Overate ${overate} of ${plural(days, 'day')}`;
+
+/** The day's water in three levels, not cups and not ml. */
+export const waterChoices: { value: WaterLevel; label: string }[] = [
+  { value: 'enough', label: 'Enough' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'little', label: 'Little' },
+];
+
+export const waterText = (level: WaterLevel | null) =>
+  waterChoices.find((choice) => choice.value === level)?.label ?? 'Not checked';
+
+/** "Enough 2, Normal 1, Little 1 of 4 days", or "No records". */
+export const waterSummaryText = ({ days, yes, normal, little }: WaterCount) =>
+  days === 0
+    ? 'No records'
+    : `Enough ${yes}, Normal ${normal}, Little ${little} of ${plural(days, 'day')}`;
 
 export const questions = [
   {

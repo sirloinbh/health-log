@@ -191,6 +191,37 @@ test('migration 028 maps old diet_kept rows to diet levels', { skip }, async () 
   });
 });
 
+// Water cups cannot be mapped to a level, so 030 deletes them and keeps the caffeine rows (#371).
+test('migration 030 deletes water rows and refuses new ones', { skip }, async () => {
+  const files = await readMigrations(dir);
+  await withEmptySchema('water_level', async (client) => {
+    await migrate(
+      client,
+      files.filter((candidate) => candidate.name < '030_'),
+    );
+    await client.query(
+      `INSERT INTO intake_entries (record_date, kind, amount) VALUES
+       ('1990-08-01', 'water', 250), ('1990-08-01', 'coffee', 95), ('1990-08-02', 'water', 250)`,
+    );
+    assert.deepEqual(await migrate(client, files), ['030_water_level.sql']);
+    const { rows } = await client.query<{ kind: string }>('SELECT kind FROM intake_entries');
+    assert.deepEqual(rows, [{ kind: 'coffee' }]);
+    await assert.rejects(
+      client.query(
+        `INSERT INTO intake_entries (record_date, kind, amount) VALUES ('1990-08-03', 'water', 250)`,
+      ),
+    );
+    await client.query(
+      `INSERT INTO day_checks (record_date, water_level) VALUES ('1990-08-03', 'little')`,
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO day_checks (record_date, water_level) VALUES ('1990-08-04', 'lots')`,
+      ),
+    );
+  });
+});
+
 // The command a deploy runs (node dist/migrate.js is the build of this file).
 test('the migrate command applies, then reports nothing to apply', { skip }, async () => {
   const names = (await readMigrations(dir)).map((file) => file.name);

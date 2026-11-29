@@ -177,17 +177,20 @@ const highCaffeineMg = 200;
 type CaffeineRow = { level: 'none' | 'low' | 'high'; nights: number; average: string | null };
 
 // Like sleep after drinking: caffeine of day D against the sleep dated D + 1 (#326). Only days
-// with an intake record, water included, take part; a day with water and no caffeine is "none".
-// A day with no intake record at all may just be unrecorded, so it is left out.
+// with a caffeine record or a checked water level take part; a day with only a water level is "none".
+// A day with neither may just be unrecorded, so it is left out.
 const readSleepAfterCaffeine = async (db: Db, span: Span) => {
   const { rows } = await db.query<CaffeineRow>(
     `SELECT CASE WHEN i.caffeine = 0 THEN 'none'
          WHEN i.caffeine <= ${highCaffeineMg} THEN 'low' ELSE 'high' END AS level,
        count(*) AS nights, avg(s.duration_minutes) AS average
      FROM sleep_records s
-     JOIN (SELECT record_date, coalesce(sum(amount) FILTER (WHERE kind <> 'water'), 0) AS caffeine
-           FROM intake_entries WHERE record_date BETWEEN $1::date - 1 AND $2::date - 1
-           GROUP BY record_date) i ON i.record_date = s.sleep_date - 1
+     JOIN (SELECT d.record_date, coalesce(sum(e.amount), 0) AS caffeine
+           FROM (SELECT record_date FROM intake_entries
+                 UNION SELECT record_date FROM day_checks WHERE water_level IS NOT NULL) d
+           LEFT JOIN intake_entries e ON e.record_date = d.record_date
+           WHERE d.record_date BETWEEN $1::date - 1 AND $2::date - 1
+           GROUP BY d.record_date) i ON i.record_date = s.sleep_date - 1
      WHERE s.sleep_date BETWEEN $1 AND $2
      GROUP BY 1`,
     [shiftDay(span.from, 1), shiftDay(span.to, 1)],

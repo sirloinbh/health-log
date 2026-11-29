@@ -38,6 +38,12 @@ test('a check is yes, no or left out; nothing else stands for one', async () => 
   }
 });
 
+test('the water is enough, normal, little or left out; nothing else stands for one', async () => {
+  for (const value of [true, false, 1, 'good', 'Enough', '']) {
+    await rejects({ waterLevel: value }, 'Water must be enough, normal or little');
+  }
+});
+
 test('the diet is kept, normal, overate or left out; nothing else stands for one', async () => {
   for (const value of [true, false, 1, 'good', 'Kept', '']) {
     await rejects({ dietLevel: value }, 'Diet must be kept, normal or overate');

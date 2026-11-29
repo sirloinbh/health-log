@@ -6,7 +6,7 @@ Part of sirloinbh/project-standards#1221. Compared with design-system v1.1.0 `do
 
 - Icons: 13 files imported `lucide-react` icons for meanings the shared map covers. They now come from `lib/icons`: `PreviousIcon`/`NextIcon` (Daily record, Report), `DownloadIcon` (Export), `AddIcon`/`RemoveIcon` (Intake, Meals, Medications, Labs, Clinic, Quick entry), `EditIcon`/`DeleteIcon` (Meals, Medications, Labs, Symptoms, Clinic), `ConfirmIcon` (Reminders), and the menu items `DayLogIcon` (Daily record), `DashboardIcon`, `SettingsIcon`. One-off icons (`FlaskConical`, `Stethoscope`, `Zap`, `Pill`) stay on `lucide-react`.
 - Form fields: the Labs and Medications dialogs and the lab trend card each carried a copy of the field classes (raw `text-base`, a fixed `h-9`, no touch height) on a bare `<select>` and `<textarea>`. They now use the shared `NativeSelect` and `Textarea` (40px on a pointer screen, 48px on touch).
-- Type scale: the report and sleep numbers used a raw `text-xl font-semibold`; they use the `text-stat` token.
+- Type scale: the report numbers used a raw `text-xl font-semibold`; they use the `text-stat` token.
 - Spacing: `py-0.5` (half step) in the daily bars table and the reminder badges is `py-1`.
 
 ## Not changed

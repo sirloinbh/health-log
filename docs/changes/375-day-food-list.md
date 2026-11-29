@@ -3,7 +3,7 @@
 ## What changed
 
 - The Daily record's meal card is now the "What I ate" card: a text field (Enter or Add), an optional amount (default 1 serving), a "Junk food" mark, the day's items with delete buttons, and the last few distinct items as one-tap suggestions. There is no breakfast, lunch, dinner or snack choice any more.
-- Migration `028_day_food_list.sql` drops `meal_entries.meal` (and its CHECK) and drops `meal_times` (the slot times of #327). Existing rows stay as items on their days with their nutrients; the slot and the slot times are lost on purpose.
+- Migration `029_day_food_list.sql` drops `meal_entries.meal` (and its CHECK) and drops `meal_times` (the slot times of #327). Existing rows stay as items on their days with their nutrients; the slot and the slot times are lost on purpose.
 - API (`backend/src/meals.ts`, `docs/openapi.json`):
   - `POST /api/meals/:date` no longer takes `meal`; a typed item needs only `name` and `servings` (`calories` is optional now and stays empty until the estimate card, #382). A stored `foodId` still works.
   - `GET /api/meals/:date` and every change answer without `meal` on items and without `times`.

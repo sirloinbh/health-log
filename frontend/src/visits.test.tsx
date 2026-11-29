@@ -37,7 +37,7 @@ const serve = (visits: Handler) => {
       url.startsWith('/api/visits')
         ? visits(url, init)
         : url.startsWith('/api/medications')
-          ? json({ date: '2026-03-10', medications: [] })
+          ? json({ today: '2026-03-15', current: [], upcoming: [], past: [] })
           : json({ today: '2026-03-15' }),
     ),
   );
@@ -226,7 +226,7 @@ test('deleting asks first, removes the visit and keeps keyboard focus on the pag
   expect(writes(fetchMock)[0][0]).toBe('/api/visits/7');
   expect(success).toHaveBeenCalledWith('Deleted');
   await waitFor(() =>
-    expect(screen.getByRole('heading', { level: 1, name: 'Clinic' })).toHaveFocus(),
+    expect(screen.getByRole('heading', { level: 2, name: 'Visits' })).toHaveFocus(),
   );
 });
 

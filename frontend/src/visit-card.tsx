@@ -9,7 +9,7 @@ import { SkeletonText } from './components/ui/skeleton';
 import { formatDate } from './daily-date';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText, type NoticeValue } from './lib/use-notice';
-import { howText, type Medication, medicationsPagePath, medicationsPath } from './med-text';
+import { howText, type Medication, medicationsPath } from './med-text';
 import {
   clinicText,
   procedureText,
@@ -149,7 +149,7 @@ export function VisitsCard({ date }: { date: string }) {
               <p className="text-muted-foreground">No medication records for this day.</p>
             )}
             <Button asChild variant="ghost" size="sm" className="self-start">
-              <Link to={medicationsPagePath}>View medication records</Link>
+              <Link to={visitsPagePath}>View medication records</Link>
             </Button>
           </section>
         ) : null}

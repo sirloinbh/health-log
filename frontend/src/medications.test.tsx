@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { App } from './app';
 import { toast } from './components/ui/sonner';
 import type { Medication, MedicationLists } from './med-text';
+import { MedicationsPage } from './medications';
 import { nextTask } from './test/answered';
 import { findLive, getLive, queryLive } from './test/live';
 import { renderWithQuery, testQueryClient, write } from './test/query';
@@ -78,6 +79,15 @@ const open = (path = '/medications') => {
   render(<App queryClient={testQueryClient({ today: '2026-03-15' })} />);
 };
 
+// The medicines section on its own, as the old medicine page was: the Clinic page around it also
+// reads and shows visits (#379).
+const openSection = (path = '/medications') =>
+  renderWithQuery(
+    <MemoryRouter initialEntries={[path]}>
+      <MedicationsPage />
+    </MemoryRouter>,
+  );
+
 // A new medicine starts on this device's today in the service time zone (#204, #306). The clock is
 // fixed so the date does not depend on when or where the test runs; the setup puts it back after.
 const clockAt = (instant: string) => {
@@ -96,13 +106,13 @@ const dialog = () => screen.getByRole('dialog');
 const fill = (label: string, value: string) =>
   fireEvent.change(within(dialog()).getByLabelText(label), { target: { value } });
 
-test('the main menu opens the medicine page, split into taken now and finished', async () => {
+test('the Clinic page lists the medicines, split into taken now and finished', async () => {
   serve(() => json(lists()));
   window.history.replaceState(null, '', '/');
   render(<App />);
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
-  fireEvent.click(within(menu).getByRole('link', { name: 'Medication' }));
-  expect(await screen.findByRole('heading', { level: 1, name: 'Medication' })).toBeInTheDocument();
+  fireEvent.click(within(menu).getByRole('link', { name: 'Clinic' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Clinic' })).toBeInTheDocument();
 
   const current = await screen.findByRole('region', { name: 'Taking now 1' });
   expect(within(current).getByRole('heading', { name: '가상정' })).toBeInTheDocument();
@@ -218,7 +228,7 @@ test('what cannot be sent is explained before anything is sent', async () => {
 
 test('a visit’s link opens a medicine linked to it, starting on its day', async () => {
   serve(() => json(lists()));
-  open('/medications?visit=7&date=2026-03-10');
+  open('/visits?visit=7&date=2026-03-10');
   expect(await screen.findByRole('dialog', { name: 'Add medication' })).toBeInTheDocument();
   expect(within(dialog()).getByLabelText('Start date')).toHaveValue('2026-03-10');
   await waitFor(() =>
@@ -246,7 +256,7 @@ test('deleting asks first, removes the medicine and keeps keyboard focus on the 
   expect(writes(fetchMock)[0][0]).toBe('/api/medications/4');
   expect(success).toHaveBeenCalledWith('Deleted');
   await waitFor(() =>
-    expect(screen.getByRole('heading', { level: 1, name: 'Medication' })).toHaveFocus(),
+    expect(screen.getByRole('heading', { level: 2, name: 'Medications' })).toHaveFocus(),
   );
 });
 
@@ -274,7 +284,7 @@ test('a visit card links to recording what was prescribed there', async () => {
   open('/visits');
   expect(
     await screen.findByRole('link', { name: '2026-03-10 가상내과 prescribed medication records' }),
-  ).toHaveAttribute('href', '/medications?visit=7&date=2026-03-10');
+  ).toHaveAttribute('href', '/visits?visit=7&date=2026-03-10');
 });
 
 // The daily card's medicine part.
@@ -294,7 +304,7 @@ test('the daily card lists the medicines taken that day', async () => {
   expect(within(part).getByText('· 500mg · twice a day after meals')).toBeInTheDocument();
   expect(within(part).getByRole('link', { name: 'View medication records' })).toHaveAttribute(
     'href',
-    '/medications',
+    '/visits',
   );
   expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/medications?date=2026-03-12');
 });
@@ -410,7 +420,7 @@ test('the daily card waits for a medicine save still on its way', async () => {
 test('a list that failed to load can be tried again, and focus stays on the page (#127)', async () => {
   let fail = true;
   serve(() => (fail ? json({ error: 'Fake server error' }, 500) : json(lists())));
-  open();
+  openSection();
   expect(await findLive('alert')).toHaveTextContent('Fake server error');
   const retry = screen.getByRole('button', { name: 'Try again' });
   fail = false;
@@ -422,7 +432,7 @@ test('a list that failed to load can be tried again, and focus stays on the page
   // Said once the list is in, as focus on the title alone says nothing about it.
   expect(getLive('status')).toHaveTextContent('The list was reloaded.');
   await waitFor(() =>
-    expect(screen.getByRole('heading', { level: 1, name: 'Medication' })).toHaveFocus(),
+    expect(screen.getByRole('heading', { level: 2, name: 'Medications' })).toHaveFocus(),
   );
 });
 
@@ -440,7 +450,7 @@ test('trying again also asks again for the visits a medicine can be linked to (#
     ),
   );
   vi.stubGlobal('fetch', fetchMock);
-  open();
+  openSection();
   await findLive('alert');
   down = false;
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

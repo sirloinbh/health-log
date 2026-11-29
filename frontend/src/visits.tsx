@@ -16,12 +16,18 @@ import { apiKey, type ApiRequest, useApiMutation } from './lib/query';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { usedValues } from './lib/used-values';
 import { cn } from './lib/utils';
-import { medicationsPagePath } from './med-text';
 import { MoreFoodsButton } from './more-foods-button';
 import { remindersPath } from './reminder-text';
 import { useReturnFocus } from './return-focus';
 import { VisitDialog } from './visit-dialog';
-import { clinicText, procedureText, type Visit, visitsPath, wonText } from './visit-text';
+import {
+  clinicText,
+  procedureText,
+  type Visit,
+  visitsPagePath,
+  visitsPath,
+  wonText,
+} from './visit-text';
 import { asRequest } from './writes';
 
 function VisitCard({
@@ -93,7 +99,7 @@ function VisitCard({
           <Button asChild variant="outline" size="sm">
             {/* Records what was prescribed here, linked to this visit (#40). */}
             <Link
-              to={`${medicationsPagePath}?visit=${visit.id}&date=${visit.date}`}
+              to={`${visitsPagePath}?visit=${visit.id}&date=${visit.date}`}
               aria-label={`${visit.date} ${visit.clinic} prescribed medication records`}
             >
               <Pill aria-hidden />
@@ -267,17 +273,15 @@ export function VisitsPage({ today }: { today: string | null | undefined }) {
   };
 
   return (
-    <section aria-labelledby="page-title" className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1
-          id="page-title"
-          ref={heading}
-          tabIndex={-1}
-          className="rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          Clinic
-        </h1>
-      </header>
+    <section aria-labelledby="visits-title" className="flex flex-col gap-6">
+      <h2
+        id="visits-title"
+        ref={heading}
+        tabIndex={-1}
+        className="rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        Visits
+      </h2>
       <div className="flex flex-wrap items-center gap-2">
         <form
           role="search"

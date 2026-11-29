@@ -190,7 +190,7 @@ export const operations: Record<string, Operation> = {
     status: [200, 400],
   },
   'POST /api/visits': {
-    summary: 'Add a clinic visit with its procedures',
+    summary: 'Add a clinic visit',
     body: ['Visit', visitInput],
     status: [201, 400],
   },

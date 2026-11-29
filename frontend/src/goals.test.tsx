@@ -2,8 +2,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
+import { ChecksCard } from './checks';
 import { GoalsCard, GoalsSettings } from './goals';
-import { SleepCard } from './sleep';
 import { answered, nextTask } from './test/answered';
 import { renderWithQuery, write } from './test/query';
 
@@ -63,7 +63,6 @@ const dayOf = (overrides: Record<string, unknown> = {}, checks: unknown = null) 
   items: [
     { item: 'calories', goal: null, status: null, actual: meals(0, null) },
     { item: 'protein', goal: null, status: null, actual: meals(0, null) },
-    { item: 'sleep', goal: null, status: null, actual: { minutes: null } },
     {
       item: 'sober_days',
       goal: null,
@@ -100,9 +99,8 @@ test('each goal shows its verdict beside the day check of the same kind', async 
       {
         calories: { goal: { from, target: 2000 }, status: 'met', actual: meals(3, 1850) },
         protein: { goal: { from, target: 100 }, status: 'missed', actual: meals(3, 80) },
-        sleep: { goal: { from, target: 420 }, status: 'none' },
       },
-      { dietLevel: 'overate', sleepGood: null },
+      { dietLevel: 'overate' },
     ),
   });
   renderCard();
@@ -115,12 +113,6 @@ test('each goal shows its verdict beside the day check of the same kind', async 
   expect(within(diet).getByText('80g · Goal: At least 100g a day')).toBeInTheDocument();
   // The person's own answer sits next to the automatic one, and can disagree with it.
   expect(within(diet).getByText('Overate')).toBeInTheDocument();
-
-  // No sleep recorded is "No records", not a miss.
-  const sleep = screen.getByRole('region', { name: 'Sleep' });
-  expect(within(sleep).getByText('No records')).toBeInTheDocument();
-  expect(within(sleep).queryByText('Missed')).not.toBeInTheDocument();
-  expect(within(sleep).getByText('Not checked')).toBeInTheDocument();
 
   const sober = screen.getByRole('region', { name: 'Alcohol-free' });
   expect(within(sober).getByText('No goal')).toBeInTheDocument();
@@ -189,7 +181,7 @@ test('a failed load can be tried again', async () => {
 const goalsOf = (current: Record<string, unknown> = {}, history: unknown[] = []) => ({
   today: '2026-11-06',
   week: { from: '2026-11-02', to: '2026-11-08' },
-  current: { calories: null, protein: null, sleep: null, sober_days: null, ...current },
+  current: { calories: null, protein: null, sober_days: null, ...current },
   history,
 });
 
@@ -228,52 +220,6 @@ test('the sober card shows the goal this week is judged by, and a change later t
 
 const cardOf = (title: string) =>
   screen.getByRole('heading', { name: title }).closest('[data-slot="card"]') as HTMLElement;
-
-test('a sleep goal is typed in hours and minutes and sent in minutes from the chosen date', async () => {
-  const saved = goalsOf({ sleep: { from: '2026-11-03', target: 430 } }, [
-    { item: 'sleep', from: '2026-11-03', target: 430 },
-  ]);
-  const fetchMock = server({ body: goalsOf() }, { body: saved });
-  renderWithQuery(<GoalsSettings />);
-  await screen.findByRole('heading', { name: 'Sleep' });
-  const sleep = cardOf('Sleep');
-  expect(within(sleep).getByText('Current goal: not set')).toBeInTheDocument();
-  // #359: both visible labels are capitalised; the fields keep their full accessible names.
-  expect(within(sleep).getByText('Hours')).toBeInTheDocument();
-  expect(within(sleep).getByText('Minutes')).toBeInTheDocument();
-  // The start date begins at the server's today.
-  expect(within(sleep).getByLabelText('Start date')).toHaveValue('2026-11-06');
-  fireEvent.change(within(sleep).getByLabelText('Daily sleep time (hours)'), {
-    target: { value: '7' },
-  });
-  fireEvent.change(within(sleep).getByLabelText('Daily sleep time (minutes)'), {
-    target: { value: '10' },
-  });
-  fireEvent.change(within(sleep).getByLabelText('Start date'), {
-    target: { value: '2026-11-03' },
-  });
-  fireEvent.click(within(sleep).getByRole('button', { name: 'Save' }));
-
-  await waitFor(() =>
-    expect(
-      within(cardOf('Sleep')).getByText('Current goal: At least 7 h 10 min (from 2026-11-03)'),
-    ).toBeInTheDocument(),
-  );
-  expect(request(fetchMock, 1)).toEqual({
-    url: '/api/goals/sleep',
-    method: 'PUT',
-    body: { from: '2026-11-03', target: 430 },
-  });
-  // The form is refilled from what was saved.
-  expect(within(cardOf('Sleep')).getByLabelText('Daily sleep time (hours)')).toHaveValue('7');
-  expect(within(cardOf('Sleep')).getByLabelText('Daily sleep time (minutes)')).toHaveValue('10');
-  // The refilled form has a new Save button, so focus goes to the card's title instead of the page.
-  await waitFor(() =>
-    expect(document.activeElement).toBe(
-      within(cardOf('Sleep')).getByRole('heading', { name: 'Sleep' }).parentElement,
-    ),
-  );
-});
 
 test('the card reads only after a save of the same day has landed', async () => {
   const fetchMock = server({ body: dayOf() });
@@ -331,9 +277,8 @@ test('only saves that can change this day read again', async () => {
     expected.push(path);
     await write(path, Promise.resolve({}));
   };
-  // Another day's meals and sleep, checks outside this Monday-to-Sunday week, and a food edit.
+  // Another day's meals, checks outside this Monday-to-Sunday week, and a food edit.
   await save('/api/meals/2026-11-05');
-  await save('/api/sleep/2026-11-03');
   await save('/api/checks/2026-11-09');
   await save('/api/checks/2026-11-01');
   await save('/api/foods/12');
@@ -434,7 +379,7 @@ test('when reads overlap, a late answer to the older one is not shown', async ()
   // Two saves in a row start two reads.
   await write(`/api/meals/${date}`, Promise.resolve({}));
   await waitFor(() => expect(replies).toHaveLength(2));
-  await write(`/api/sleep/${date}`, Promise.resolve({}));
+  await write(`/api/checks/${date}`, Promise.resolve({}));
   await waitFor(() => expect(replies).toHaveLength(3));
   replies[2](over);
   expect(await screen.findByText('Missed')).toBeInTheDocument();
@@ -505,33 +450,6 @@ test('a start date outside the days the daily page shows is refused', async () =
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
-test('unreadable sleep minutes are refused, not saved as no minutes', async () => {
-  const fetchMock = server({ body: goalsOf() });
-  renderWithQuery(<GoalsSettings />);
-  await screen.findByRole('heading', { name: 'Sleep' });
-  const sleep = cardOf('Sleep');
-  fireEvent.change(within(sleep).getByLabelText('Daily sleep time (hours)'), {
-    target: { value: '7' },
-  });
-  for (const value of ['3O', '-10', '30 min']) {
-    fireEvent.change(within(sleep).getByLabelText('Daily sleep time (minutes)'), {
-      target: { value },
-    });
-    fireEvent.click(within(sleep).getByRole('button', { name: 'Save' }));
-    expect(
-      await within(sleep).findByText(/Daily sleep time \(minutes\): enter digits only/),
-    ).toBeInTheDocument();
-  }
-  fireEvent.change(within(sleep).getByLabelText('Daily sleep time (minutes)'), {
-    target: { value: '75' },
-  });
-  fireEvent.click(within(sleep).getByRole('button', { name: 'Save' }));
-  expect(
-    await within(sleep).findByText('Sleep time: enter minutes from 0 to 59'),
-  ).toBeInTheDocument();
-  expect(fetchMock).toHaveBeenCalledTimes(1);
-});
-
 test('a goal can be turned off from a date, and the change shows in its history', async () => {
   const on = goalsOf({ calories: { from, target: 2000 } }, [
     { item: 'calories', from, target: 2000 },
@@ -595,15 +513,15 @@ test('a change after today is marked as coming, and one change can be deleted', 
 });
 
 test('a deleted change stays gone even if reading the goals again fails', async () => {
-  const goals = goalsOf({ sleep: { from: '2026-11-05', target: 480 } }, [
-    { item: 'sleep', from: '2026-11-05', target: 480 },
-    { item: 'sleep', from, target: 420 },
+  const goals = goalsOf({ protein: { from: '2026-11-05', target: 120 } }, [
+    { item: 'protein', from: '2026-11-05', target: 120 },
+    { item: 'protein', from, target: 100 },
   ]);
   server({ body: goals }, { status: 204 }, { status: 500, body: { error: 'Server error' } });
   renderWithQuery(<GoalsSettings />);
-  const history = await screen.findByRole('region', { name: 'Sleep goal changes' });
+  const history = await screen.findByRole('region', { name: 'Protein goal changes' });
   fireEvent.click(
-    within(history).getByRole('button', { name: 'Delete 2026-11-05 Sleep goal change' }),
+    within(history).getByRole('button', { name: 'Delete 2026-11-05 Protein goal change' }),
   );
   fireEvent.click(
     within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
@@ -613,16 +531,18 @@ test('a deleted change stays gone even if reading the goals again fails', async 
   expect(within(history).queryByText(/From 2026-11-05/)).not.toBeInTheDocument();
   // The goal before it holds again.
   expect(
-    within(cardOf('Sleep')).getByText('Current goal: At least 7 h (from 2026-11-01)'),
+    within(cardOf('Protein')).getByText('Current goal: At least 100g a day (from 2026-11-01)'),
   ).toBeInTheDocument();
   // #202: the read can be tried again without leaving the page, and the goals stay on screen.
   server({
-    body: goalsOf({ sleep: { from, target: 420 } }, [{ item: 'sleep', from, target: 420 }]),
+    body: goalsOf({ protein: { from, target: 100 } }, [{ item: 'protein', from, target: 100 }]),
   });
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(screen.queryByText('Server error')).not.toBeInTheDocument());
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
-  expect(within(cardOf('Sleep')).getByText('From 2026-11-01 At least 7 h')).toBeInTheDocument();
+  expect(
+    within(cardOf('Protein')).getByText('From 2026-11-01 At least 100g a day'),
+  ).toBeInTheDocument();
   // The pressed button is gone, so focus goes to the section title.
   await waitFor(() =>
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Goals' })),
@@ -724,9 +644,9 @@ test('a save after a delete is not undone by the read the delete started', async
 
 test('deleting a sober change says it stops counting from the week of its date', async () => {
   server({
-    body: goalsOf({ sober_days: { from, target: 5 }, sleep: { from, target: 420 } }, [
+    body: goalsOf({ sober_days: { from, target: 5 }, protein: { from, target: 100 } }, [
       { item: 'sober_days', from, target: 5 },
-      { item: 'sleep', from, target: 420 },
+      { item: 'protein', from, target: 100 },
     ]),
   });
   renderWithQuery(<GoalsSettings />);
@@ -742,26 +662,52 @@ test('deleting a sober change says it stops counting from the week of its date',
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-  const sleep = screen.getByRole('region', { name: 'Sleep goal changes' });
-  fireEvent.click(within(sleep).getByRole('button', { name: `Delete ${from} Sleep goal change` }));
+  const protein = screen.getByRole('region', { name: 'Protein goal changes' });
+  fireEvent.click(
+    within(protein).getByRole('button', { name: `Delete ${from} Protein goal change` }),
+  );
   expect(
     await screen.findByText('Deleting it judges days from that date by the previous goal.'),
   ).toBeInTheDocument();
 });
 
 test('saving in a real card of the same day judges again', async () => {
+  const rate = { days: 0, yes: 0 };
+  const summary = (from: string, to: string) => ({
+    from,
+    to,
+    diet: rate,
+    water: rate,
+    smoked: rate,
+    drank: rate,
+    sugar: rate,
+    sleep: rate,
+  });
+  const checkDay = (record: unknown) => ({
+    record,
+    week: summary('2026-11-02', '2026-11-08'),
+    month: summary('2026-11-01', '2026-11-30'),
+  });
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     const reply = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
-    if (url === `/api/sleep/${date}`) {
+    if (url === `/api/checks/${date}`) {
       return init?.method === 'PUT'
-        ? reply({
-            date,
-            bedAt: '2026-11-03T14:30:00.000Z',
-            wakeAt: '2026-11-03T22:00:00.000Z',
-            durationMinutes: 450,
-            source: 'manual',
-          })
-        : reply({ record: null });
+        ? reply(
+            checkDay({
+              date,
+              dietLevel: null,
+              waterLevel: null,
+              smoked: null,
+              drank: null,
+              muchSugar: null,
+              sleepLevel: 'good',
+              mood: null,
+              energy: null,
+              stress: null,
+              memo: null,
+            }),
+          )
+        : reply(checkDay(null));
     }
     return reply(dayOf());
   });
@@ -769,10 +715,9 @@ test('saving in a real card of the same day judges again', async () => {
   const goalReads = () =>
     fetchMock.mock.calls.filter(([url]) => url === `/api/goals/days/${date}`).length;
   renderCard();
-  renderWithQuery(<SleepCard date={date} />);
+  renderWithQuery(<ChecksCard date={date} />);
   await screen.findByRole('region', { name: 'Diet' });
-  fireEvent.change(await screen.findByLabelText('Bedtime'), { target: { value: '23:30' } });
-  fireEvent.change(screen.getByLabelText('Wake-up time'), { target: { value: '07:00' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Slept well' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(goalReads()).toBe(2));
 });

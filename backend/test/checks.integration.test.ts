@@ -32,6 +32,8 @@ after(async () => {
 type Rate = { days: number; yes: number };
 type DietRate = Rate & { normal: number; overate: number };
 type WaterRate = Rate & { normal: number; little: number };
+type SleepRate = { days: number; yes: number; normal: number; short: number };
+
 type Day = {
   record: {
     date: string;
@@ -40,7 +42,7 @@ type Day = {
     smoked: boolean | null;
     drank: boolean | null;
     muchSugar: boolean | null;
-    sleepGood: boolean | null;
+    sleepLevel: string | null;
     mood: number | null;
     energy: number | null;
     stress: number | null;
@@ -54,7 +56,7 @@ type Day = {
     smoked: Rate;
     drank: Rate;
     sugar: Rate;
-    sleep: Rate;
+    sleep: SleepRate;
   };
   month: {
     from: string;
@@ -64,7 +66,7 @@ type Day = {
     smoked: Rate;
     drank: Rate;
     sugar: Rate;
-    sleep: Rate;
+    sleep: SleepRate;
   };
 };
 
@@ -83,7 +85,7 @@ test('a day with no check has no record and nothing counted', { skip }, async ()
     const day = data as unknown as Day;
     assert.equal(day.record, null);
     assert.deepEqual(day.week.diet, { days: 0, yes: 0, normal: 0, overate: 0 });
-    assert.deepEqual(day.week.sleep, { days: 0, yes: 0 });
+    assert.deepEqual(day.week.sleep, { days: 0, yes: 0, normal: 0, short: 0 });
   });
 });
 
@@ -94,7 +96,7 @@ test(
     t.after(clean);
     await withApi(pool, async (call) => {
       // Monday to Wednesday of one week.
-      await put(call, '1990-03-05', { dietLevel: 'kept', sleepGood: false });
+      await put(call, '1990-03-05', { dietLevel: 'kept', sleepLevel: 'short' });
       // Diet only: sleep stays unchecked.
       await put(call, '1990-03-06', { dietLevel: 'overate' });
       // A memo alone checks nothing.
@@ -106,7 +108,7 @@ test(
         smoked: null,
         drank: null,
         muchSugar: null,
-        sleepGood: null,
+        sleepLevel: null,
         mood: null,
         energy: null,
         stress: null,
@@ -114,7 +116,7 @@ test(
       });
       // Diet answered twice, one yes; sleep answered once, no yes.
       assert.deepEqual(memoOnly.week.diet, { days: 2, yes: 1, normal: 0, overate: 1 });
-      assert.deepEqual(memoOnly.week.sleep, { days: 1, yes: 0 });
+      assert.deepEqual(memoOnly.week.sleep, { days: 1, yes: 0, normal: 0, short: 1 });
     });
   },
 );
@@ -122,8 +124,8 @@ test(
 test('saving again replaces every field, a cleared one included', { skip }, async (t) => {
   t.after(clean);
   await withApi(pool, async (call) => {
-    await put(call, '1990-03-12', { dietLevel: 'kept', sleepGood: true, memo: '좋음' });
-    const again = await put(call, '1990-03-12', { sleepGood: false });
+    await put(call, '1990-03-12', { dietLevel: 'kept', sleepLevel: 'good', memo: '좋음' });
+    const again = await put(call, '1990-03-12', { sleepLevel: 'short' });
     assert.deepEqual(again.record, {
       date: '1990-03-12',
       dietLevel: null,
@@ -131,37 +133,37 @@ test('saving again replaces every field, a cleared one included', { skip }, asyn
       smoked: null,
       drank: null,
       muchSugar: null,
-      sleepGood: false,
+      sleepLevel: 'short',
       mood: null,
       energy: null,
       stress: null,
       memo: null,
     });
     assert.deepEqual(again.week.diet, { days: 0, yes: 0, normal: 0, overate: 0 });
-    assert.deepEqual(again.week.sleep, { days: 1, yes: 0 });
+    assert.deepEqual(again.week.sleep, { days: 1, yes: 0, normal: 0, short: 1 });
   });
 });
 
 test('weekly and monthly rates stop at their boundaries', { skip }, async (t) => {
   t.after(clean);
   await withApi(pool, async (call) => {
-    await put(call, '1990-03-31', { dietLevel: 'kept', sleepGood: true });
-    await put(call, '1990-04-01', { dietLevel: 'overate', sleepGood: true });
+    await put(call, '1990-03-31', { dietLevel: 'kept', sleepLevel: 'good' });
+    await put(call, '1990-04-01', { dietLevel: 'overate', sleepLevel: 'good' });
     await put(call, '1990-04-02', { dietLevel: 'kept' });
-    await put(call, '1990-04-30', { dietLevel: 'kept', sleepGood: false });
-    await put(call, '1990-05-01', { dietLevel: 'overate', sleepGood: false });
+    await put(call, '1990-04-30', { dietLevel: 'kept', sleepLevel: 'short' });
+    await put(call, '1990-05-01', { dietLevel: 'overate', sleepLevel: 'short' });
 
     const sunday = (await call('/api/checks/1990-04-01')).data as unknown as Day;
     assert.deepEqual([sunday.week.from, sunday.week.to], ['1990-03-26', '1990-04-01']);
     assert.deepEqual(sunday.week.diet, { days: 2, yes: 1, normal: 0, overate: 1 });
-    assert.deepEqual(sunday.week.sleep, { days: 2, yes: 2 });
+    assert.deepEqual(sunday.week.sleep, { days: 2, yes: 2, normal: 0, short: 0 });
     assert.deepEqual([sunday.month.from, sunday.month.to], ['1990-04-01', '1990-04-30']);
     assert.deepEqual(sunday.month.diet, { days: 3, yes: 2, normal: 0, overate: 1 });
-    assert.deepEqual(sunday.month.sleep, { days: 2, yes: 1 });
+    assert.deepEqual(sunday.month.sleep, { days: 2, yes: 1, normal: 0, short: 1 });
 
     const monday = (await call('/api/checks/1990-04-02')).data as unknown as Day;
     assert.deepEqual(monday.week.diet, { days: 1, yes: 1, normal: 0, overate: 0 });
-    assert.deepEqual(monday.week.sleep, { days: 0, yes: 0 });
+    assert.deepEqual(monday.week.sleep, { days: 0, yes: 0, normal: 0, short: 0 });
 
     // 04-30 is a Monday whose week runs into May; the month does not.
     const lastOfApril = (await call('/api/checks/1990-04-30')).data as unknown as Day;

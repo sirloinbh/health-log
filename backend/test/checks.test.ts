@@ -32,9 +32,14 @@ const rejects = async (body: unknown, message: string) => {
   assert.equal(queries.length, 0);
 };
 
+test('a sleep level is good, normal or short; nothing else stands for one', async () => {
+  for (const value of ['yes', true, 1, 'GOOD']) {
+    await rejects({ sleepLevel: value }, 'Sleep must be good, normal or short');
+  }
+});
+
 test('a check is yes, no or left out; nothing else stands for one', async () => {
   for (const value of ['true', 1, 0, 'yes']) {
-    await rejects({ sleepGood: value }, 'Sleep good must be either yes or no');
     await rejects({ smoked: value }, 'Smoked must be either yes or no');
     await rejects({ drank: value }, 'Drank alcohol must be either yes or no');
     await rejects({ muchSugar: value }, 'Lots of sugar must be either yes or no');
@@ -70,7 +75,7 @@ test('the memo is text of at most 200 characters', async () => {
 test('a check needs something in it', async () => {
   await rejects({}, 'at least one check, score or note');
   await rejects(
-    { dietLevel: null, sleepGood: null, mood: null, memo: '   ' },
+    { dietLevel: null, sleepLevel: null, mood: null, memo: '   ' },
     'at least one check',
   );
   await rejects([], 'request body');

@@ -2,12 +2,11 @@ import { kcalText } from './calorie-text';
 import { type DietLevel } from './check-text';
 import { spanText } from './habit-text';
 import { plural } from './lib/format';
-import { minutesText } from './report-text';
 
 /** Where goals are set: the same as pages.settings in app.tsx. */
 export const goalSettingsPath = '/settings';
 
-export const goalItems = ['calories', 'protein', 'sleep', 'sober_days'] as const;
+export const goalItems = ['calories', 'protein', 'sober_days'] as const;
 export type GoalItem = (typeof goalItems)[number];
 
 export type Goal = { from: string; target: number } | null;
@@ -28,16 +27,15 @@ type Sum = { entries: number; total: number | null; missing: number };
 type Judged<I, A> = { item: I; goal: Goal; status: Status | null; actual: A };
 export type GoalDayItem =
   | Judged<'calories' | 'protein', Sum>
-  | Judged<'sleep', { minutes: number | null }>
   | Judged<'sober_days', { from: string; to: string; recordedDays: number; soberDays: number }>;
 
 export type GoalDay = {
   date: string;
   items: GoalDayItem[];
-  checks: { dietLevel: DietLevel | null; sleepGood: boolean | null } | null;
+  checks: { dietLevel: DietLevel | null } | null;
 };
 
-/** What the person types, and what it becomes for the API. Sleep is typed in hours and minutes. */
+/** What the person types, and what it becomes for the API. */
 export const goalFields: Record<
   GoalItem,
   { title: string; label: string; unit: string; min: number; max: number }
@@ -55,13 +53,6 @@ export const goalFields: Record<
     unit: 'g',
     min: 1,
     max: 1000,
-  },
-  sleep: {
-    title: 'Sleep',
-    label: 'Daily sleep time',
-    unit: 'hours',
-    min: 1,
-    max: 24,
   },
   sober_days: {
     title: 'Alcohol-free',
@@ -81,8 +72,6 @@ export function targetText(item: GoalItem, target: number) {
       return `Up to ${kcalText(target)} a day`;
     case 'protein':
       return `At least ${number(target)}g a day`;
-    case 'sleep':
-      return `At least ${minutesText(target)}`;
     case 'sober_days':
       return `At least ${plural(target, 'alcohol-free day')} a week`;
   }
@@ -92,8 +81,8 @@ export function targetText(item: GoalItem, target: number) {
 export const changeText = (item: GoalItem, target: number | null) =>
   target === null ? 'Goal off' : targetText(item, target);
 
-/** A number typed in the form, as the API takes it; a string says why it cannot be. Not for sleep. */
-export function toTarget(item: Exclude<GoalItem, 'sleep'>, value: number): number | string {
+/** A number typed in the form, as the API takes it; a string says why it cannot be. */
+export function toTarget(item: GoalItem, value: number): number | string {
   const { label, unit, min, max } = goalFields[item];
   // NaN fails every comparison, so it is refused by name rather than passed on (#209).
   if (Number.isNaN(value) || value < min || value > max) {
@@ -101,26 +90,6 @@ export function toTarget(item: Exclude<GoalItem, 'sleep'>, value: number): numbe
   }
   return Number.isInteger(value) ? value : `${label}: enter a whole number`;
 }
-
-/**
- * Sleep is typed as hours and minutes, like the sleep card, and kept in minutes. Hours alone as a
- * decimal could not say 7 h 10 min.
- */
-export function toSleepTarget(hours: number, minutes: number): number | string {
-  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) {
-    return 'Sleep time: enter hours and minutes as whole numbers';
-  }
-  // Negative minutes would quietly shorten the hours: 8 h -30 min is not 7 h 30 min typed (#209).
-  if (minutes < 0 || minutes > 59) return 'Sleep time: enter minutes from 0 to 59';
-  const total = hours * 60 + minutes;
-  return total < 60 || total > 1440 ? 'Sleep time: enter between 1 and 24 hours' : total;
-}
-
-/** A stored sleep target as its two fields. */
-export const sleepParts = (target: number) => ({
-  hours: String(Math.floor(target / 60)),
-  minutes: String(target % 60),
-});
 
 /**
  * The last start date that already counts now. Daily goals count from today; sober days from this
@@ -174,8 +143,6 @@ export function actualText(day: GoalDayItem) {
       const sum = day.item === 'calories' ? kcalText(total) : `${number(total)}g`;
       return missing ? `${sum} (excludes ${plural(missing, 'food')} with unknown values)` : sum;
     }
-    case 'sleep':
-      return day.actual.minutes === null ? 'No sleep record' : minutesText(day.actual.minutes);
     case 'sober_days': {
       const { recordedDays, soberDays } = day.actual;
       const span = spanText(day.actual);

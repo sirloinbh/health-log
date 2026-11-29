@@ -17,6 +17,10 @@ import {
   scores,
   scoreText,
   scoreValues,
+  sleepChoices,
+  type SleepLevel,
+  sleepSummaryText,
+  sleepText,
   unchecked,
   waterChoices,
   type WaterLevel,
@@ -47,6 +51,7 @@ const maxMemo = 200;
 const levelQuestions = [
   { key: 'dietLevel', question: 'How was your diet?', choices: dietChoices },
   { key: 'waterLevel', question: 'How was your water?', choices: waterChoices },
+  { key: 'sleepLevel', question: 'How was your sleep?', choices: sleepChoices },
 ] as const;
 
 type Form = {
@@ -55,7 +60,7 @@ type Form = {
   smoked: boolean | null;
   drank: boolean | null;
   muchSugar: boolean | null;
-  sleepGood: boolean | null;
+  sleepLevel: SleepLevel | null;
   mood: number | null;
   energy: number | null;
   stress: number | null;
@@ -79,7 +84,7 @@ function CheckForm({
     smoked: record?.smoked ?? null,
     drank: record?.drank ?? null,
     muchSugar: record?.muchSugar ?? null,
-    sleepGood: record?.sleepGood ?? null,
+    sleepLevel: record?.sleepLevel ?? null,
     mood: record?.mood ?? null,
     energy: record?.energy ?? null,
     stress: record?.stress ?? null,
@@ -106,10 +111,10 @@ function CheckForm({
     // The save button stays pressable while saving (#126), and Enter in a field submits too.
     if (saving) return;
     const memo = form.memo.trim() || null;
-    const { dietLevel, waterLevel, smoked, drank, muchSugar, sleepGood, mood, energy, stress } =
+    const { dietLevel, waterLevel, smoked, drank, muchSugar, sleepLevel, mood, energy, stress } =
       form;
     if (
-      [dietLevel, waterLevel, smoked, drank, muchSugar, sleepGood, mood, energy, stress].every(
+      [dietLevel, waterLevel, smoked, drank, muchSugar, sleepLevel, mood, energy, stress].every(
         (value) => value === null,
       ) &&
       memo === null
@@ -134,7 +139,7 @@ function CheckForm({
             smoked,
             drank,
             muchSugar,
-            sleepGood,
+            sleepLevel,
             mood,
             energy,
             stress,
@@ -281,6 +286,10 @@ function CheckView({
           <dt className="text-muted-foreground">Water</dt>
           <dd>{waterText(record.waterLevel)}</dd>
         </div>
+        <div>
+          <dt className="text-muted-foreground">Sleep</dt>
+          <dd>{sleepText(record.sleepLevel)}</dd>
+        </div>
         {questions.map(({ key, title, yes, no }) => (
           <div key={key}>
             <dt className="text-muted-foreground">{title}</dt>
@@ -327,7 +336,7 @@ function PeriodRates({ title, summary }: { title: string; summary: CheckSummary 
       </p>
       <p className="break-keep">Diet: {dietSummaryText(summary.diet)}</p>
       <p className="break-keep">Water: {waterSummaryText(summary.water)}</p>
-      <p className="break-keep">Sleep: {rateText(summary.sleep, 'Slept well')}</p>
+      <p className="break-keep">Sleep: {sleepSummaryText(summary.sleep)}</p>
       <p className="break-keep">Smoked: {rateText(summary.smoked, 'Smoked')}</p>
       <p className="break-keep">Alcohol: {rateText(summary.drank, 'Drank')}</p>
       <p className="break-keep">Sugar: {rateText(summary.sugar, 'Lots of sugar')}</p>

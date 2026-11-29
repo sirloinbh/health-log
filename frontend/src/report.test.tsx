@@ -15,12 +15,11 @@ const renderApp = () => {
 
 const today = '2026-11-05';
 const empty = {
-  sleep: { days: 0, averageMinutes: null },
   calories: { days: 0, incompleteDays: 0, average: null },
   drinking: { days: 0, drinkingDays: 0 },
   smoking: { days: 0, smokingDays: 0 },
   diet: { days: 0, yes: 0, normal: 0, overate: 0 },
-  sleepGood: { days: 0, yes: 0 },
+  sleepGood: { days: 0, yes: 0, normal: 0, short: 0 },
 };
 const week = { from: '2026-11-02', to: '2026-11-08' };
 const weekDays = ['02', '03', '04', '05', '06', '07', '08'].map((day) => `2026-11-${day}`);
@@ -41,34 +40,32 @@ const reportOf = (overrides: Record<string, unknown> = {}) => ({
   period: 'week',
   current: {
     ...week,
-    sleep: { days: 4, averageMinutes: 450 },
     calories: { days: 3, incompleteDays: 1, average: 1850 },
     drinking: { days: 5, drinkingDays: 2 },
     smoking: { days: 2, smokingDays: 1 },
     diet: { days: 4, yes: 3, normal: 1, overate: 0 },
-    sleepGood: { days: 3, yes: 2 },
+    sleepGood: { days: 3, yes: 2, normal: 0, short: 1 },
   },
   previous: {
     from: '2026-10-26',
     to: '2026-11-01',
     ...empty,
-    sleep: { days: 5, averageMinutes: 420 },
+    sleepGood: { days: 2, yes: 1, normal: 1, short: 0 },
     diet: { days: 2, yes: 2, normal: 0, overate: 0 },
   },
   days: weekDays.map((date, index) => ({
     date,
-    sleepMinutes: index === 1 ? null : 400 + index * 10,
     calories: index < 3 ? 1800 + index * 50 : null,
     drank: index % 2 === 0,
   })),
   sleepAfterDrinking: {
-    afterDrinking: { nights: 2, averageMinutes: 360 },
-    afterNoDrinking: { nights: 6, averageMinutes: 450 },
+    afterDrinking: { nights: 2, good: 0, normal: 1, short: 1 },
+    afterNoDrinking: { nights: 6, good: 4, normal: 2, short: 0 },
   },
   sleepAfterCaffeine: {
-    none: { nights: 4, averageMinutes: 470 },
-    low: { nights: 6, averageMinutes: 440 },
-    high: { nights: 2, averageMinutes: 380 },
+    none: { nights: 4, good: 3, normal: 1, short: 0 },
+    low: { nights: 6, good: 3, normal: 2, short: 1 },
+    high: { nights: 2, good: 0, normal: 1, short: 1 },
   },
   conditionAfter: {
     shortSleep: { with: group(4, 2.5, 3, 4.5), without: group(3, 4, 4.3, 2) },
@@ -109,10 +106,6 @@ test('the dashboard asks for this week from the server date and shows each avera
   expect(await screen.findByText('Nov 2 – Nov 8')).toBeInTheDocument();
   expect(reportCalls(fetchMock)).toEqual([`/api/report?period=week&date=${today}`]);
 
-  expect(stat('Average sleep')).toHaveTextContent('7 h 30 min');
-  expect(stat('Average sleep')).toHaveTextContent(
-    '4 days recorded · +30 min vs last week (5 days)',
-  );
   expect(stat('Average daily calories')).toHaveTextContent('1,850kcal');
   expect(stat('Average daily calories')).toHaveTextContent('excludes 1 day with unknown calories');
   expect(stat('Average daily calories')).toHaveTextContent('No records last week');
@@ -122,7 +115,10 @@ test('the dashboard asks for this week from the server date and shows each avera
   expect(stat('Diet kept')).toHaveTextContent(
     '4 days checked · 1 normal · 0 overate · -25%p vs last week (2 days)',
   );
-  expect(stat('Sleep good')).toHaveTextContent('67%');
+  expect(stat('Slept well')).toHaveTextContent('67%');
+  expect(stat('Slept well')).toHaveTextContent(
+    '3 days checked · 0 normal · 1 slept little · +17%p vs last week (2 days)',
+  );
 });
 
 test('the symptom notes of the period are listed newest first with their count', async () => {
@@ -157,10 +153,10 @@ test('a period with no record says so instead of showing zero', async () => {
     json(
       reportOf({
         current: { ...week, ...empty },
-        days: weekDays.map((date) => ({ date, sleepMinutes: null, calories: null, drank: null })),
+        days: weekDays.map((date) => ({ date, calories: null, drank: null })),
         sleepAfterDrinking: {
-          afterDrinking: { nights: 0, averageMinutes: null },
-          afterNoDrinking: { nights: 0, averageMinutes: null },
+          afterDrinking: { nights: 0, good: 0, normal: 0, short: 0 },
+          afterNoDrinking: { nights: 0, good: 0, normal: 0, short: 0 },
         },
       }),
     ),
@@ -168,17 +164,16 @@ test('a period with no record says so instead of showing zero', async () => {
   renderApp();
   await screen.findByText('Nov 2 – Nov 8');
   for (const label of [
-    'Average sleep',
     'Average daily calories',
     'Days with drinking',
     'Days with smoking',
     'Diet kept',
-    'Sleep good',
+    'Slept well',
   ]) {
     expect(stat(label)).toHaveTextContent('No records');
     expect(stat(label)).not.toHaveTextContent('0%');
   }
-  expect(screen.getByRole('img', { name: 'Sleep time: no days recorded' })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Calories: no days recorded' })).toBeInTheDocument();
 });
 
 test('the drinking comparison shows how many nights each side has, and warns when few', async () => {
@@ -189,7 +184,7 @@ test('the drinking comparison shows how many nights each side has, and warns whe
   ).closest<HTMLElement>('[data-slot=card]')!;
   const drank = within(card).getByText('Nights after drinking').closest('div')!;
   expect(drank).toHaveTextContent('Sample: 2 nights');
-  expect(drank).toHaveTextContent('6 h');
+  expect(drank).toHaveTextContent('Slept well 0 · Normal 1 · Slept little 1');
   expect(within(card).getByText('Nights without drinking').closest('div')!).toHaveTextContent(
     'Sample: 6 nights',
   );
@@ -201,8 +196,8 @@ test('enough nights on both sides drop the warning', async () => {
     json(
       reportOf({
         sleepAfterDrinking: {
-          afterDrinking: { nights: 5, averageMinutes: 360 },
-          afterNoDrinking: { nights: 9, averageMinutes: 450 },
+          afterDrinking: { nights: 5, good: 1, normal: 2, short: 2 },
+          afterNoDrinking: { nights: 9, good: 6, normal: 2, short: 1 },
         },
       }),
     ),
@@ -214,7 +209,7 @@ test('enough nights on both sides drop the warning', async () => {
   expect(within(card).queryByText(/One sample has/)).not.toBeInTheDocument();
 });
 
-test('the caffeine comparison shows three groups with their nights and average sleep', async () => {
+test('the caffeine comparison shows three groups with their nights and sleep levels', async () => {
   serve(() => json(reportOf()));
   renderApp();
   const card = (
@@ -222,11 +217,17 @@ test('the caffeine comparison shows three groups with their nights and average s
   ).closest<HTMLElement>('[data-slot=card]')!;
   const row = (label: string) => within(card).getByText(label).closest('div')!;
   expect(row('Nights after over 200 mg')).toHaveTextContent('Sample: 2 nights');
-  expect(row('Nights after over 200 mg')).toHaveTextContent('6 h 20 min');
+  expect(row('Nights after over 200 mg')).toHaveTextContent(
+    'Slept well 0 · Normal 1 · Slept little 1',
+  );
   expect(row('Nights after 200 mg or less')).toHaveTextContent('Sample: 6 nights');
-  expect(row('Nights after 200 mg or less')).toHaveTextContent('7 h 20 min');
+  expect(row('Nights after 200 mg or less')).toHaveTextContent(
+    'Slept well 3 · Normal 2 · Slept little 1',
+  );
   expect(row('Nights without caffeine')).toHaveTextContent('Sample: 4 nights');
-  expect(row('Nights without caffeine')).toHaveTextContent('7 h 50 min');
+  expect(row('Nights without caffeine')).toHaveTextContent(
+    'Slept well 3 · Normal 1 · Slept little 0',
+  );
   expect(within(card).getByText(/One sample has fewer than 5 nights/)).toBeInTheDocument();
 });
 
@@ -235,9 +236,9 @@ test('a caffeine group with no nights says no records', async () => {
     json(
       reportOf({
         sleepAfterCaffeine: {
-          none: { nights: 5, averageMinutes: 470 },
-          low: { nights: 0, averageMinutes: null },
-          high: { nights: 5, averageMinutes: 380 },
+          none: { nights: 5, good: 4, normal: 1, short: 0 },
+          low: { nights: 0, good: 0, normal: 0, short: 0 },
+          high: { nights: 5, good: 1, normal: 1, short: 3 },
         },
       }),
     ),
@@ -254,14 +255,14 @@ test('a caffeine group with no nights says no records', async () => {
 test('a day without a record is a gap in the chart and says so in the table', async () => {
   serve(() => json(reportOf()));
   renderApp();
-  const chart = await screen.findByRole('img', { name: /Sleep time: 6 of 7 days recorded/ });
-  expect(chart).toHaveAccessibleName('Sleep time: 6 of 7 days recorded, highest day 7 h 40 min');
+  const chart = await screen.findByRole('img', { name: /Calories: 3 of 7 days recorded/ });
+  expect(chart).toHaveAccessibleName('Calories: 3 of 7 days recorded, highest day 1,900kcal');
   const figure = chart.closest('figure')!;
   const rows = within(figure).getAllByRole('row');
-  // Header, then one row per day; 11/3 has no sleep record.
+  // Header, then one row per day; 11/5 has no calorie record.
   expect(rows).toHaveLength(8);
-  expect(rows[2]).toHaveTextContent('11/3No record');
-  expect(rows[1]).toHaveTextContent('11/26 h 40 min');
+  expect(rows[4]).toHaveTextContent('11/5No record');
+  expect(rows[1]).toHaveTextContent('11/21,800kcal');
 });
 
 test('switching to months and stepping back asks for those periods', async () => {
@@ -326,7 +327,7 @@ test('moving between periods keeps the row and the pressed button focused while 
   expect(previous).toBeInTheDocument();
   expect(previous).toHaveFocus();
   expect(screen.getByText('Nov 2 – Nov 8').closest('[aria-busy]')).toBeNull();
-  expect(stat('Average sleep').closest('[aria-busy="true"]')).not.toBeNull();
+  expect(stat('Average daily calories').closest('[aria-busy="true"]')).not.toBeNull();
   answers[0]();
   expect(await screen.findByText('Oct 26 – Nov 1')).toBeInTheDocument();
   expect(previous).toHaveFocus();
@@ -701,12 +702,14 @@ test('an answer for a period already left does not replace the one on screen', a
   fireEvent.click(screen.getByRole('button', { name: 'Monthly' }));
   expect(await screen.findByText('Nov 1 – Nov 30')).toBeInTheDocument();
   const late = json(
-    reportOf({ current: { ...reportOf().current, sleep: { days: 1, averageMinutes: 60 } } }),
+    reportOf({
+      current: { ...reportOf().current, calories: { days: 1, incompleteDays: 0, average: 600 } },
+    }),
   );
   finishWeek(late);
   await answered(late);
   expect(screen.getByText('Nov 1 – Nov 30')).toBeInTheDocument();
-  expect(stat('Average sleep')).toHaveTextContent('7 h 30 min');
+  expect(stat('Average daily calories')).toHaveTextContent('1,850kcal');
 });
 
 test('a date in the address that does not exist falls back to the server date', async () => {
@@ -733,27 +736,27 @@ test('without the server date the page says why, instead of loading forever', as
 test('the tip of an edge bar hangs inward instead of past the card', async () => {
   serve(() => json(reportOf()));
   renderApp();
-  const chart = await screen.findByRole('img', { name: /Sleep time/ });
+  const chart = await screen.findByRole('img', { name: /Calories/ });
   const columns = [...chart.querySelectorAll('rect[fill="transparent"]')];
   fireEvent.mouseEnter(columns[0]);
-  const tip = within(chart.closest('figure')!).getByText('11/2 · 6 h 40 min');
+  const tip = within(chart.closest('figure')!).getByText('11/2 · 1,800kcal');
   expect(tip.className).not.toContain('-translate-x-1/2');
   expect(tip.style.left).toBe('0%');
   fireEvent.mouseEnter(columns[6]);
-  const last = within(chart.closest('figure')!).getByText('11/8 · 7 h 40 min');
+  const last = within(chart.closest('figure')!).getByText('11/8 · No record');
   expect(last.className).toContain('-translate-x-full');
   expect(last.style.left).toBe('100%');
   // The second bar from either end hangs inward too: the rule is the same on both sides.
   fireEvent.mouseEnter(columns[5]);
-  expect(within(chart.closest('figure')!).getByText('11/7 · 7 h 30 min').className).toContain(
+  expect(within(chart.closest('figure')!).getByText('11/7 · No record').className).toContain(
     '-translate-x-full',
   );
   fireEvent.mouseEnter(columns[1]);
-  expect(within(chart.closest('figure')!).getByText('11/3 · No record').className).not.toContain(
+  expect(within(chart.closest('figure')!).getByText('11/3 · 1,850kcal').className).not.toContain(
     '-translate-x',
   );
   fireEvent.mouseEnter(columns[3]);
-  expect(within(chart.closest('figure')!).getByText('11/5 · 7 h 10 min').className).toContain(
+  expect(within(chart.closest('figure')!).getByText('11/5 · No record').className).toContain(
     '-translate-x-1/2',
   );
 });
@@ -779,7 +782,7 @@ test('one failed check of the server keeps the report already on screen', async 
   document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
   expect(await findLive('alert')).toHaveTextContent('Cannot reach the server');
   expect(screen.getByText('Nov 2 – Nov 8')).toBeInTheDocument();
-  expect(stat('Average sleep')).toHaveTextContent('7 h 30 min');
+  expect(stat('Average daily calories')).toHaveTextContent('1,850kcal');
   expect(screen.queryByText(/today date is unknown/)).not.toBeInTheDocument();
 });
 
@@ -824,7 +827,7 @@ test('a period cached a while ago is shown dimmed while it is read again (#282 r
   fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
   await waitFor(() => expect(weeks).toBe(2));
   expect(screen.getByText('Nov 2 – Nov 8')).toBeInTheDocument();
-  expect(stat('Average sleep').closest('[aria-busy="true"]')).not.toBeNull();
+  expect(stat('Average daily calories').closest('[aria-busy="true"]')).not.toBeNull();
   finishWeek();
   await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
 });
@@ -836,7 +839,7 @@ test('the next-day condition is compared per input, and a side with too few days
   const sleep = screen.getByRole('region', { name: 'Short sleep' });
   const rows = within(sleep).getAllByRole('row');
   // Header, then the two groups with their day counts and the three averages.
-  expect(within(rows[1]).getByText('Under 6 h of sleep')).toBeInTheDocument();
+  expect(within(rows[1]).getByText('Slept little')).toBeInTheDocument();
   expect(within(rows[1]).getByText('(4 days)')).toBeInTheDocument();
   expect(
     within(rows[1])

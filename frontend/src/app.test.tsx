@@ -23,6 +23,7 @@ const none = {
   drinking: { days: 0, drinkingDays: 0 },
   smoking: { days: 0, cigarettes: null, averagePerDay: null },
   diet: { days: 0, yes: 0 },
+  water: { days: 0, yes: 0 },
   sleepGood: { days: 0, yes: 0 },
 };
 const noScore = { days: 0, average: null };
@@ -50,9 +51,8 @@ const noDrinks = { count: 0, amount: 0 };
 const noIntake = {
   date: '2026-10-26',
   kinds: Object.fromEntries(
-    ['water', 'coffee', 'tea', 'energy', 'other_caffeine'].map((kind) => [kind, noDrinks]),
+    ['coffee', 'tea', 'energy', 'other_caffeine'].map((kind) => [kind, noDrinks]),
   ),
-  waterMl: 0,
   caffeineMg: 0,
 };
 
@@ -135,7 +135,7 @@ test('the main menu follows the shared order: day log, Quick entry, ..., Dashboa
   ]);
   fireEvent.click(within(menu).getByRole('link', { name: 'Quick entry' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Quick entry' })).toBeInTheDocument();
-  expect(await screen.findByRole('heading', { level: 2, name: 'Water' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 2, name: 'Meal' })).toBeInTheDocument();
 });
 
 // Runs the app as the installed app (PWA) does: in the standalone display mode.

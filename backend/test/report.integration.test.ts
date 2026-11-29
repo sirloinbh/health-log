@@ -65,7 +65,7 @@ const habit = async (date: string, cigarettes: number | null, drinks: number | n
   }
 };
 
-// One intake row per amount: water in ml, any other kind in mg of caffeine.
+// One intake row per amount, in mg of caffeine.
 const intake = async (date: string, kind: string, ...amounts: number[]) => {
   for (const amount of amounts) {
     await pool.query('INSERT INTO intake_entries (record_date, kind, amount) VALUES ($1, $2, $3)', [
@@ -75,6 +75,14 @@ const intake = async (date: string, kind: string, ...amounts: number[]) => {
     ]);
   }
 };
+
+// A day whose water level was checked, so a day without caffeine still counts as "none".
+const waterChecked = (date: string) =>
+  pool.query(
+    `INSERT INTO day_checks (record_date, water_level) VALUES ($1, 'normal')
+     ON CONFLICT (record_date) DO UPDATE SET water_level = 'normal'`,
+    [date],
+  );
 
 const check = (
   date: string,
@@ -254,10 +262,9 @@ test(
   { skip },
   async (t) => {
     t.after(clean);
-    await intake('1979-04-02', 'water', 250); // water only: no caffeine
+    await waterChecked('1979-04-02'); // water level only: no caffeine
     await sleep('1979-04-03', 480);
     await intake('1979-04-03', 'coffee', 95, 95); // 190 mg
-    await intake('1979-04-03', 'water', 250);
     await sleep('1979-04-04', 420);
     await intake('1979-04-04', 'tea', 40, 40, 40, 40, 40); // exactly 200 mg: still "up to 200"
     await sleep('1979-04-05', 400);

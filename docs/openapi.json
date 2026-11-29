@@ -2051,7 +2051,7 @@
     },
     "/api/intake/{date}": {
       "get": {
-        "summary": "Get the water (ml) and caffeine (mg) counts and totals of a day",
+        "summary": "Get the caffeine (mg) counts and total of a day",
         "parameters": [
           {
             "name": "date",
@@ -2101,7 +2101,7 @@
         }
       },
       "post": {
-        "summary": "Add one drink to a day: water adds 250 ml, caffeine drinks add their default mg (at most 50 per kind)",
+        "summary": "Add one caffeine drink to a day: it adds its default mg (at most 50 per kind)",
         "parameters": [
           {
             "name": "date",
@@ -3701,7 +3701,6 @@
           "kind": {
             "type": "string",
             "enum": [
-              "water",
               "coffee",
               "tea",
               "energy",
@@ -4132,6 +4131,22 @@
                   "kept",
                   "normal",
                   "overate"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waterLevel": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "enough",
+                  "normal",
+                  "little"
                 ]
               },
               {

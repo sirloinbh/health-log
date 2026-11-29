@@ -48,12 +48,11 @@ const noIntake = (url: string) =>
     JSON.stringify({
       date: url.slice(-10),
       kinds: Object.fromEntries(
-        ['water', 'coffee', 'tea', 'energy', 'other_caffeine'].map((kind) => [
+        ['coffee', 'tea', 'energy', 'other_caffeine'].map((kind) => [
           kind,
           { count: 0, amount: 0 },
         ]),
       ),
-      waterMl: 0,
       caffeineMg: 0,
     }),
   );
@@ -62,8 +61,8 @@ const noChecks = () =>
   new Response(
     JSON.stringify({
       record: null,
-      week: { from: '2026-03-09', to: '2026-03-15', diet: noRate, sleep: noRate },
-      month: { from: '2026-03-01', to: '2026-03-31', diet: noRate, sleep: noRate },
+      week: { from: '2026-03-09', to: '2026-03-15', diet: noRate, water: noRate, sleep: noRate },
+      month: { from: '2026-03-01', to: '2026-03-31', diet: noRate, water: noRate, sleep: noRate },
     }),
   );
 

@@ -17,7 +17,3 @@ export function mealAt(now: Date): MealKey {
   if (hour >= 15 && hour < 21) return 'dinner';
   return 'snack';
 }
-
-/** "3 cups · 750 ml" for the water counter. */
-export const waterText = (count: number, amount: number) =>
-  `${count} ${count === 1 ? 'cup' : 'cups'} · ${amount.toLocaleString('en-US')} ml`;

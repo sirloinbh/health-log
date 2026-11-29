@@ -9,7 +9,7 @@ import { asRequest, putAnswer, useReadAfterWrites } from './writes';
 const pathOf = (date: string) => `/api/intake/${date}`;
 const keyOf = (date: string) => apiKey(pathOf(date));
 
-/** One day's water and caffeine counters, shared by the daily card and the quick entry page (#329). */
+/** One day's caffeine counters. */
 export function useIntakeDay(date: string) {
   const client = useQueryClient();
   // A tap from before leaving this day may still be on its way; read after it lands.

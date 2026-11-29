@@ -49,10 +49,8 @@ function Date_({
 }
 
 const field = () => screen.getByRole('textbox', { name: 'Study date' });
-const open = () =>
-  fireEvent.click(screen.getByRole('button', { name: 'Pick study date from a calendar' }));
-const day = (iso: string) =>
-  document.querySelector<HTMLButtonElement>(`button[data-day="${iso}"]`)!;
+const open = () => fireEvent.click(screen.getByRole('button', { name: 'Pick study date from a calendar' }));
+const day = (iso: string) => document.querySelector<HTMLButtonElement>(`button[data-day="${iso}"]`)!;
 
 test('date helpers: real dates only, month arithmetic, whole weeks, English names', () => {
   expect(parseDate('2026-02-29')).toBeNull();

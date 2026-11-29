@@ -13,18 +13,12 @@ export const looseText = (text: string) => text.replace(/\s+/g, '').toLowerCase(
  * Options that contain the typed text, except the exact value already in the field, at most
  * `max` in total across the groups. Groups left empty are dropped.
  */
-export function filterComboboxGroups(
-  groups: readonly ComboboxGroup[],
-  value: string,
-  max = maxComboboxOptions,
-) {
+export function filterComboboxGroups(groups: readonly ComboboxGroup[], value: string, max = maxComboboxOptions) {
   const typed = looseText(value);
   let left = max;
   const result: ComboboxGroup[] = [];
   for (const group of groups) {
-    const options = group.options
-      .filter((option) => looseText(option).includes(typed) && option !== value.trim())
-      .slice(0, left);
+    const options = group.options.filter((option) => looseText(option).includes(typed) && option !== value.trim()).slice(0, left);
     left -= options.length;
     if (options.length) result.push({ label: group.label, options });
   }

@@ -12,9 +12,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 function setup(fetch: ReturnType<typeof vi.fn>, config = {}) {
   vi.stubGlobal('fetch', fetch);
   const client = createQueryClient({ defaultOptions: { queries: { retryDelay: 0 } }, ...config });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   return { client, wrapper };
 }
 
@@ -44,15 +42,9 @@ test('shouldRetry allows one more try for network, timeout and 5xx failures only
 
 test('createQueryClient sets the shared defaults and lets a caller override them', () => {
   const defaults = createQueryClient().getDefaultOptions();
-  expect(defaults.queries).toMatchObject({
-    staleTime: 30_000,
-    retry: shouldRetry,
-    refetchOnWindowFocus: true,
-  });
+  expect(defaults.queries).toMatchObject({ staleTime: 30_000, retry: shouldRetry, refetchOnWindowFocus: true });
   expect(defaults.mutations).toMatchObject({ retry: false });
-  const custom = createQueryClient({
-    defaultOptions: { queries: { staleTime: 0 } },
-  }).getDefaultOptions();
+  const custom = createQueryClient({ defaultOptions: { queries: { staleTime: 0 } } }).getDefaultOptions();
   expect(custom.queries).toMatchObject({ staleTime: 0, retry: shouldRetry });
 });
 
@@ -73,14 +65,9 @@ test('useApiQuery loads the path, and leaving the screen aborts the request', as
     );
   });
   const { wrapper } = setup(fetch);
-  const done = renderHook(() => useApiQuery<{ id: number }[]>(apiKey('/api/goals'), '/api/goals'), {
-    wrapper,
-  });
+  const done = renderHook(() => useApiQuery<{ id: number }[]>(apiKey('/api/goals'), '/api/goals'), { wrapper });
   await waitFor(() => expect(done.result.current.data).toEqual([{ id: 1 }]));
-  expect(fetch).toHaveBeenCalledWith(
-    '/api/goals',
-    expect.objectContaining({ signal: expect.any(AbortSignal) as AbortSignal }),
-  );
+  expect(fetch).toHaveBeenCalledWith('/api/goals', expect.objectContaining({ signal: expect.any(AbortSignal) as AbortSignal }));
 
   const pending = renderHook(() => useApiQuery(apiKey('/api/slow'), '/api/slow'), { wrapper });
   await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/slow', expect.anything()));
@@ -91,21 +78,14 @@ test('useApiQuery loads the path, and leaving the screen aborts the request', as
 test('a 4xx answer is not retried and keeps the server message; a 5xx is retried once', async () => {
   const missing = vi.fn(() => Promise.resolve(json(404, { error: 'Goal not found' })));
   const first = setup(missing);
-  const a = renderHook(() => useApiQuery(apiKey('/api/goals/9'), '/api/goals/9'), {
-    wrapper: first.wrapper,
-  });
+  const a = renderHook(() => useApiQuery(apiKey('/api/goals/9'), '/api/goals/9'), { wrapper: first.wrapper });
   await waitFor(() => expect(a.result.current.isError).toBe(true));
   expect(a.result.current.error).toMatchObject({ message: 'Goal not found', status: 404 });
   expect(missing).toHaveBeenCalledTimes(1);
 
-  const flaky = vi
-    .fn()
-    .mockResolvedValueOnce(json(503, { error: 'Busy' }))
-    .mockResolvedValue(json(200, { ok: true }));
+  const flaky = vi.fn().mockResolvedValueOnce(json(503, { error: 'Busy' })).mockResolvedValue(json(200, { ok: true }));
   const second = setup(flaky);
-  const b = renderHook(() => useApiQuery(apiKey('/api/health'), '/api/health'), {
-    wrapper: second.wrapper,
-  });
+  const b = renderHook(() => useApiQuery(apiKey('/api/health'), '/api/health'), { wrapper: second.wrapper });
   await waitFor(() => expect(b.result.current.data).toEqual({ ok: true }));
   expect(flaky).toHaveBeenCalledTimes(2);
 });
@@ -113,29 +93,18 @@ test('a 4xx answer is not retried and keeps the server message; a 5xx is retried
 test('a revisited screen shows cached data without a request while it is fresh', async () => {
   const fetch = vi.fn(() => Promise.resolve(json(200, ['a'])));
   const { wrapper } = setup(fetch);
-  const first = renderHook(() => useApiQuery<string[]>(apiKey('/api/tags'), '/api/tags'), {
-    wrapper,
-  });
+  const first = renderHook(() => useApiQuery<string[]>(apiKey('/api/tags'), '/api/tags'), { wrapper });
   await waitFor(() => expect(first.result.current.data).toEqual(['a']));
   first.unmount();
-  const again = renderHook(() => useApiQuery<string[]>(apiKey('/api/tags'), '/api/tags'), {
-    wrapper,
-  });
+  const again = renderHook(() => useApiQuery<string[]>(apiKey('/api/tags'), '/api/tags'), { wrapper });
   expect(again.result.current.data).toEqual(['a']);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 test('stale data is refetched when the window gets focus again', async () => {
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(json(200, ['old']))
-    .mockResolvedValue(json(200, ['new']));
-  const { wrapper } = setup(fetch, {
-    defaultOptions: { queries: { staleTime: 0, retryDelay: 0 } },
-  });
-  const { result } = renderHook(() => useApiQuery<string[]>(apiKey('/api/tags'), '/api/tags'), {
-    wrapper,
-  });
+  const fetch = vi.fn().mockResolvedValueOnce(json(200, ['old'])).mockResolvedValue(json(200, ['new']));
+  const { wrapper } = setup(fetch, { defaultOptions: { queries: { staleTime: 0, retryDelay: 0 } } });
+  const { result } = renderHook(() => useApiQuery<string[]>(apiKey('/api/tags'), '/api/tags'), { wrapper });
   await waitFor(() => expect(result.current.data).toEqual(['old']));
   act(() => {
     focusManager.setFocused(false);
@@ -149,32 +118,21 @@ test('a mutation sends its request, then refetches the invalidated keys before i
   const fetch = vi.fn((path: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${path}`);
     if (init?.method === 'POST') return Promise.resolve(json(201, { id: 2 }));
-    return Promise.resolve(
-      json(200, calls.filter((c) => c.startsWith('POST')).length ? ['a', 'b'] : ['a']),
-    );
+    return Promise.resolve(json(200, calls.filter((c) => c.startsWith('POST')).length ? ['a', 'b'] : ['a']));
   });
   const { wrapper } = setup(fetch);
-  const list = renderHook(() => useApiQuery<string[]>(apiKey('/api/goals'), '/api/goals'), {
-    wrapper,
-  });
+  const list = renderHook(() => useApiQuery<string[]>(apiKey('/api/goals'), '/api/goals'), { wrapper });
   await waitFor(() => expect(list.result.current.data).toEqual(['a']));
   const onSuccess = vi.fn();
   const save = renderHook(
-    () =>
-      useApiMutation<{ id: number }, { name: string }>(
-        (variables) => ({ path: '/api/goals', body: variables }),
-        { invalidate: [apiKey('/api/goals')], onSuccess },
-      ),
+    () => useApiMutation<{ id: number }, { name: string }>((variables) => ({ path: '/api/goals', body: variables }), { invalidate: [apiKey('/api/goals')], onSuccess }),
     { wrapper },
   );
   await act(async () => {
     await save.result.current.mutateAsync({ name: 'Run' });
   });
   expect(calls).toEqual(['GET /api/goals', 'POST /api/goals', 'GET /api/goals']);
-  expect(fetch).toHaveBeenCalledWith(
-    '/api/goals',
-    expect.objectContaining({ method: 'POST', body: '{"name":"Run"}' }),
-  );
+  expect(fetch).toHaveBeenCalledWith('/api/goals', expect.objectContaining({ method: 'POST', body: '{"name":"Run"}' }));
   expect(onSuccess).toHaveBeenCalledWith({ id: 2 }, { name: 'Run' });
   await waitFor(() => expect(list.result.current.data).toEqual(['a', 'b']));
 });
@@ -194,17 +152,9 @@ test('a first read that started before a write and answers last is not what the 
     });
   });
   const { wrapper } = setup(fetch);
-  const list = renderHook(() => useApiQuery<string[]>(apiKey('/api/goals'), '/api/goals'), {
-    wrapper,
-  });
+  const list = renderHook(() => useApiQuery<string[]>(apiKey('/api/goals'), '/api/goals'), { wrapper });
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-  const save = renderHook(
-    () =>
-      useApiMutation<{ id: number }, string>((name) => ({ path: '/api/goals', body: { name } }), {
-        invalidate: [apiKey('/api/goals')],
-      }),
-    { wrapper },
-  );
+  const save = renderHook(() => useApiMutation<{ id: number }, string>((name) => ({ path: '/api/goals', body: { name } }), { invalidate: [apiKey('/api/goals')] }), { wrapper });
   const writing = act(async () => {
     await save.result.current.mutateAsync('Run');
   });
@@ -220,12 +170,7 @@ test('a mutation sends the request headers it is given, next to the JSON content
   const fetch = vi.fn(() => Promise.resolve(json(201, { id: 3 })));
   const { wrapper } = setup(fetch);
   const { result } = renderHook(
-    () =>
-      useApiMutation<{ id: number }, string>((key) => ({
-        path: '/api/meals',
-        body: { name: 'Rice' },
-        headers: { 'Idempotency-Key': key },
-      })),
+    () => useApiMutation<{ id: number }, string>((key) => ({ path: '/api/meals', body: { name: 'Rice' }, headers: { 'Idempotency-Key': key } })),
     { wrapper },
   );
   await act(async () => {
@@ -233,13 +178,7 @@ test('a mutation sends the request headers it is given, next to the JSON content
   });
   expect(fetch).toHaveBeenCalledWith(
     '/api/meals',
-    expect.objectContaining({
-      method: 'POST',
-      headers: expect.objectContaining({
-        'Idempotency-Key': 'add-1',
-        'content-type': 'application/json',
-      }) as unknown,
-    }),
+    expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ 'Idempotency-Key': 'add-1', 'content-type': 'application/json' }) as unknown }),
   );
 });
 
@@ -247,18 +186,10 @@ test('a failed mutation is not retried and reports the error', async () => {
   const fetch = vi.fn(() => Promise.resolve(json(400, { error: 'Name is required' })));
   const { wrapper } = setup(fetch);
   const onError = vi.fn();
-  const { result } = renderHook(
-    () =>
-      useApiMutation<unknown, void>(() => ({ path: '/api/goals', method: 'POST', body: {} }), {
-        onError,
-      }),
-    { wrapper },
-  );
+  const { result } = renderHook(() => useApiMutation<unknown, void>(() => ({ path: '/api/goals', method: 'POST', body: {} }), { onError }), { wrapper });
   await act(async () => {
     await result.current.mutateAsync().catch(() => undefined);
   });
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect(onError).toHaveBeenCalledWith(
-    expect.objectContaining({ message: 'Name is required', status: 400 }),
-  );
+  expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'Name is required', status: 400 }));
 });

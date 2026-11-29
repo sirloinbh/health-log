@@ -30,16 +30,8 @@ test('variants and sizes change the classes, and touch screens get 48px (#1125)'
       <Button variant="outline" size="icon" aria-label="Close" />
     </>,
   );
-  expect(screen.getByRole('button', { name: 'Delete' })).toHaveClass(
-    'bg-destructive',
-    'h-10',
-    'pointer-coarse:min-h-12',
-  );
-  expect(screen.getByRole('button', { name: 'Close' })).toHaveClass(
-    'border',
-    'size-10',
-    'pointer-coarse:size-12',
-  );
+  expect(screen.getByRole('button', { name: 'Delete' })).toHaveClass('bg-destructive', 'h-10', 'pointer-coarse:min-h-12');
+  expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('border', 'size-10', 'pointer-coarse:size-12');
 });
 
 test('asChild renders the child element, e.g. a link', () => {
@@ -77,8 +69,5 @@ test('asChild leaves the child without a type', () => {
 
 test('a button shows a pointer cursor, and a disabled one shows not-allowed (#1126)', () => {
   render(<Button>Save</Button>);
-  expect(screen.getByRole('button', { name: 'Save' })).toHaveClass(
-    'cursor-pointer',
-    'disabled:cursor-not-allowed',
-  );
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveClass('cursor-pointer', 'disabled:cursor-not-allowed');
 });

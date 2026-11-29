@@ -8,11 +8,7 @@ import { fieldErrorId } from './field-props';
 function FieldError({ name, children }: { name: string; children?: ReactNode }) {
   if (!children) return null;
   return (
-    <span
-      data-slot="field-error"
-      id={fieldErrorId(name)}
-      className="block text-caption font-semibold text-destructive"
-    >
+    <span data-slot="field-error" id={fieldErrorId(name)} className="block text-caption font-semibold text-destructive">
       {children}
     </span>
   );

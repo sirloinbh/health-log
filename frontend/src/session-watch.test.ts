@@ -1,12 +1,7 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/
 import { expect, test, vi } from 'vitest';
 
-import {
-  clearRedirectMark,
-  createUnauthorizedHandler,
-  LOOP_WINDOW_MS,
-  REDIRECT_KEY,
-} from './session-watch';
+import { clearRedirectMark, createUnauthorizedHandler, LOOP_WINDOW_MS, REDIRECT_KEY } from './session-watch';
 
 // #596, #669: a 401 sends the visitor to sign-in once; a 401 right after coming back shows an error instead.
 const memory = () => {

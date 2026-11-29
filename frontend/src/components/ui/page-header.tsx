@@ -32,13 +32,7 @@ function PageHeader({
   className?: string;
 }) {
   return (
-    <div
-      data-slot="page-header"
-      className={cn(
-        'flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between',
-        className,
-      )}
-    >
+    <div data-slot="page-header" className={cn('flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between', className)}>
       <div className="flex min-w-0 flex-col gap-2">
         {backTo ? (
           <Link
@@ -50,17 +44,11 @@ function PageHeader({
             {backTo.label}
           </Link>
         ) : null}
-        {eyebrow ? (
-          <p className="text-caption font-semibold tracking-widest text-muted-foreground uppercase">
-            {eyebrow}
-          </p>
-        ) : null}
+        {eyebrow ? <p className="text-caption font-semibold tracking-widest text-muted-foreground uppercase">{eyebrow}</p> : null}
         <h1 id={id} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="break-keep">
           {title}
         </h1>
-        {description ? (
-          <p className="text-body break-keep text-muted-foreground">{description}</p>
-        ) : null}
+        {description ? <p className="text-body break-keep text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
     </div>

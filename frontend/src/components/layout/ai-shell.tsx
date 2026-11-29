@@ -9,14 +9,7 @@ import { CURRENT_APP } from '../../lib/apps';
 import { ROOT_DOMAIN } from '../../lib/auth-config';
 import { type ToolCallView, useAiChat } from '../../lib/use-ai-chat';
 import { Button } from '../ui/button';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '../ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '../ui/sheet';
 import { Textarea } from '../ui/textarea';
 
 // The AI shell (#612, ADR-0017): a chat panel opened from the top bar. It talks to shared-ai with the shared
@@ -31,13 +24,7 @@ const STATUS_TEXT: Record<ToolCallView['status'], string> = {
   refused: 'Refused',
 };
 
-function ToolCall({
-  call,
-  onAnswer,
-}: {
-  call: ToolCallView;
-  onAnswer: (id: string, approve: boolean) => void;
-}) {
+function ToolCall({ call, onAnswer }: { call: ToolCallView; onAnswer: (id: string, approve: boolean) => void }) {
   return (
     <li className="rounded-md border bg-muted/40 p-2 text-body-sm" data-slot="ai-tool-call">
       <div className="flex flex-wrap items-center gap-x-2">
@@ -111,20 +98,12 @@ function ChatPanel({
         ) : null}
         {messages.map((message) => (
           <div key={message.id} className={message.role === 'user' ? 'ml-8' : 'mr-4'}>
-            <p className="text-caption text-muted-foreground">
-              {message.role === 'user' ? 'You' : 'Assistant'}
-            </p>
-            {message.text ? (
-              <p className="text-body-sm whitespace-pre-wrap">{message.text}</p>
-            ) : null}
+            <p className="text-caption text-muted-foreground">{message.role === 'user' ? 'You' : 'Assistant'}</p>
+            {message.text ? <p className="text-body-sm whitespace-pre-wrap">{message.text}</p> : null}
             {message.calls.length > 0 ? (
               <ul className="mt-1 space-y-2">
                 {message.calls.map((call) => (
-                  <ToolCall
-                    key={call.id}
-                    call={call}
-                    onAnswer={(id, approve) => void answer(id, approve)}
-                  />
+                  <ToolCall key={call.id} call={call} onAnswer={(id, approve) => void answer(id, approve)} />
                 ))}
               </ul>
             ) : null}
@@ -136,10 +115,7 @@ function ChatPanel({
           </p>
         ) : null}
         {error ? (
-          <p
-            role="alert"
-            className="rounded-md border border-destructive/50 p-2 text-body-sm text-destructive"
-          >
+          <p role="alert" className="rounded-md border border-destructive/50 p-2 text-body-sm text-destructive">
             {error}
           </p>
         ) : null}
@@ -167,13 +143,7 @@ function ChatPanel({
         <Button type="submit" size="icon" aria-label="Send" aria-disabled={busy || !draft.trim()}>
           <SendIcon aria-hidden />
         </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="New conversation"
-          onClick={reset}
-        >
+        <Button type="button" size="icon" variant="ghost" aria-label="New conversation" onClick={reset}>
           <RotateCcwIcon aria-hidden />
         </Button>
       </form>
@@ -196,9 +166,7 @@ function AiShellPanel({ origin }: { origin: string }) {
       <SheetContent side="right" className="w-full sm:max-w-md">
         <SheetHeader className="border-b">
           <SheetTitle>AI assistant</SheetTitle>
-          <SheetDescription className="sr-only">
-            Chat with the assistant about the data in your apps
-          </SheetDescription>
+          <SheetDescription className="sr-only">Chat with the assistant about the data in your apps</SheetDescription>
         </SheetHeader>
         <ChatPanel chat={chat} draft={draft} setDraft={setDraft} />
       </SheetContent>
@@ -209,8 +177,7 @@ function AiShellPanel({ origin }: { origin: string }) {
 /** The top bar button and its panel. `origin` is for tests; the app derives it from its address. */
 function AiShell({ origin }: { origin?: string | null }) {
   // An app turns the button on with features.aiShell; an explicit `origin` (tests) skips the flag.
-  const resolved =
-    origin !== undefined ? origin : AI_SHELL ? aiOrigin(window.location, ROOT_DOMAIN) : null;
+  const resolved = origin !== undefined ? origin : AI_SHELL ? aiOrigin(window.location, ROOT_DOMAIN) : null;
   return resolved ? <AiShellPanel origin={resolved} /> : null;
 }
 

@@ -42,14 +42,7 @@ function Button({
 }: React.ComponentProps<'button'> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
   const Comp = asChild ? Slot.Root : 'button';
   // A <button> inside a form submits it by default; make that opt-in with type="submit" (#685).
-  return (
-    <Comp
-      data-slot="button"
-      type={asChild ? type : (type ?? 'button')}
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
-  );
+  return <Comp data-slot="button" type={asChild ? type : (type ?? 'button')} className={cn(buttonVariants({ variant, size, className }))} {...props} />;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- shadcn/ui exports the variants next to the component.

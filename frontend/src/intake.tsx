@@ -15,7 +15,7 @@ export function IntakeCard({ date }: { date: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle asHeading="h2">Water and caffeine</CardTitle>
+        <CardTitle asHeading="h2">Caffeine</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {query.isError && !day ? (
@@ -31,7 +31,7 @@ export function IntakeCard({ date }: { date: string }) {
           </>
         ) : null}
         {!query.isError && !day ? (
-          <div role="status" aria-busy="true" aria-label="Loading water and caffeine">
+          <div role="status" aria-busy="true" aria-label="Loading caffeine">
             <SkeletonText lines={3} />
           </div>
         ) : null}
@@ -46,7 +46,7 @@ export function IntakeCard({ date }: { date: string }) {
                     <span className="min-w-0 flex-1">
                       <span className="block">{label}</span>
                       <span className="block text-body-sm text-muted-foreground">
-                        {count} {count === 1 ? 'drink' : 'drinks'} · {amountText(kind, amount)}
+                        {count} {count === 1 ? 'drink' : 'drinks'} · {amountText(amount)}
                       </span>
                     </span>
                     <Button

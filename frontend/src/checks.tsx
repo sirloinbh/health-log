@@ -18,6 +18,10 @@ import {
   scoreText,
   scoreValues,
   unchecked,
+  waterChoices,
+  type WaterLevel,
+  waterSummaryText,
+  waterText,
 } from './check-text';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
@@ -39,8 +43,15 @@ const pathOf = (date: string) => `/api/checks/${date}`;
 const keyOf = (date: string) => apiKey(pathOf(date));
 const maxMemo = 200;
 
+/** The day's judgments in three levels, one group each. */
+const levelQuestions = [
+  { key: 'dietLevel', question: 'How was your diet?', choices: dietChoices },
+  { key: 'waterLevel', question: 'How was your water?', choices: waterChoices },
+] as const;
+
 type Form = {
   dietLevel: DietLevel | null;
+  waterLevel: WaterLevel | null;
   sleepGood: boolean | null;
   mood: number | null;
   energy: number | null;
@@ -61,6 +72,7 @@ function CheckForm({
 }) {
   const [form, setForm] = useState<Form>(() => ({
     dietLevel: record?.dietLevel ?? null,
+    waterLevel: record?.waterLevel ?? null,
     sleepGood: record?.sleepGood ?? null,
     mood: record?.mood ?? null,
     energy: record?.energy ?? null,
@@ -88,9 +100,9 @@ function CheckForm({
     // The save button stays pressable while saving (#126), and Enter in a field submits too.
     if (saving) return;
     const memo = form.memo.trim() || null;
-    const { dietLevel, sleepGood, mood, energy, stress } = form;
+    const { dietLevel, waterLevel, sleepGood, mood, energy, stress } = form;
     if (
-      [dietLevel, sleepGood, mood, energy, stress].every((value) => value === null) &&
+      [dietLevel, waterLevel, sleepGood, mood, energy, stress].every((value) => value === null) &&
       memo === null
     ) {
       error('Enter at least one check, score or note');
@@ -107,7 +119,7 @@ function CheckForm({
         await save.mutateAsync({
           path: pathOf(date),
           method: 'PUT',
-          body: { dietLevel, sleepGood, mood, energy, stress, memo },
+          body: { dietLevel, waterLevel, sleepGood, mood, energy, stress, memo },
         }),
       );
     } catch (cause) {
@@ -122,26 +134,28 @@ function CheckForm({
 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <p id="check-dietLevel" className="text-body-sm font-medium">
-          How was your diet?
-        </p>
-        <div role="group" aria-labelledby="check-dietLevel" className="flex flex-wrap gap-2">
-          {[{ value: null, label: unchecked }, ...dietChoices].map(({ value, label }) => (
-            <Button
-              key={label}
-              type="button"
-              size="sm"
-              variant={form.dietLevel === value ? 'default' : 'outline'}
-              aria-pressed={form.dietLevel === value}
-              disabled={saving}
-              onClick={() => setForm((current) => ({ ...current, dietLevel: value }))}
-            >
-              {label}
-            </Button>
-          ))}
+      {levelQuestions.map(({ key, question, choices }) => (
+        <div key={key} className="flex flex-col gap-2">
+          <p id={`check-${key}`} className="text-body-sm font-medium">
+            {question}
+          </p>
+          <div role="group" aria-labelledby={`check-${key}`} className="flex flex-wrap gap-2">
+            {[{ value: null, label: unchecked }, ...choices].map(({ value, label }) => (
+              <Button
+                key={label}
+                type="button"
+                size="sm"
+                variant={form[key] === value ? 'default' : 'outline'}
+                aria-pressed={form[key] === value}
+                disabled={saving}
+                onClick={() => setForm((current) => ({ ...current, [key]: value }))}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
         </div>
-      </div>
+      ))}
       {questions.map(({ key, question, yes, no }) => (
         <div key={key} className="flex flex-col gap-2">
           <p id={`check-${key}`} className="text-body-sm font-medium">
@@ -243,6 +257,10 @@ function CheckView({
           <dt className="text-muted-foreground">Diet</dt>
           <dd>{dietText(record.dietLevel)}</dd>
         </div>
+        <div>
+          <dt className="text-muted-foreground">Water</dt>
+          <dd>{waterText(record.waterLevel)}</dd>
+        </div>
         {questions.map(({ key, title, yes, no }) => (
           <div key={key}>
             <dt className="text-muted-foreground">{title}</dt>
@@ -288,6 +306,7 @@ function PeriodRates({ title, summary }: { title: string; summary: CheckSummary 
         {title} <span className="font-normal text-muted-foreground">{spanText(summary)}</span>
       </p>
       <p className="break-keep">Diet: {dietSummaryText(summary.diet)}</p>
+      <p className="break-keep">Water: {waterSummaryText(summary.water)}</p>
       <p className="break-keep">Sleep: {rateText(summary.sleep, 'Slept well')}</p>
     </section>
   );

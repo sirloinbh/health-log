@@ -1,29 +1,12 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { toast } from './components/ui/sonner';
-import type { IntakeDay } from './intake-text';
 import { QuickEntryPage } from './quick-entry';
 import { renderWithQuery } from './test/query';
 
 const today = '2026-11-26';
-
-const intakeDay = (water: number): IntakeDay => {
-  const none = { count: 0, amount: 0 };
-  return {
-    date: today,
-    kinds: {
-      water: { count: water, amount: water * 250 },
-      coffee: none,
-      tea: none,
-      energy: none,
-      other_caffeine: none,
-    },
-    waterMl: water * 250,
-    caffeineMg: 0,
-  };
-};
 
 const recent = ['Kimchi stew', 'Ramen'];
 
@@ -40,11 +23,9 @@ type Sent = { url: string; method: string; body: unknown; headers: Headers };
 /** Answers the page's reads and writes; `sent` keeps every request in order. */
 const serve = ({
   items = recent,
-  water = 0,
   failMeal = false,
-}: { items?: string[]; water?: number; failMeal?: boolean } = {}) => {
+}: { items?: string[]; failMeal?: boolean } = {}) => {
   const sent: Sent[] = [];
-  let cups = water;
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
@@ -58,10 +39,6 @@ const serve = ({
       const reply = (body: unknown, status = 200) =>
         Promise.resolve(new Response(JSON.stringify(body), { status }));
       if (url === '/api/meals/recent') return reply({ items: items.map((name) => ({ name })) });
-      if (url === `/api/intake/${today}` && method === 'GET') return reply(intakeDay(cups));
-      if (url === `/api/intake/${today}` && method === 'POST') return reply(intakeDay(++cups), 201);
-      if (url === `/api/intake/${today}/water` && method === 'DELETE')
-        return reply(intakeDay(--cups));
       if (url === `/api/meals/${today}` && method === 'POST')
         return failMeal ? reply({ error: 'Server broke' }, 500) : reply(mealDay, 201);
       return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
@@ -104,22 +81,11 @@ test('a failed add says why next to the items', async () => {
   expect(await screen.findByText(/Server broke/)).toBeInTheDocument();
 });
 
-test('water goes up and down one cup at a time, and minus is off at 0', async () => {
-  const sent = serve();
+test('water is no longer counted here', async () => {
+  serve();
   renderPage();
-  const water = (await screen.findByRole('heading', { name: 'Water' })).closest<HTMLElement>(
-    '[data-slot=card]',
-  )!;
-  expect(await within(water).findByText('0 cups · 0 ml')).toBeInTheDocument();
-  expect(within(water).getByRole('button', { name: 'Remove one water' })).toBeDisabled();
-  fireEvent.click(within(water).getByRole('button', { name: 'Add one water' }));
-  expect(await within(water).findByText('1 cup · 250 ml')).toBeInTheDocument();
-  expect(sent.find(({ method }) => method === 'POST')).toMatchObject({
-    url: `/api/intake/${today}`,
-    body: { kind: 'water' },
-  });
-  fireEvent.click(within(water).getByRole('button', { name: 'Remove one water' }));
-  expect(await within(water).findByText('0 cups · 0 ml')).toBeInTheDocument();
+  await screen.findByRole('heading', { name: 'What I ate' });
+  expect(screen.queryByRole('heading', { name: 'Water' })).not.toBeInTheDocument();
 });
 
 test('with no recent items it points to the daily record', async () => {

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Minus, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -13,73 +13,9 @@ import { formatDate } from './daily-date';
 import { type Health, healthText } from './health';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
-import { waterText } from './quick-entry-text';
-import { useIntakeDay } from './use-intake-day';
 import { useMealAdd } from './use-meal-add';
 
 const recentKey = apiKey('/api/meals/recent');
-
-/** Water for today with one large button each way (#329). */
-function QuickWater({ date }: { date: string }) {
-  const { query, day, change } = useIntakeDay(date);
-  const water = day?.kinds.water;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle asHeading="h2">Water</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {query.isError && !day ? (
-          <>
-            <Notice notice={{ kind: 'error', text: errorText(query.error) }} />
-            <Button
-              variant="outline"
-              size="lg"
-              className="self-start"
-              onClick={() => void query.refetch({ cancelRefetch: false })}
-            >
-              Try again
-            </Button>
-          </>
-        ) : null}
-        {!query.isError && !water ? (
-          <div role="status" aria-busy="true" aria-label="Loading water">
-            <SkeletonText lines={2} />
-          </div>
-        ) : null}
-        {water ? (
-          <>
-            <p aria-live="polite" className="text-xl font-semibold">
-              {waterText(water.count, water.amount)}
-            </p>
-            <div className="flex gap-3">
-              <Button
-                variant="outline"
-                size="lg"
-                className="flex-1"
-                aria-label="Remove one water"
-                disabled={water.count === 0}
-                onClick={() => change('water', 'remove')}
-              >
-                <Minus aria-hidden />
-                One less
-              </Button>
-              <Button
-                size="lg"
-                className="flex-[2]"
-                aria-label="Add one water"
-                onClick={() => change('water', 'add')}
-              >
-                <Plus aria-hidden />
-                One cup
-              </Button>
-            </div>
-          </>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
 
 /** Recently eaten items, each one tap to add one serving to today's list (#329, #375). */
 function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
@@ -170,7 +106,7 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
   );
 }
 
-/** A meal or a cup of water in a few taps, for today, on a phone (#329). */
+/** A meal in a few taps, for today, on a phone (#329). */
 export function QuickEntryPage({ health, dailyPath }: { health: Health; dailyPath: string }) {
   // The last today the server gave: one failed check must not take the buttons away.
   const [lastToday, setLastToday] = useState<string | null>(null);
@@ -198,7 +134,6 @@ export function QuickEntryPage({ health, dailyPath }: { health: Health; dailyPat
       ) : null}
       {today ? (
         <div key={today} className="flex flex-col gap-6">
-          <QuickWater date={today} />
           <QuickMeal date={today} dailyPath={dailyPath} />
         </div>
       ) : null}

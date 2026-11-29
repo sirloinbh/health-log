@@ -21,6 +21,12 @@ const dietLevel = z
   .nullable()
   .default(null);
 
+// null: not checked. Never read as a bad day.
+const waterLevel = z
+  .enum(['enough', 'normal', 'little'], { error: 'Water must be enough, normal or little' })
+  .nullable()
+  .default(null);
+
 // null: not rated. 1 to 5 whole numbers only.
 const score = (label: string) =>
   z
@@ -35,6 +41,7 @@ export const checkInput = z
   .object(
     {
       dietLevel,
+      waterLevel,
       sleepGood: check('Sleep good'),
       mood: score('Mood'),
       energy: score('Energy'),
@@ -60,6 +67,7 @@ export const checkInput = z
 type CheckRecord = {
   date: string;
   dietLevel: 'kept' | 'normal' | 'overate' | null;
+  waterLevel: 'enough' | 'normal' | 'little' | null;
   sleepGood: boolean | null;
   mood: number | null;
   energy: number | null;
@@ -73,6 +81,10 @@ type Summary = {
   dietKept: number;
   dietNormal: number;
   dietOverate: number;
+  waterDays: number;
+  waterEnough: number;
+  waterNormal: number;
+  waterLittle: number;
   sleepDays: number;
   sleepGood: number;
 };
@@ -85,6 +97,10 @@ const readSummary = async (db: Db, { from, to }: { from: string; to: string }) =
        count(*) FILTER (WHERE diet_level = 'kept') AS "dietKept",
        count(*) FILTER (WHERE diet_level = 'normal') AS "dietNormal",
        count(*) FILTER (WHERE diet_level = 'overate') AS "dietOverate",
+       count(water_level) AS "waterDays",
+       count(*) FILTER (WHERE water_level = 'enough') AS "waterEnough",
+       count(*) FILTER (WHERE water_level = 'normal') AS "waterNormal",
+       count(*) FILTER (WHERE water_level = 'little') AS "waterLittle",
        count(sleep_good) AS "sleepDays",
        count(*) FILTER (WHERE sleep_good) AS "sleepGood"
      FROM day_checks WHERE record_date BETWEEN $1 AND $2`,
@@ -100,6 +116,12 @@ const readSummary = async (db: Db, { from, to }: { from: string; to: string }) =
       normal: row.dietNormal,
       overate: row.dietOverate,
     },
+    water: {
+      days: row.waterDays,
+      yes: row.waterEnough,
+      normal: row.waterNormal,
+      little: row.waterLittle,
+    },
     sleep: { days: row.sleepDays, yes: row.sleepGood },
   };
 };
@@ -107,7 +129,7 @@ const readSummary = async (db: Db, { from, to }: { from: string; to: string }) =
 const readDay = async (db: Db, date: string) => {
   const { week, month } = periodsOf(date);
   const { rows } = await db.query<CheckRecord>(
-    `SELECT record_date AS date, diet_level AS "dietLevel", sleep_good AS "sleepGood",
+    `SELECT record_date AS date, diet_level AS "dietLevel", water_level AS "waterLevel", sleep_good AS "sleepGood",
             mood, energy, stress, memo
      FROM day_checks WHERE record_date = $1`,
     [date],
@@ -134,10 +156,11 @@ export function checksRouter(pool: Pool) {
     // The save and the rates it answers with succeed together.
     const day = await inTransaction(pool, async (client) => {
       await client.query(
-        `INSERT INTO day_checks (record_date, diet_level, sleep_good, mood, energy, stress, memo)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO day_checks (record_date, diet_level, water_level, sleep_good, mood, energy, stress, memo)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (record_date) DO UPDATE SET
            diet_level = EXCLUDED.diet_level,
+           water_level = EXCLUDED.water_level,
            sleep_good = EXCLUDED.sleep_good,
            mood = EXCLUDED.mood,
            energy = EXCLUDED.energy,
@@ -147,6 +170,7 @@ export function checksRouter(pool: Pool) {
         [
           date,
           input.dietLevel,
+          input.waterLevel,
           input.sleepGood,
           input.mood,
           input.energy,

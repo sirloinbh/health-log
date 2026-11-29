@@ -5,12 +5,11 @@ import { z } from 'zod/v4';
 import { parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
 
-/** Water is counted in cups; the others are caffeine drinks, one per cup or can. */
-const intakeKinds = ['water', 'coffee', 'tea', 'energy', 'other_caffeine'] as const;
+/** Caffeine drinks, one per cup or can. Water is a daily level in the daily check (#371). */
+const intakeKinds = ['coffee', 'tea', 'energy', 'other_caffeine'] as const;
 type IntakeKind = (typeof intakeKinds)[number];
-/** What one tap adds: ml for water, mg of caffeine for the others (approximate cup or can sizes, #325). */
+/** What one tap adds: mg of caffeine (approximate cup or can sizes, #325). */
 const intakeAmounts: Record<IntakeKind, number> = {
-  water: 250,
   coffee: 95,
   tea: 40,
   energy: 80,
@@ -37,10 +36,8 @@ const readDay = async (db: Db, date: string) => {
     intakeKinds.map((kind) => [kind, { count: 0, amount: 0 }]),
   ) as Record<IntakeKind, Total>;
   for (const row of rows) kinds[row.kind] = { count: row.count, amount: row.amount };
-  const caffeineMg = intakeKinds
-    .filter((kind) => kind !== 'water')
-    .reduce((sum, kind) => sum + kinds[kind].amount, 0);
-  return { date, kinds, waterMl: kinds.water.amount, caffeineMg };
+  const caffeineMg = intakeKinds.reduce((sum, kind) => sum + kinds[kind].amount, 0);
+  return { date, kinds, caffeineMg };
 };
 
 export function intakeRouter(pool: Pool, today: () => string) {

@@ -81,7 +81,7 @@ export const kinds = {
   },
   checks: {
     file: 'daily-checks',
-    sql: `SELECT record_date AS date, diet_level, sleep_good, mood, energy, stress, memo
+    sql: `SELECT record_date AS date, diet_level, water_level, sleep_good, mood, energy, stress, memo
       FROM day_checks WHERE record_date BETWEEN $1 AND $2 ORDER BY record_date`,
   },
   intake: {

@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 // The top bar search over this app's records (project-standards docs/directory-rules.md, "Content search").
-// `GET /api/search?q=` answers { results } with at most 20 records, newest first: foods, meal combos, clinic
+// `GET /api/search?q=` answers { results } with at most 20 records, newest first: clinic
 // visits, medications, lab results and the notes of a day. A record matches when every word of the query appears,
 // ignoring case, in its text. Measured values (lab values, weights, doses taken) are never looked up or returned:
 // only names and notes, because medical values are sensitive (#330).
@@ -41,16 +41,8 @@ export const wordPatterns = (query: string) =>
 
 // Each branch: a sort time, a title, the screen path, a snippet and the text the words are looked up in.
 const BRANCHES = `
-  SELECT updated_at AS recorded, 'f' || id AS key, name AS title, '/foods' AS path,
-         concat_ws(' · ', 'Food', nullif(brand, ''), nullif(category, '')) AS snippet,
-         concat_ws(' ', name, brand, category) AS haystack
-    FROM foods
-  UNION ALL
-  SELECT updated_at, 'c' || id, name, '/combos', 'Combo', name
-    FROM meal_combos
-  UNION ALL
-  SELECT updated_at, 'v' || id, clinic, '/visits', 'Clinic · ' || visit_date,
-         concat_ws(' ', clinic, reason, treatment)
+  SELECT updated_at AS recorded, 'v' || id AS key, clinic AS title, '/visits' AS path,
+         'Clinic · ' || visit_date AS snippet, concat_ws(' ', clinic, reason, treatment) AS haystack
     FROM clinic_visits
   UNION ALL
   SELECT updated_at, 'm' || id, name, '/medications', 'Medication',

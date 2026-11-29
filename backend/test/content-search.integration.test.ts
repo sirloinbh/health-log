@@ -17,7 +17,7 @@ let pool: Pool;
 
 const clean = async () => {
   await pool.query('DELETE FROM lab_results WHERE name ILIKE $1', [`${marker}%`]);
-  await pool.query('DELETE FROM meal_combos WHERE name ILIKE $1', [`${marker}%`]);
+  await pool.query('DELETE FROM clinic_visits WHERE clinic ILIKE $1', [`${marker}%`]);
 };
 
 before(async () => {
@@ -33,17 +33,19 @@ after(async () => {
 });
 
 test(
-  'a word from a saved lab result and combo finds it, without its value; % matches literally',
+  'a word from a saved lab result and clinic visit finds it, without its value; % matches literally',
   { skip },
   async () => {
     await pool.query(
       "INSERT INTO lab_results (test_date, name, value, unit, note) VALUES ('1990-03-05', $1, 123.4, 'mg/dL', 'fasting')",
       [`${marker} cholesterol`],
     );
-    await pool.query('INSERT INTO meal_combos (name) VALUES ($1)', [`${marker} breakfast`]);
+    await pool.query("INSERT INTO clinic_visits (visit_date, clinic) VALUES ('1990-03-06', $1)", [
+      `${marker} breakfast`,
+    ]);
     await withApi(pool, async (call) => {
       const found = (await call(`/api/search?q=${marker.toUpperCase()}`)).data.results as Result[];
-      assert.deepEqual(found.map((r) => r.href).sort(), ['/combos', '/labs']);
+      assert.deepEqual(found.map((r) => r.href).sort(), ['/labs', '/visits']);
       const lab = found.find((r) => r.href === '/labs')!;
       assert.equal(lab.title, `${marker} cholesterol`);
       assert.equal(lab.snippet, 'Lab result · 1990-03-05');

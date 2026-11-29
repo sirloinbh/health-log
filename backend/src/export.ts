@@ -59,12 +59,6 @@ export const kinds = {
       WHERE e.entry_date BETWEEN $1 AND $2
       ORDER BY e.entry_date, e.id`,
   },
-  sleep: {
-    file: 'sleep',
-    sql: `SELECT sleep_date AS date, ${clock('bed_at')} AS bed_at, ${clock('wake_at')} AS wake_at,
-        duration_minutes, deep_minutes, light_minutes, rem_minutes, awake_minutes, sleep_score, source
-      FROM sleep_records WHERE sleep_date BETWEEN $1 AND $2 ORDER BY sleep_date`,
-  },
   body: {
     file: 'body',
     sql: `SELECT record_date AS date, trim_scale(weight_kg) AS weight_kg,
@@ -74,7 +68,7 @@ export const kinds = {
   },
   checks: {
     file: 'daily-checks',
-    sql: `SELECT record_date AS date, diet_level, water_level, smoked, drank, much_sugar, sleep_good, mood, energy, stress, memo
+    sql: `SELECT record_date AS date, diet_level, water_level, smoked, drank, much_sugar, sleep_level, mood, energy, stress, memo
       FROM day_checks WHERE record_date BETWEEN $1 AND $2 ORDER BY record_date`,
   },
   intake: {

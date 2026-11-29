@@ -17,7 +17,6 @@ import { mfdsQuery } from './mfds.js';
 import { doneInput } from './reminders.js';
 import { reportQuery } from './report.js';
 import { requestKeyHeader, requestKeySchema } from './request-keys.js';
-import { sleepInput } from './sleep.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 import { listQuery, visitInput } from './visits.js';
 
@@ -106,23 +105,6 @@ export const operations: Record<string, Operation> = {
   },
   'DELETE /api/combos/:id': { summary: 'Delete a combo', status: [204, 400, 404] },
 
-  'GET /api/sleep/:date': {
-    params: { date: z.iso.date() },
-    summary: 'Get the sleep record of a day',
-    status: [200, 400],
-  },
-  'PUT /api/sleep/:date': {
-    params: { date: z.iso.date() },
-    summary: 'Save the sleep record of a day; the wake-up time must be after the bedtime',
-    body: ['Sleep', sleepInput],
-    status: [200, 400],
-  },
-  'DELETE /api/sleep/:date': {
-    params: { date: z.iso.date() },
-    summary: 'Delete the sleep record of a day',
-    status: [204, 400, 404],
-  },
-
   'GET /api/body': {
     summary: 'List body records from `from` to `to` (YYYY-MM-DD, at most 366 days)',
     status: [200, 400],
@@ -187,7 +169,7 @@ export const operations: Record<string, Operation> = {
   // The body depends on the item (each has its own target range), so it is described here only.
   'PUT /api/goals/:item': {
     summary:
-      'Set a goal (calories, protein, sleep, sober_days, or last_meal) from a date: body { from: YYYY-MM-DD, target: whole number (last_meal: minutes from midnight, 1260 is 21:00), or null to turn the goal off }',
+      'Set a goal (calories, protein, sober_days, or last_meal) from a date: body { from: YYYY-MM-DD, target: whole number (last_meal: minutes from midnight, 1260 is 21:00), or null to turn the goal off }',
     status: [200, 400, 404],
   },
   'DELETE /api/goals/:item/:from': {

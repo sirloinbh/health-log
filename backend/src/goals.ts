@@ -8,7 +8,7 @@ import { type Db, inTransaction, snapshotRead } from './db.js';
 import { optionalNumber } from './numbers.js';
 import { HttpError } from './standard/http.js';
 
-const goalItems = ['calories', 'protein', 'sleep', 'sober_days', 'last_meal'] as const;
+const goalItems = ['calories', 'protein', 'sober_days', 'last_meal'] as const;
 type GoalItem = (typeof goalItems)[number];
 
 /** Minutes from midnight as "HH:MM": 1260 is "21:00". */
@@ -29,7 +29,6 @@ const ranges: Record<
 > = {
   calories: { label: 'Calorie goal', min: 100, max: 10_000, unit: 'kcal' },
   protein: { label: 'Protein goal', min: 1, max: 1000, unit: 'g' },
-  sleep: { label: 'Sleep goal', min: 60, max: 1440, unit: 'min' },
   sober_days: { label: 'Alcohol-free goal', min: 1, max: 7, unit: 'day', units: 'days' },
   // Minutes from midnight, said as a clock time: 1260 is 21:00.
   last_meal: { label: 'Last meal time goal', min: 1, max: 1439, unit: 'min', show: clockText },
@@ -86,9 +85,6 @@ export const judgeAtLeast = (target: number, { entries, total, missing }: Sum): 
   if ((total ?? 0) >= target) return 'met';
   return missing > 0 ? 'unknown' : 'missed';
 };
-
-export const judgeSleep = (target: number, minutes: number | null): Status =>
-  minutes === null ? 'none' : minutes >= target ? 'met' : 'missed';
 
 type Week = { recordedDays: number; soberDays: number };
 
@@ -175,10 +171,6 @@ const readDay = async (db: Db, date: string) => {
   ).rows[0];
   // Meals have no time of day any more (#375), so no slot can be judged until the goal goes (#374).
   const slots: Slot[] = [];
-  const sleep = await db.query<{ minutes: number }>(
-    'SELECT duration_minutes AS minutes FROM sleep_records WHERE sleep_date = $1',
-    [date],
-  );
   // A sober day is one checked "no alcohol"; an unchecked day is neither sober nor a drinking day (#372).
   const habits = (
     await db.query<Week>(
@@ -187,8 +179,8 @@ const readDay = async (db: Db, date: string) => {
       [week.from, week.to],
     )
   ).rows[0];
-  const checks = await db.query<{ dietLevel: string | null; sleepGood: boolean | null }>(
-    `SELECT diet_level AS "dietLevel", sleep_good AS "sleepGood"
+  const checks = await db.query<{ dietLevel: string | null; sleepLevel: string | null }>(
+    `SELECT diet_level AS "dietLevel", sleep_level AS "sleepLevel"
      FROM day_checks WHERE record_date = $1`,
     [date],
   );
@@ -200,7 +192,6 @@ const readDay = async (db: Db, date: string) => {
     missing: meals.caloriesMissing,
   };
   const protein = { entries, total: optionalNumber(meals.protein), missing: meals.proteinMissing };
-  const minutes = sleep.rows[0]?.minutes ?? null;
   const sober = { from: week.from, to: week.to, ...habits };
   const judged = <T>(goal: { target: number } | null, judge: (target: number) => T) =>
     goal ? judge(goal.target) : null;
@@ -219,12 +210,6 @@ const readDay = async (db: Db, date: string) => {
         goal: goals.protein,
         status: judged(goals.protein, (target) => judgeAtLeast(target, protein)),
         actual: protein,
-      },
-      {
-        item: 'sleep',
-        goal: goals.sleep,
-        status: judged(goals.sleep, (target) => judgeSleep(target, minutes)),
-        actual: { minutes },
       },
       {
         item: 'sober_days',

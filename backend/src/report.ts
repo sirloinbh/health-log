@@ -29,8 +29,6 @@ const rounded = (value: string | null, digits = 0) =>
 // count() and sum() of an integer column are int8, which setInt8Parser already returns as a
 // number; avg() is NUMERIC, which stays a string until `rounded`.
 type SummaryRow = {
-  sleepDays: number;
-  sleepAverage: string | null;
   mealDays: number;
   calorieDays: number;
   calorieAverage: string | null;
@@ -44,6 +42,8 @@ type SummaryRow = {
   dietOverate: number;
   sleepCheckDays: number;
   sleepGood: number;
+  sleepNormal: number;
+  sleepShort: number;
 };
 
 // Shared SQL pieces (#195). Only these constant placeholders and column names are put into the
@@ -66,10 +66,7 @@ const mealDaysSql = (from: string, to: string) => `
 // never pulls an average down. A day of meals counts for calories only when every entry's
 // calories are known; days with an unknown entry are counted apart.
 const summarySql = `
-  WITH sleep AS (
-    SELECT count(*) AS "sleepDays", avg(duration_minutes) AS "sleepAverage"
-    FROM sleep_records WHERE sleep_date BETWEEN $1 AND $2
-  ), meal_days AS (${mealDaysSql('$1', '$2')}
+  WITH meal_days AS (${mealDaysSql('$1', '$2')}
   ), meals AS (
     SELECT count(*) AS "mealDays",
       count(*) FILTER (WHERE complete) AS "calorieDays",
@@ -84,17 +81,19 @@ const summarySql = `
       count(*) FILTER (WHERE diet_level = 'kept') AS "dietKept",
       count(*) FILTER (WHERE diet_level = 'normal') AS "dietNormal",
       count(*) FILTER (WHERE diet_level = 'overate') AS "dietOverate",
-      count(sleep_good) AS "sleepCheckDays", count(*) FILTER (WHERE sleep_good) AS "sleepGood"
+      count(sleep_level) AS "sleepCheckDays",
+      count(*) FILTER (WHERE sleep_level = 'good') AS "sleepGood",
+      count(*) FILTER (WHERE sleep_level = 'normal') AS "sleepNormal",
+      count(*) FILTER (WHERE sleep_level = 'short') AS "sleepShort"
     FROM day_checks WHERE record_date BETWEEN $1 AND $2
   )
-  SELECT * FROM sleep, meals, habits, checks`;
+  SELECT * FROM meals, habits, checks`;
 
 const readSummary = async (db: Db, span: Span) => {
   const { rows } = await db.query<SummaryRow>(summarySql, [span.from, span.to]);
   const row = rows[0];
   return {
     ...span,
-    sleep: { days: row.sleepDays, averageMinutes: rounded(row.sleepAverage) },
     calories: {
       days: row.calorieDays,
       incompleteDays: row.mealDays - row.calorieDays,
@@ -108,13 +107,17 @@ const readSummary = async (db: Db, span: Span) => {
       normal: row.dietNormal,
       overate: row.dietOverate,
     },
-    sleepGood: { days: row.sleepCheckDays, yes: row.sleepGood },
+    sleepGood: {
+      days: row.sleepCheckDays,
+      yes: row.sleepGood,
+      normal: row.sleepNormal,
+      short: row.sleepShort,
+    },
   };
 };
 
 type DayRow = {
   date: string;
-  sleepMinutes: number | null;
   calories: string | null;
   drank: boolean | null;
 };
@@ -122,11 +125,10 @@ type DayRow = {
 // One row per calendar day of the span, so a day without a record is a gap, never a zero.
 const readDays = async (db: Db, span: Span) => {
   const { rows } = await db.query<DayRow>(
-    `SELECT d.date::text AS date, s.duration_minutes AS "sleepMinutes",
+    `SELECT d.date::text AS date,
        CASE WHEN m.complete THEN m.calories END AS calories,
        h.drank AS drank
      FROM unnest($1::date[]) AS d(date)
-     LEFT JOIN sleep_records s ON s.sleep_date = d.date
      LEFT JOIN (${mealDaysSql('$2', '$3')}) m ON m.entry_date = d.date
      LEFT JOIN day_checks h ON h.record_date = d.date
      ORDER BY d.date`,
@@ -136,58 +138,62 @@ const readDays = async (db: Db, span: Span) => {
   return rows.map((row) => ({ ...row, calories: rounded(row.calories) }));
 };
 
-type AfterRow = { drank: boolean; nights: number; average: string | null };
+type SleepCounts = { nights: number; good: number; normal: number; short: number };
+type AfterRow = SleepCounts & { drank: boolean };
 
-// Sleep is filed under the day of waking, so the night after day D is the sleep dated D + 1.
-// Only nights whose previous day's drinking was recorded take part.
+const sleepCountsSql = `count(*) AS nights,
+       count(*) FILTER (WHERE s.sleep_level = 'good') AS good,
+       count(*) FILTER (WHERE s.sleep_level = 'normal') AS normal,
+       count(*) FILTER (WHERE s.sleep_level = 'short') AS short`;
+
+const countsOf = (row: SleepCounts | undefined): SleepCounts => ({
+  nights: row?.nights ?? 0,
+  good: row?.good ?? 0,
+  normal: row?.normal ?? 0,
+  short: row?.short ?? 0,
+});
+
+// A day's sleep level is the night before it, so the night after day D is the level checked on D + 1.
+// Only nights whose previous day's drinking was checked take part.
 const readSleepAfterDrinking = async (db: Db, span: Span) => {
   const { rows } = await db.query<AfterRow>(
-    `SELECT h.drank AS drank,
-       count(*) AS nights, avg(s.duration_minutes) AS average
-     FROM sleep_records s
-     JOIN day_checks h ON h.record_date = s.sleep_date - 1 AND h.drank IS NOT NULL
-     WHERE s.sleep_date BETWEEN $1 AND $2
+    `SELECT h.drank AS drank, ${sleepCountsSql}
+     FROM day_checks s
+     JOIN day_checks h ON h.record_date = s.record_date - 1 AND h.drank IS NOT NULL
+     WHERE s.sleep_level IS NOT NULL AND s.record_date BETWEEN $1 AND $2
      GROUP BY 1`,
     [shiftDay(span.from, 1), shiftDay(span.to, 1)],
   );
-  const group = (drank: boolean) => {
-    const row = rows.find((each) => each.drank === drank);
-    return {
-      nights: row?.nights ?? 0,
-      averageMinutes: row ? rounded(row.average) : null,
-    };
-  };
+  const group = (drank: boolean) => countsOf(rows.find((each) => each.drank === drank));
   return { afterDrinking: group(true), afterNoDrinking: group(false) };
 };
 
 /** Caffeine above this many mg in a day is the "more" group (about two cups of coffee, #326). */
 const highCaffeineMg = 200;
 
-type CaffeineRow = { level: 'none' | 'low' | 'high'; nights: number; average: string | null };
+type CaffeineRow = SleepCounts & { level: 'none' | 'low' | 'high' };
 
-// Like sleep after drinking: caffeine of day D against the sleep dated D + 1 (#326). Only days
+// Like sleep after drinking: caffeine of day D against the sleep level of D + 1 (#326). Only days
 // with a caffeine record or a checked water level take part; a day with only a water level is "none".
 // A day with neither may just be unrecorded, so it is left out.
 const readSleepAfterCaffeine = async (db: Db, span: Span) => {
   const { rows } = await db.query<CaffeineRow>(
     `SELECT CASE WHEN i.caffeine = 0 THEN 'none'
          WHEN i.caffeine <= ${highCaffeineMg} THEN 'low' ELSE 'high' END AS level,
-       count(*) AS nights, avg(s.duration_minutes) AS average
-     FROM sleep_records s
+       ${sleepCountsSql}
+     FROM day_checks s
      JOIN (SELECT d.record_date, coalesce(sum(e.amount), 0) AS caffeine
            FROM (SELECT record_date FROM intake_entries
                  UNION SELECT record_date FROM day_checks WHERE water_level IS NOT NULL) d
            LEFT JOIN intake_entries e ON e.record_date = d.record_date
            WHERE d.record_date BETWEEN $1::date - 1 AND $2::date - 1
-           GROUP BY d.record_date) i ON i.record_date = s.sleep_date - 1
-     WHERE s.sleep_date BETWEEN $1 AND $2
+           GROUP BY d.record_date) i ON i.record_date = s.record_date - 1
+     WHERE s.sleep_level IS NOT NULL AND s.record_date BETWEEN $1 AND $2
      GROUP BY 1`,
     [shiftDay(span.from, 1), shiftDay(span.to, 1)],
   );
-  const group = (level: CaffeineRow['level']) => {
-    const row = rows.find((each) => each.level === level);
-    return { nights: row?.nights ?? 0, averageMinutes: row ? rounded(row.average) : null };
-  };
+  const group = (level: CaffeineRow['level']) =>
+    countsOf(rows.find((each) => each.level === level));
   return { none: group('none'), low: group('low'), high: group('high') };
 };
 
@@ -231,9 +237,6 @@ const conditionSplit = async (db: Db, from: string, to: string, join: string, wh
   return { with: group(true), without: group(false) };
 };
 
-/** Short sleep: under 6 hours. */
-const shortSleepMinutes = 360;
-
 // The condition of the day after each input (#324). A night's sleep is filed under the day of
 // waking, so its condition is that same day's; drinking and sugar are of day D, so their
 // condition is day D + 1's. Days without the input's own record are left out, never counted as no.
@@ -244,8 +247,8 @@ const readConditionAfter = async (db: Db, span: Span) => {
       db,
       span.from,
       span.to,
-      `JOIN (SELECT sleep_date AS day, duration_minutes < ${shortSleepMinutes} AS flag
-             FROM sleep_records) x ON x.day = c.record_date`,
+      `JOIN (SELECT record_date AS day, sleep_level = 'short' AS flag
+             FROM day_checks WHERE sleep_level IS NOT NULL) x ON x.day = c.record_date`,
       'c.record_date BETWEEN $1 AND $2',
     ),
     drinking: await conditionSplit(

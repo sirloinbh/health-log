@@ -19,7 +19,6 @@ import { medicationsRouter } from './medications.js';
 import { mfdsLookup } from './mfds.js';
 import { remindersRouter } from './reminders.js';
 import { reportRouter } from './report.js';
-import { sleepRouter } from './sleep.js';
 import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { apiRateLimit } from './standard/rate-limit.js';
@@ -72,7 +71,6 @@ export function createApp(
   app.use('/api/foods', foodsRouter(pool, today));
   app.use('/api/meals', mealsRouter(pool, options.estimator));
   app.use('/api/combos', combosRouter(pool));
-  app.use('/api/sleep', sleepRouter(pool));
   app.use('/api/body', bodyRouter(pool));
   app.use('/api/intake', intakeRouter(pool, today));
   app.use('/api/checks', checksRouter(pool));

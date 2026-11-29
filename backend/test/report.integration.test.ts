@@ -338,12 +338,12 @@ test(
 );
 
 const score = (date: string, mood: number | null, energy: number | null, stress: number | null) =>
-  pool.query('INSERT INTO day_checks (record_date, mood, energy, stress) VALUES ($1, $2, $3, $4)', [
-    date,
-    mood,
-    energy,
-    stress,
-  ]);
+  pool.query(
+    `INSERT INTO day_checks (record_date, mood, energy, stress) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (record_date) DO UPDATE
+       SET mood = EXCLUDED.mood, energy = EXCLUDED.energy, stress = EXCLUDED.stress`,
+    [date, mood, energy, stress],
+  );
 
 test(
   'next-day condition is averaged by sleep, drinking and sugar, over the days that have a score',

@@ -40,6 +40,8 @@ type SummaryRow = {
   cigarettes: number | null;
   dietDays: number;
   dietKept: number;
+  dietNormal: number;
+  dietOverate: number;
   sleepCheckDays: number;
   sleepGood: number;
 };
@@ -84,7 +86,10 @@ const summarySql = `
       sum(cigarettes) AS cigarettes
     FROM habit_days WHERE record_date BETWEEN $1 AND $2
   ), checks AS (
-    SELECT count(diet_kept) AS "dietDays", count(*) FILTER (WHERE diet_kept) AS "dietKept",
+    SELECT count(diet_level) AS "dietDays",
+      count(*) FILTER (WHERE diet_level = 'kept') AS "dietKept",
+      count(*) FILTER (WHERE diet_level = 'normal') AS "dietNormal",
+      count(*) FILTER (WHERE diet_level = 'overate') AS "dietOverate",
       count(sleep_good) AS "sleepCheckDays", count(*) FILTER (WHERE sleep_good) AS "sleepGood"
     FROM day_checks WHERE record_date BETWEEN $1 AND $2
   )
@@ -108,7 +113,12 @@ const readSummary = async (db: Db, span: Span) => {
       cigarettes,
       averagePerDay: smokingDays ? Number((Number(cigarettes) / smokingDays).toFixed(1)) : null,
     },
-    diet: { days: row.dietDays, yes: row.dietKept },
+    diet: {
+      days: row.dietDays,
+      yes: row.dietKept,
+      normal: row.dietNormal,
+      overate: row.dietOverate,
+    },
     sleepGood: { days: row.sleepCheckDays, yes: row.sleepGood },
   };
 };

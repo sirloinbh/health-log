@@ -39,7 +39,6 @@ export function toCsv(columns: readonly string[], rows: readonly (readonly unkno
 
 const zone = "'Asia/Seoul'";
 const clock = (column: string) => `to_char(${column} AT TIME ZONE ${zone}, 'YYYY-MM-DD HH24:MI')`;
-const mealOrder = `CASE e.meal WHEN 'breakfast' THEN 1 WHEN 'lunch' THEN 2 WHEN 'dinner' THEN 3 ELSE 4 END`;
 
 // Each kind is one query over the chosen days ($1 to $2, both included). The column names of the
 // query are the header of the file. Dates are plain days, so no time zone shifts them; moments are
@@ -47,8 +46,7 @@ const mealOrder = `CASE e.meal WHEN 'breakfast' THEN 1 WHEN 'lunch' THEN 2 WHEN 
 export const kinds = {
   meals: {
     file: 'meals',
-    sql: `SELECT e.entry_date AS date, e.meal, to_char(t.eaten_time, 'HH24:MI') AS eaten_time,
-        e.name, e.brand, trim_scale(e.servings) AS servings,
+    sql: `SELECT e.entry_date AS date, e.name, e.brand, trim_scale(e.servings) AS servings,
         trim_scale(e.serving_size) AS serving_size, e.serving_unit,
         trim_scale(round(e.calories * e.servings, 2)) AS calories,
         trim_scale(round(e.carbs * e.servings, 2)) AS carbs,
@@ -58,9 +56,8 @@ export const kinds = {
         trim_scale(round(e.sodium * e.servings, 2)) AS sodium,
         e.is_junk AS junk_food
       FROM meal_entries e
-      LEFT JOIN meal_times t ON t.entry_date = e.entry_date AND t.meal = e.meal
       WHERE e.entry_date BETWEEN $1 AND $2
-      ORDER BY e.entry_date, ${mealOrder}, e.id`,
+      ORDER BY e.entry_date, e.id`,
   },
   sleep: {
     file: 'sleep',
@@ -84,7 +81,7 @@ export const kinds = {
   },
   checks: {
     file: 'daily-checks',
-    sql: `SELECT record_date AS date, diet_kept, sleep_good, mood, energy, stress, memo
+    sql: `SELECT record_date AS date, diet_level, sleep_good, mood, energy, stress, memo
       FROM day_checks WHERE record_date BETWEEN $1 AND $2 ORDER BY record_date`,
   },
   intake: {

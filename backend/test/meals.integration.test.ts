@@ -19,7 +19,6 @@ const days = [
   '1991-01-06',
   '1991-01-07',
   '1991-01-08',
-  '1991-01-09',
 ];
 
 type Total = { value: number | null; missing: number };
@@ -32,7 +31,6 @@ let pool: Pool;
 
 const clean = async () => {
   await pool.query('DELETE FROM meal_entries WHERE entry_date = ANY($1)', [days]);
-  await pool.query('DELETE FROM meal_times WHERE entry_date = ANY($1)', [days]);
   await pool.query('DELETE FROM foods WHERE name LIKE $1', [`${prefix}%`]);
 };
 
@@ -82,7 +80,7 @@ test('1.5 servings count exactly in calories and every nutrient', { skip }, asyn
   await withApi(pool, async (call) => {
     const { status, data } = await call(`/api/meals/${days[1]}`, {
       method: 'POST',
-      body: { meal: 'lunch', servings: 1.5, foodId },
+      body: { servings: 1.5, foodId },
     });
     const day = data as unknown as Day;
     assert.equal(status, 201);
@@ -103,7 +101,7 @@ test('editing a food later leaves past days as they were', { skip }, async () =>
   await withApi(pool, async (call) => {
     await call(`/api/meals/${days[2]}`, {
       method: 'POST',
-      body: { meal: 'dinner', servings: 2, foodId },
+      body: { servings: 2, foodId },
     });
     const edited = await call(`/api/foods/${foodId}`, {
       method: 'PUT',
@@ -128,11 +126,11 @@ test('an unknown nutrient is counted as missing, and a known zero is not', { ski
   await withApi(pool, async (call) => {
     await call(`/api/meals/${days[3]}`, {
       method: 'POST',
-      body: { meal: 'breakfast', servings: 1, foodId: known },
+      body: { servings: 1, foodId: known },
     });
     const { data } = await call(`/api/meals/${days[3]}`, {
       method: 'POST',
-      body: { meal: 'snack', servings: 2, name: '떡볶이', calories: 480 },
+      body: { servings: 2, name: '떡볶이', calories: 480 },
     });
     const day = data as unknown as Day;
     assert.equal(day.entries.length, 2);
@@ -151,7 +149,7 @@ test('the totals add up the rows as shown, in the order recorded', { skip }, asy
     for (const name of ['첫째', '둘째', '셋째']) {
       const { data } = await call(path, {
         method: 'POST',
-        body: { meal: 'snack', servings: 1.5, name, calories: 83.33 },
+        body: { servings: 1.5, name, calories: 83.33 },
       });
       day = data as unknown as Day;
     }
@@ -171,7 +169,7 @@ test('removing a food keeps what was eaten', { skip }, async () => {
   const foodId = await addFood('removed', { calories: 100 });
   await withApi(pool, async (call) => {
     const path = `/api/meals/${days[7]}`;
-    await call(path, { method: 'POST', body: { meal: 'lunch', servings: 1, foodId } });
+    await call(path, { method: 'POST', body: { servings: 1, foodId } });
     await pool.query('DELETE FROM foods WHERE id = $1', [foodId]);
     const day = (await call(path)).data as unknown as Day;
     assert.equal(day.entries[0]!.foodId, null);
@@ -184,7 +182,7 @@ test('a food that does not exist is a 404 and records nothing', { skip }, async 
   await withApi(pool, async (call) => {
     const { status, data } = await call(`/api/meals/${days[4]}`, {
       method: 'POST',
-      body: { meal: 'lunch', servings: 1, foodId: 999_999_999 },
+      body: { servings: 1, foodId: 999_999_999 },
     });
     assert.equal(status, 404);
     assert.equal(data.error, 'Food not found');
@@ -197,7 +195,7 @@ test('deleting removes an entry from the totals; only on its own day', { skip },
     const path = `/api/meals/${days[5]}`;
     const added = await call(path, {
       method: 'POST',
-      body: { meal: 'lunch', servings: 1, name: '김밥', calories: 300 },
+      body: { servings: 1, name: '김밥', calories: 300 },
     });
     const id = Number((added.data as unknown as Day).entries[0]!.id);
 
@@ -219,44 +217,58 @@ test('deleting removes an entry from the totals; only on its own day', { skip },
 test('the database itself refuses a quantity of zero', { skip }, async () => {
   await assert.rejects(
     pool.query(
-      `INSERT INTO meal_entries (entry_date, meal, servings, name)
-       VALUES ($1, 'lunch', 0, 'x')`,
+      `INSERT INTO meal_entries (entry_date, servings, name)
+       VALUES ($1, 0, 'x')`,
       [days[0]],
     ),
     { code: '23514' },
   );
 });
 
-test('a meal slot time comes back as saved, can change, and can be cleared', { skip }, async () => {
+test(
+  'a free-text item needs no meal slot and no calories, and shows after a reload',
+  { skip },
+  async () => {
+    await withApi(pool, async (call) => {
+      const path = `/api/meals/${days[0]}`;
+      const added = await call(path, { method: 'POST', body: { servings: 1, name: '라면' } });
+      assert.equal(added.status, 201);
+      const entry = (added.data as unknown as Day).entries[0]!;
+      assert.equal(entry.name, '라면');
+      assert.equal(entry.calories, null);
+      assert.equal('meal' in entry, false);
+      assert.equal('times' in added.data, false);
+      const reloaded = (await call(path)).data as unknown as Day;
+      assert.deepEqual(
+        reloaded.entries.map(({ name }) => name),
+        ['라면'],
+      );
+    });
+  },
+);
+
+test('meal_entries has no slot column and meal_times is gone', { skip }, async () => {
+  const { rows } = await pool.query<{ c: string }>(
+    `SELECT (SELECT count(*) FROM information_schema.columns
+             WHERE table_name = 'meal_entries' AND column_name = 'meal')::text AS c,
+            to_regclass('meal_times')::text AS t`,
+  );
+  assert.equal(rows[0]!.c, '0');
+  assert.equal((rows[0] as unknown as { t: string | null }).t, null);
+});
+
+test('recent items are the latest distinct names, newest first', { skip }, async () => {
   await withApi(pool, async (call) => {
-    const path = `/api/meals/${days[8]}`;
-    const empty = (await call(path)).data as unknown as { times: Record<string, string | null> };
-    assert.deepEqual(empty.times, { breakfast: null, lunch: null, dinner: null, snack: null });
-
-    const put = (meal: string, time: string | null) =>
-      call(`${path}/times/${meal}`, { method: 'PUT', body: { time } });
-    await put('dinner', '19:30');
-    const set = await put('snack', '23:40');
-    assert.equal(set.status, 200);
-    assert.deepEqual((set.data as unknown as Day & { times: unknown }).times, {
-      breakfast: null,
-      lunch: null,
-      dinner: '19:30',
-      snack: '23:40',
-    });
-
-    await put('dinner', '20:05');
-    const cleared = await put('snack', null);
-    assert.deepEqual((cleared.data as unknown as { times: unknown }).times, {
-      breakfast: null,
-      lunch: null,
-      dinner: '20:05',
-      snack: null,
-    });
-    // A day with no times is untouched, and the time shows with the meals of the day.
-    const other = (await call(`/api/meals/${days[0]}`)).data as unknown as {
-      times: Record<string, string | null>;
-    };
-    assert.equal(other.times.dinner, null);
+    const add = (date: string, name: string) =>
+      call(`/api/meals/${date}`, { method: 'POST', body: { servings: 1, name } });
+    await add(days[1]!, 'meal-test-recent-a');
+    await add(days[2]!, 'meal-test-recent-b');
+    await add(days[3]!, 'Meal-Test-Recent-A');
+    const { status, data } = await call('/api/meals/recent');
+    assert.equal(status, 200);
+    const names = (data as unknown as { items: { name: string }[] }).items
+      .map(({ name }) => name)
+      .filter((name) => name.toLowerCase().startsWith('meal-test-recent'));
+    assert.deepEqual(names, ['Meal-Test-Recent-A', 'meal-test-recent-b']);
   });
 });

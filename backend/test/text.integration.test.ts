@@ -95,7 +95,7 @@ test('food and meal text filled to its limit with emoji is saved whole', { skip 
 
     const meal = await call(`/api/meals/${date}`, {
       method: 'POST',
-      body: { meal: 'lunch', name: emoji(100), calories: 1, servings: 1 },
+      body: { name: emoji(100), calories: 1, servings: 1 },
     });
     assert.equal(meal.status, 201, JSON.stringify(meal.data));
     assert.equal((meal.data.entries as { name: string }[])[0].name, emoji(100));

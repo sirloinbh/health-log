@@ -103,7 +103,7 @@ test('each goal shows its verdict beside the day check of the same kind', async 
         protein: { goal: { from, target: 100 }, status: 'missed', actual: meals(3, 80) },
         sleep: { goal: { from, target: 420 }, status: 'none' },
       },
-      { dietKept: false, sleepGood: null },
+      { dietLevel: 'overate', sleepGood: null },
     ),
   });
   renderCard();
@@ -115,7 +115,7 @@ test('each goal shows its verdict beside the day check of the same kind', async 
   expect(within(diet).getByText('Missed')).toBeInTheDocument();
   expect(within(diet).getByText('80g · Goal: At least 100g a day')).toBeInTheDocument();
   // The person's own answer sits next to the automatic one, and can disagree with it.
-  expect(within(diet).getByText('Not kept')).toBeInTheDocument();
+  expect(within(diet).getByText('Overate')).toBeInTheDocument();
 
   // No sleep recorded is "No records", not a miss.
   const sleep = screen.getByRole('region', { name: 'Sleep' });
@@ -268,29 +268,16 @@ test('a last meal goal without a time is refused before sending', async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
-test('the day card says which meal slots have a time, and why a day is undetermined', async () => {
+test('the day card says the last meal goal has no meal times to judge', async () => {
   server({
     body: dayOf({
-      last_meal: {
-        goal: { from, target: 1260 },
-        status: 'unknown',
-        actual: {
-          slots: [
-            { meal: 'dinner', time: 1140 },
-            { meal: 'snack', time: null },
-          ],
-        },
-      },
+      last_meal: { goal: { from, target: 1260 }, status: 'none', actual: { slots: [] } },
     }),
   });
   renderCard();
   const card = await screen.findByRole('region', { name: 'Eating time' });
-  expect(within(card).getByText('Undetermined')).toBeInTheDocument();
   expect(
-    within(card).getByText('Dinner 19:00, Snack has no time · Goal: No eating after 21:00'),
-  ).toBeInTheDocument();
-  expect(
-    within(card).getByText('A meal has no time recorded, so it cannot be judged'),
+    within(card).getByText('No meal times are recorded · Goal: No eating after 21:00'),
   ).toBeInTheDocument();
 });
 

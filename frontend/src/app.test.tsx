@@ -64,8 +64,8 @@ const otherRead = (url: string) =>
       ? noReminders
       : url.startsWith('/api/report?period=')
         ? noReport
-        : url === '/api/foods/recent'
-          ? { foods: [] }
+        : url === '/api/meals/recent'
+          ? { items: [] }
           : url.startsWith('/api/intake/')
             ? noIntake
             : null;

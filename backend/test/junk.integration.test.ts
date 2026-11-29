@@ -98,20 +98,18 @@ test(
         to: '1983-01-16',
       });
 
-      await record(call, '1983-01-10', { meal: 'lunch', servings: 1, foodId: burger.id });
+      await record(call, '1983-01-10', { servings: 1, foodId: burger.id });
       // Servings change the amount, not how many times.
-      await record(call, '1983-01-10', { meal: 'dinner', servings: 1.5, foodId: burger.id });
-      await record(call, '1983-01-10', { meal: 'dinner', servings: 1, foodId: salad.id });
+      await record(call, '1983-01-10', { servings: 1.5, foodId: burger.id });
+      await record(call, '1983-01-10', { servings: 1, foodId: salad.id });
       // Typed-in food carries its own mark, and is not junk food unless marked.
       await record(call, '1983-01-12', {
-        meal: 'snack',
         servings: 2,
         name: `${prefix}chips`,
         calories: 300,
         isJunk: true,
       });
       const day = await record(call, '1983-01-12', {
-        meal: 'snack',
         servings: 1,
         name: `${prefix}apple`,
         calories: 90,
@@ -140,8 +138,8 @@ test(
     await withApi(pool, async (call) => {
       const pizza = await addFood(call, 'pizza', true);
       const ramen = await addFood(call, 'ramen', false);
-      await record(call, '1983-04-11', { meal: 'lunch', servings: 1, foodId: pizza.id });
-      await record(call, '1983-04-11', { meal: 'dinner', servings: 1, foodId: ramen.id });
+      await record(call, '1983-04-11', { servings: 1, foodId: pizza.id });
+      await record(call, '1983-04-11', { servings: 1, foodId: ramen.id });
 
       const unmark = await call(`/api/foods/${pizza.id}`, {
         method: 'PUT',
@@ -168,9 +166,8 @@ test(
       );
       assert.deepEqual(counts(past.junk.month), { times: 1, days: 1, calories: 500 });
 
-      await record(call, '1983-04-12', { meal: 'lunch', servings: 1, foodId: pizza.id });
+      await record(call, '1983-04-12', { servings: 1, foodId: pizza.id });
       const now = await record(call, '1983-04-12', {
-        meal: 'dinner',
         servings: 1,
         foodId: ramen.id,
       });
@@ -188,7 +185,7 @@ test('weeks run Monday to Sunday and months stop at their last day', { skip }, a
     const fries = await addFood(call, 'fries', true, 300);
     // Sunday of one week, then Monday and Tuesday of the next; Tuesday is the first of March.
     for (const date of ['1983-02-27', '1983-02-28', '1983-03-01'])
-      await record(call, date, { meal: 'snack', servings: 1, foodId: fries.id });
+      await record(call, date, { servings: 1, foodId: fries.id });
 
     const march = await read(call, '1983-03-01');
     assert.deepEqual(
@@ -211,48 +208,6 @@ test('weeks run Monday to Sunday and months stop at their last day', { skip }, a
   });
 });
 
-test('a combo and a copied meal carry the marks as recorded', { skip }, async () => {
-  await withApi(pool, async (call) => {
-    const cola = await addFood(call, 'cola', true, 140);
-    const rice = await addFood(call, 'rice', false, 300);
-    const combo = await call('/api/combos', {
-      method: 'POST',
-      body: {
-        name: `${prefix}set`,
-        items: [
-          { foodId: cola.id, servings: 2 },
-          { foodId: rice.id, servings: 1 },
-        ],
-      },
-    });
-    assert.equal(combo.status, 201);
-    const recorded = await call(`/api/meals/1983-05-09/combos/${combo.data.id}`, {
-      method: 'POST',
-      body: { meal: 'lunch' },
-    });
-    assert.equal(recorded.status, 201);
-    assert.deepEqual(counts((recorded.data as unknown as Day).junk.week), {
-      times: 1,
-      days: 1,
-      calories: 280,
-    });
-
-    // The copy takes the day's own entries, not the food's mark of today.
-    await call(`/api/foods/${cola.id}`, { method: 'PUT', body: food('cola', false, 140) });
-    const copied = await call('/api/meals/1983-05-10/copy', {
-      method: 'POST',
-      body: { from: '1983-05-09', meal: 'lunch' },
-    });
-    assert.equal(copied.status, 201);
-    const day = copied.data as unknown as Day;
-    assert.deepEqual(
-      day.entries.map(({ isJunk }) => isJunk),
-      [true, false],
-    );
-    assert.deepEqual(counts(day.junk.week), { times: 2, days: 2, calories: 560 });
-  });
-});
-
 test(
   'junk food with no known calories is counted and its calories reported missing',
   { skip },
@@ -261,14 +216,12 @@ test(
       const mystery = await addFood(call, 'mystery', true, null);
       const donut = await addFood(call, 'donut', true, 250);
       const only = await record(call, '1983-06-13', {
-        meal: 'snack',
         servings: 1,
         foodId: mystery.id,
       });
       assert.deepEqual(only.junk.week.calories, { value: null, missing: 1 });
       assert.equal(only.junk.week.times, 1);
       const both = await record(call, '1983-06-13', {
-        meal: 'snack',
         servings: 1,
         foodId: donut.id,
       });
@@ -284,7 +237,7 @@ test(
 test('deleting an entry removes it from the counts', { skip }, async () => {
   await withApi(pool, async (call) => {
     const kebab = await addFood(call, 'kebab', true, 400);
-    const day = await record(call, '1983-07-11', { meal: 'dinner', servings: 1, foodId: kebab.id });
+    const day = await record(call, '1983-07-11', { servings: 1, foodId: kebab.id });
     assert.equal(day.junk.week.times, 1);
     const { rows } = await pool.query<{ id: string }>(
       'SELECT id FROM meal_entries WHERE entry_date = $1',

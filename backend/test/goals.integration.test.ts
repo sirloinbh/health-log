@@ -18,7 +18,6 @@ const clean = async () => {
   // Goals hold from their date onwards, so none from this file may outlive it.
   await pool.query('DELETE FROM goals WHERE effective_from BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM meal_entries WHERE entry_date BETWEEN $1 AND $2', [first, last]);
-  await pool.query('DELETE FROM meal_times WHERE entry_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM sleep_records WHERE sleep_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM habit_days WHERE record_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM day_checks WHERE record_date BETWEEN $1 AND $2', [first, last]);
@@ -44,7 +43,7 @@ type Item = { item: string; goal: Goal; status: string | null; actual: Record<st
 type Day = {
   date: string;
   items: Item[];
-  checks: { dietKept: boolean | null; sleepGood: boolean | null } | null;
+  checks: { dietLevel: string | null; sleepGood: boolean | null } | null;
 };
 type Goals = {
   today: string;
@@ -77,8 +76,8 @@ const itemOf = (value: Day, item: string) => {
 
 const eat = (date: string, calories: number | null, protein: number | null, servings = 1) =>
   pool.query(
-    `INSERT INTO meal_entries (entry_date, meal, name, servings, calories, protein)
-     VALUES ($1, 'lunch', '테스트 음식', $2, $3, $4)`,
+    `INSERT INTO meal_entries (entry_date, name, servings, calories, protein)
+     VALUES ($1, '테스트 음식', $2, $3, $4)`,
     [date, servings, calories, protein],
   );
 
@@ -236,9 +235,12 @@ test('the day answers with its own checks beside the verdicts', { skip }, async 
   t.after(clean);
   await withApi(pool, async (call) => {
     await pool.query(
-      "INSERT INTO day_checks (record_date, diet_kept, sleep_good) VALUES ('1981-08-03', false, NULL)",
+      "INSERT INTO day_checks (record_date, diet_level, sleep_good) VALUES ('1981-08-03', 'overate', NULL)",
     );
-    assert.deepEqual((await day(call, '1981-08-03')).checks, { dietKept: false, sleepGood: null });
+    assert.deepEqual((await day(call, '1981-08-03')).checks, {
+      dietLevel: 'overate',
+      sleepGood: null,
+    });
   });
 });
 
@@ -330,48 +332,21 @@ test('the database refuses goals the API would never write', { skip }, async (t)
   await insert('sober_days', null);
 });
 
-test('the last meal goal is judged from the time of each meal slot', { skip }, async (t) => {
-  t.after(clean);
-  await withApi(pool, async (call) => {
-    await setGoal(call, 'last_meal', '1981-05-01', 1260);
-    const eatAt = async (date: string, meal: string, time: string | null) => {
-      await pool.query(
-        'INSERT INTO meal_entries (entry_date, meal, servings, name) VALUES ($1, $2, 1, $3)',
-        [date, meal, 'goal-test'],
-      );
-      if (time) {
-        await pool.query(
-          'INSERT INTO meal_times (entry_date, meal, eaten_time) VALUES ($1, $2, $3)',
-          [date, meal, time],
-        );
-      }
-    };
-    await eatAt('1981-05-04', 'dinner', '20:59');
-    await eatAt('1981-05-05', 'dinner', '21:00');
-    await eatAt('1981-05-06', 'snack', '21:01');
-    await eatAt('1981-05-07', 'dinner', '19:00');
-    await eatAt('1981-05-07', 'snack', null);
-    await eatAt('1981-05-08', 'snack', null);
-    await eatAt('1981-05-09', 'dinner', '22:30');
-    await eatAt('1981-05-09', 'lunch', null);
-
-    const status = async (date: string) => itemOf(await day(call, date), 'last_meal').status;
-    assert.equal(await status('1981-05-04'), 'met');
-    // Eating exactly at the limit is not after it.
-    assert.equal(await status('1981-05-05'), 'met');
-    assert.equal(await status('1981-05-06'), 'missed');
-    // A slot with no time could have been late.
-    assert.equal(await status('1981-05-07'), 'unknown');
-    assert.equal(await status('1981-05-08'), 'unknown');
-    // A slot already after the limit decides it, whatever the others are.
-    assert.equal(await status('1981-05-09'), 'missed');
-    // Nothing eaten is no record, not a miss.
-    assert.equal(await status('1981-05-10'), 'none');
-    assert.deepEqual(itemOf(await day(call, '1981-05-07'), 'last_meal').actual, {
-      slots: [
-        { meal: 'dinner', time: 1140 },
-        { meal: 'snack', time: null },
-      ],
+test(
+  'the last meal goal has no meal time to judge now, so it stays undecided',
+  { skip },
+  async (t) => {
+    t.after(clean);
+    await withApi(pool, async (call) => {
+      await setGoal(call, 'last_meal', '1981-05-01', 1260);
+      await pool.query('INSERT INTO meal_entries (entry_date, servings, name) VALUES ($1, 1, $2)', [
+        '1981-05-04',
+        'goal-test',
+      ]);
+      const item = itemOf(await day(call, '1981-05-04'), 'last_meal');
+      // Meals have no time of day (#375); the goal is removed by #374.
+      assert.equal(item.status, 'none');
+      assert.deepEqual(item.actual, { slots: [] });
     });
-  });
-});
+  },
+);

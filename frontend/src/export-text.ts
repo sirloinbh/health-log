@@ -6,7 +6,7 @@ const exportPath = '/api/export';
 
 /** The kinds in the order shown. `key` is what the API calls it. */
 export const exportKinds = [
-  { key: 'meals', label: 'Meals', detail: 'Each food eaten with its amounts and meal time' },
+  { key: 'meals', label: 'Meals', detail: 'Each food eaten with its amounts' },
   { key: 'sleep', label: 'Sleep', detail: 'Bed and wake times, stages and score' },
   { key: 'body', label: 'Body', detail: 'Weight, body fat, waist, blood pressure and notes' },
   { key: 'habits', label: 'Habits', detail: 'Cigarettes and drinks' },

@@ -163,10 +163,11 @@ test('migration 028 maps old diet_kept rows to diet levels', { skip }, async () 
        ('1990-07-01', true, NULL, NULL), ('1990-07-02', false, NULL, NULL),
        ('1990-07-03', NULL, true, NULL), ('1990-07-04', NULL, NULL, 'note')`,
     );
+    // Later files (029 drops the meal slot) are applied by their own tests.
     assert.deepEqual(
       await migrate(
         client,
-        files.filter((file) => file.name < '029_'),
+        files.filter((candidate) => candidate.name < '029_'),
       ),
       ['028_diet_level.sql'],
     );
@@ -190,19 +191,19 @@ test('migration 028 maps old diet_kept rows to diet levels', { skip }, async () 
   });
 });
 
-// Water cups cannot be mapped to a level, so 029 deletes them and keeps the caffeine rows (#371).
-test('migration 029 deletes water rows and refuses new ones', { skip }, async () => {
+// Water cups cannot be mapped to a level, so 030 deletes them and keeps the caffeine rows (#371).
+test('migration 030 deletes water rows and refuses new ones', { skip }, async () => {
   const files = await readMigrations(dir);
   await withEmptySchema('water_level', async (client) => {
     await migrate(
       client,
-      files.filter((candidate) => candidate.name < '029_'),
+      files.filter((candidate) => candidate.name < '030_'),
     );
     await client.query(
       `INSERT INTO intake_entries (record_date, kind, amount) VALUES
        ('1990-08-01', 'water', 250), ('1990-08-01', 'coffee', 95), ('1990-08-02', 'water', 250)`,
     );
-    assert.deepEqual(await migrate(client, files), ['029_water_level.sql']);
+    assert.deepEqual(await migrate(client, files), ['030_water_level.sql']);
     const { rows } = await client.query<{ kind: string }>('SELECT kind FROM intake_entries');
     assert.deepEqual(rows, [{ kind: 'coffee' }]);
     await assert.rejects(

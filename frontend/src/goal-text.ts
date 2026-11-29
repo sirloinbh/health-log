@@ -2,7 +2,6 @@ import { kcalText } from './calorie-text';
 import { type DietLevel } from './check-text';
 import { spanText } from './habit-text';
 import { plural } from './lib/format';
-import { meals } from './meal-entry';
 import { minutesText } from './report-text';
 
 /** Where goals are set: the same as pages.settings in app.tsx. */
@@ -211,14 +210,8 @@ export function actualText(day: GoalDayItem) {
         : `This week (${span}): ${plural(soberDays, 'alcohol-free day')} / ${plural(recordedDays, 'day')} recorded`;
     }
     case 'last_meal': {
-      const { slots } = day.actual;
-      if (slots.length === 0) return 'No meal records';
-      return slots
-        .map(({ meal, time }) => {
-          const label = meals.find(({ key }) => key === meal)?.label ?? meal;
-          return `${label} ${time === null ? 'has no time' : clockText(time)}`;
-        })
-        .join(', ');
+      // Meals have no time of day any more (#375); the goal goes with #374.
+      return 'No meal times are recorded';
     }
   }
 }

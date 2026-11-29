@@ -20,7 +20,6 @@ let pool: Pool;
 
 const clean = async () => {
   for (const [table, column] of [
-    ['meal_times', 'entry_date'],
     ['meal_entries', 'entry_date'],
     ['sleep_records', 'sleep_date'],
     ['body_records', 'record_date'],
@@ -40,15 +39,13 @@ before(async () => {
   pool = new Pool({ connectionString: url });
   await clean();
   await pool.query(
-    `INSERT INTO meal_entries (entry_date, meal, servings, name, brand, calories, carbs, is_junk)
-     VALUES ('1991-05-02', 'breakfast', 2, $1, NULL, 100.5, 10, true),
-            ('1991-05-02', 'snack', 1, $2, '브랜드', 50, NULL, false),
-            ('1991-04-30', 'lunch', 1, $3, NULL, 1, NULL, false),
-            ('1991-06-01', 'lunch', 1, $3, NULL, 1, NULL, false)`,
+    `INSERT INTO meal_entries (entry_date, servings, name, brand, calories, carbs, is_junk)
+     VALUES ('1991-05-02', 2, $1, NULL, 100.5, 10, true),
+            ('1991-05-02', 1, $2, '브랜드', 50, NULL, false),
+            ('1991-04-30', 1, $3, NULL, 1, NULL, false),
+            ('1991-06-01', 1, $3, NULL, 1, NULL, false)`,
     [`${tag}-밥 "특선", 곁들임\n둘째 줄`, `${tag}-과자`, `${tag}-outside`],
   );
-  await pool.query(`INSERT INTO meal_times (entry_date, meal, eaten_time)
-                    VALUES ('1991-05-02', 'breakfast', '08:30')`);
   await pool.query(
     `INSERT INTO sleep_records (sleep_date, bed_at, wake_at, duration_minutes, sleep_score)
      VALUES ('1991-05-03', '1991-05-02 23:10:00+09', '1991-05-03 06:40:00+09', 450, 80),
@@ -125,21 +122,17 @@ const rowsOf = (text: string, header: string) => {
   return text.slice(bom.length + header.length + 2);
 };
 
-test(
-  'meals come with the eaten amounts, the meal time and a quoted multi-line name',
-  { skip },
-  async () => {
-    const { response, text } = await download('meals');
-    assert.equal(response.status, 200);
-    const header =
-      'date,meal,eaten_time,name,brand,servings,serving_size,serving_unit,calories,carbs,protein,fat,sugars,sodium,junk_food';
-    assert.equal(
-      rowsOf(text, header),
-      `1991-05-02,breakfast,08:30,"${tag}-밥 ""특선"", 곁들임\n둘째 줄",,2,,,201,20,,,,,true\r\n` +
-        `1991-05-02,snack,,${tag}-과자,브랜드,1,,,50,,,,,,false\r\n`,
-    );
-  },
-);
+test('meals come with the eaten amounts and a quoted multi-line name', { skip }, async () => {
+  const { response, text } = await download('meals');
+  assert.equal(response.status, 200);
+  const header =
+    'date,name,brand,servings,serving_size,serving_unit,calories,carbs,protein,fat,sugars,sodium,junk_food';
+  assert.equal(
+    rowsOf(text, header),
+    `1991-05-02,"${tag}-밥 ""특선"", 곁들임\n둘째 줄",,2,,,201,20,,,,,true\r\n` +
+      `1991-05-02,${tag}-과자,브랜드,1,,,50,,,,,,false\r\n`,
+  );
+});
 
 test('sleep is written in Asia/Seoul and only for the range', { skip }, async () => {
   const { text } = await download('sleep');

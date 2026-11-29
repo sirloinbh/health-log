@@ -1,9 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { calorieText } from './calorie-text';
-import { fullName } from './combo-text';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
@@ -11,118 +10,87 @@ import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
 import { formatDate } from './daily-date';
-import { JunkBadge } from './food-choices';
 import { type Health, healthText } from './health';
-import { type FoodOption, type MealKey, meals, waitingFood } from './meal-entry';
-import { mealAt } from './quick-entry-text';
-import { useAddEntry } from './use-add-entry';
+import { apiKey, useApiQuery } from './lib/query';
+import { errorText } from './lib/use-notice';
 import { useMealAdd } from './use-meal-add';
 
-/** Recently eaten foods, each one tap to record one serving in the chosen meal (#329). */
+const recentKey = apiKey('/api/meals/recent');
+
+/** Recently eaten items, each one tap to add one serving to today's list (#329, #375). */
 function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
   const { add, adding } = useMealAdd(date);
-  const [initialMeal] = useState(() => mealAt(new Date()));
-  const entry = useAddEntry({ onAdd: add, initialMeal });
-  const { recent, recentFailure, notices, setMeal } = entry;
-  // The installed app can stay open in the background for hours. When it comes back and the
-  // time of day has moved into another meal, that meal is chosen; a meal picked by hand stays
-  // while the time is still in the same meal.
-  const timeMeal = useRef<MealKey>(initialMeal);
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return;
-      const now = mealAt(new Date());
-      if (now === timeMeal.current) return;
-      timeMeal.current = now;
-      setMeal(now);
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [setMeal]);
-  const waiting = waitingFood(entry.pending, 'recent');
+  const client = useQueryClient();
+  const recent = useApiQuery<{ items: { name: string }[] }>(recentKey, '/api/meals/recent');
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const addFood = (food: FoodOption) => {
+  const addItem = async (name: string) => {
     if (adding) return;
-    entry.clear();
-    void entry.record(
-      { kind: 'food', list: 'recent', foodId: food.id },
-      { meal: entry.meal, servings: 1, foodId: food.id },
-      { onRecorded: () => void entry.loadRecent(), onError: notices.recent.error },
-    );
+    setError(null);
+    setWaiting(name);
+    try {
+      if (await add({ servings: 1, name })) {
+        await client.invalidateQueries({ queryKey: recentKey, exact: true });
+      }
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setWaiting(null);
+    }
   };
 
+  const items = recent.data?.items;
   return (
     <Card>
       <CardHeader>
-        <CardTitle asHeading="h2">Meal</CardTitle>
+        <CardTitle asHeading="h2">What I ate</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <div role="group" aria-label="Meal" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {meals.map(({ key, label }) => (
-            <Button
-              key={key}
-              type="button"
-              size="lg"
-              variant={entry.meal === key ? 'default' : 'outline'}
-              aria-pressed={entry.meal === key}
-              onClick={() => entry.setMeal(key)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-        {recentFailure ? (
+        {recent.isError && !items ? (
           <>
             <Notice
               notice={{
                 kind: 'error',
-                text: `Could not load recently eaten foods: ${recentFailure}`,
+                text: `Could not load recently eaten items: ${errorText(recent.error)}`,
               }}
             />
             <Button
               variant="outline"
               size="lg"
               className="self-start"
-              onClick={() => void entry.loadRecent()}
+              onClick={() => void recent.refetch({ cancelRefetch: false })}
             >
               Try again
             </Button>
           </>
         ) : null}
-        {!recent && !recentFailure ? (
-          <div role="status" aria-busy="true" aria-label="Loading recent foods">
+        {!items && !recent.isError ? (
+          <div role="status" aria-busy="true" aria-label="Loading recent items">
             <SkeletonText lines={3} />
           </div>
         ) : null}
-        {recent && recent.length === 0 ? (
+        {items && items.length === 0 ? (
           <p className="text-body-sm break-keep text-muted-foreground">
-            No recent foods yet. Record a meal once on the{' '}
+            Nothing eaten yet. Add an item on the{' '}
             <Link to={`${dailyPath}/${date}`}>daily record</Link> and it shows here.
           </p>
         ) : null}
-        {recent?.length ? (
-          <ul aria-label="Recent foods" className="flex flex-col gap-2">
-            {recent.map((food) => (
-              <li key={food.id}>
+        {items?.length ? (
+          <ul aria-label="Recent items" className="flex flex-col gap-2">
+            {items.map(({ name }) => (
+              <li key={name}>
                 <BusyButton
                   variant="outline"
                   size="lg"
                   className="h-auto min-h-14 w-full justify-between gap-3 py-2 text-left whitespace-normal"
                   busy={adding}
-                  aria-busy={waiting === food.id || undefined}
-                  aria-label={`Add ${fullName(food)} to ${entry.mealLabel.toLowerCase()}`}
-                  onClick={() => addFood(food)}
+                  aria-busy={waiting === name || undefined}
+                  aria-label={`Add ${name}`}
+                  onClick={() => void addItem(name)}
                 >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="wrap-anywhere">{fullName(food)}</span>
-                      {food.isJunk ? <JunkBadge /> : null}
-                    </span>
-                    <span className="text-caption font-normal text-muted-foreground">
-                      {calorieText(food.calories)}
-                    </span>
-                  </span>
-                  {waiting === food.id ? (
+                  <span className="wrap-anywhere">{name}</span>
+                  {waiting === name ? (
                     <Spinner size="sm" label="Recording" />
                   ) : (
                     <Plus aria-hidden />
@@ -132,7 +100,7 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
             ))}
           </ul>
         ) : null}
-        <Notice notice={notices.recent.notice} />
+        <Notice notice={error ? { kind: 'error', text: error } : undefined} />
       </CardContent>
     </Card>
   );

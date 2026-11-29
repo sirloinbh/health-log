@@ -105,11 +105,11 @@ const cases: {
     },
   },
   {
-    name: 'Record diet now',
+    name: 'Add what I ate',
     ui: <MealCard date={date} />,
     empty: (url) =>
-      url === '/api/foods/recent'
-        ? { foods: [] }
+      url === '/api/meals/recent'
+        ? { items: [] }
         : {
             entries: [],
             totals: {
@@ -123,10 +123,9 @@ const cases: {
             junk: { week: { ...week, ...noJunk }, month: { ...month, ...noJunk } },
           },
     fill: async () => {
-      await screen.findByLabelText('Food name');
-      change('Food name', '떡볶이');
-      change('Calories per serving (kcal)', '480');
-      return screen.getByRole('button', { name: 'Record now' });
+      await screen.findByLabelText('What did you eat?');
+      change('What did you eat?', '떡볶이');
+      return screen.getByRole('button', { name: 'Add' });
     },
   },
   {

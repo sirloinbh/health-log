@@ -1,10 +1,9 @@
-import { Minus, Plus } from 'lucide-react';
-
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
 import { amountText, intakeKinds, intakeLabels, intakeSummary } from './intake-text';
+import { AddIcon, RemoveIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { useIntakeDay } from './use-intake-day';
 
@@ -56,7 +55,7 @@ export function IntakeCard({ date }: { date: string }) {
                       disabled={count === 0}
                       onClick={() => change(kind, 'remove')}
                     >
-                      <Minus aria-hidden />
+                      <RemoveIcon aria-hidden />
                     </Button>
                     <span className="w-8 text-center font-semibold" aria-hidden>
                       {count}
@@ -67,7 +66,7 @@ export function IntakeCard({ date }: { date: string }) {
                       aria-label={`Add one ${label.toLowerCase()}`}
                       onClick={() => change(kind, 'add')}
                     >
-                      <Plus aria-hidden />
+                      <AddIcon aria-hidden />
                     </Button>
                   </li>
                 );

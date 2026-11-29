@@ -167,7 +167,7 @@ function SleepSummary({
   const before = dayOf(record.bedAt) === record.date ? '' : 'Day before ';
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xl font-semibold">{formatMinutes(record.durationMinutes)}</p>
+      <p className="text-stat">{formatMinutes(record.durationMinutes)}</p>
       <dl className="grid grid-cols-2 gap-4 text-body-sm">
         <div>
           <dt className="text-muted-foreground">Bedtime</dt>

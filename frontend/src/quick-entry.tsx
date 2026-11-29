@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -13,6 +12,7 @@ import { SkeletonText } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
 import { formatDate } from './daily-date';
 import { type Health, healthText } from './health';
+import { AddIcon } from './lib/icons';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
 import { useMealAdd } from './use-meal-add';
@@ -124,7 +124,7 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
                   {waiting === name ? (
                     <Spinner size="sm" label="Recording" />
                   ) : (
-                    <Plus aria-hidden />
+                    <AddIcon aria-hidden />
                   )}
                 </BusyButton>
               </li>

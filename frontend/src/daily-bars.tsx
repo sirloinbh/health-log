@@ -151,10 +151,10 @@ export function DailyBars({
           <tbody>
             {bars.map((bar) => (
               <tr key={bar.date}>
-                <th scope="row" className="py-0.5 pr-4 font-normal">
+                <th scope="row" className="py-1 pr-4 font-normal">
                   {dayLabel(bar.date)}
                 </th>
-                <td className="py-0.5">{bar.value === null ? 'No record' : format(bar.value)}</td>
+                <td className="py-1">{bar.value === null ? 'No record' : format(bar.value)}</td>
               </tr>
             ))}
           </tbody>

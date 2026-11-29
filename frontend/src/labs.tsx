@@ -1,5 +1,4 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { charCount } from './check-text';
@@ -17,8 +16,10 @@ import {
 } from './components/ui/dialog';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { toast } from './components/ui/sonner';
+import { Textarea } from './components/ui/textarea';
 import { dailyRangeText, earliestDate, inDailyRange, isValidDate, latestDate } from './daily-date';
 import {
   type LabResult,
@@ -31,6 +32,7 @@ import {
 import { LabTrendCard } from './lab-trend-card';
 import { RequestError, requestJson } from './lib/api';
 import { serviceToday } from './lib/format';
+import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { errorText, useNotice } from './lib/use-notice';
 import { usedValues } from './lib/used-values';
@@ -108,10 +110,6 @@ function Field({ id, label, children }: { id: string; label: string; children: R
     </div>
   );
 }
-
-// The same look as Input, for the native select and the longer note.
-const fieldClass =
-  'w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none md:text-body-sm dark:bg-input/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
 function LabDialog({
   item,
@@ -237,27 +235,17 @@ function LabDialog({
             </Field>
           </div>
           <Field id="lab-visit" label="Clinic visit">
-            <select
-              id="lab-visit"
-              className={`${fieldClass} h-9 pointer-coarse:min-h-11`}
-              value={draft.visitId}
-              onChange={set('visitId')}
-            >
+            <NativeSelect id="lab-visit" value={draft.visitId} onChange={set('visitId')}>
               <option value="">Not linked</option>
               {options.map((option) => (
                 <option key={option.id} value={String(option.id)}>
                   {[option.date, option.clinic].filter(Boolean).join(' ')}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
           <Field id="lab-note" label="Note">
-            <textarea
-              id="lab-note"
-              className={`${fieldClass} min-h-20 py-2`}
-              value={draft.note}
-              onChange={set('note')}
-            />
+            <Textarea id="lab-note" value={draft.note} onChange={set('note')} />
           </Field>
           <Notice notice={notice} />
           <DialogFooter>
@@ -328,7 +316,7 @@ function LabCard({
             onConfirm={onDelete}
             trigger={
               <Button variant="outline" size="sm" aria-label={`Delete ${item.name} ${item.date}`}>
-                <Trash2 aria-hidden />
+                <DeleteIcon aria-hidden />
                 Delete
               </Button>
             }
@@ -339,7 +327,7 @@ function LabCard({
             aria-label={`Edit ${item.name} ${item.date}`}
             onClick={(event) => onEdit(event.currentTarget)}
           >
-            <Pencil aria-hidden />
+            <EditIcon aria-hidden />
             Edit
           </Button>
         </div>
@@ -434,7 +422,7 @@ export function LabsPage() {
             setEditing({ item: null });
           }}
         >
-          <Plus aria-hidden />
+          <AddIcon aria-hidden />
           Add test result
         </Button>
         <form

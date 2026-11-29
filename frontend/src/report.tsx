@@ -1,5 +1,4 @@
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -14,6 +13,7 @@ import { dailyRangeText, earliestDate, inDailyRange, isValidDate, latestDate } f
 import { type Health, healthText } from './health';
 import { type RequestError, requestJson } from './lib/api';
 import { plural } from './lib/format';
+import { NextIcon, PreviousIcon } from './lib/icons';
 import { apiKey } from './lib/query';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { RemindersCard } from './reminders';
@@ -49,7 +49,7 @@ function Stat({
   return (
     <div className="flex flex-col gap-1 rounded-lg border p-4">
       <dt className="text-body-sm text-muted-foreground">{label}</dt>
-      <dd className="text-xl font-semibold">{value}</dd>
+      <dd className="text-stat">{value}</dd>
       <dd className="text-caption break-keep text-muted-foreground">
         {sample}
         {change ? ` · ${change}` : ''}
@@ -413,7 +413,7 @@ export function ReportPage({ health }: { health: Health }) {
                 }
               }}
             >
-              <ChevronLeft aria-hidden />
+              <PreviousIcon aria-hidden />
             </Button>
             <p
               ref={span}
@@ -437,7 +437,7 @@ export function ReportPage({ health }: { health: Health }) {
                 if (!atEnd && target) go({ date: shiftPeriod(period, target.from, 1) });
               }}
             >
-              <ChevronRight aria-hidden />
+              <NextIcon aria-hidden />
             </Button>
             {/* Shown by the period on screen, so the button stays, with its focus, while the next
                 period loads; it goes once that period arrives. */}

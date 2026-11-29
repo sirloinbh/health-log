@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -10,6 +9,7 @@ import { SkeletonText } from './components/ui/skeleton';
 import { formatDate } from './daily-date';
 import { RequestError } from './lib/api';
 import { plural as countText } from './lib/format';
+import { ConfirmIcon } from './lib/icons';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { medicationsPath } from './med-text';
@@ -176,8 +176,8 @@ export function RemindersCard() {
                       <span
                         className={
                           item.daysLeft === 0
-                            ? 'rounded-md bg-primary px-2 py-0.5 text-caption font-medium text-primary-foreground'
-                            : 'rounded-md bg-muted px-2 py-0.5 text-caption font-medium'
+                            ? 'rounded-md bg-primary px-2 py-1 text-caption font-medium text-primary-foreground'
+                            : 'rounded-md bg-muted px-2 py-1 text-caption font-medium'
                         }
                       >
                         {whenText(item.daysLeft)}
@@ -205,7 +205,7 @@ export function RemindersCard() {
                       className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                       onClick={() => void markDone(item)}
                     >
-                      <Check aria-hidden />
+                      <ConfirmIcon aria-hidden />
                       {busy ? 'Working…' : 'Done'}
                     </Button>
                   </div>

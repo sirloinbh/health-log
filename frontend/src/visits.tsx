@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Pill, Plus, Trash2 } from 'lucide-react';
+import { Pill } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -12,6 +12,7 @@ import { Notice } from './components/ui/notice';
 import { toast } from './components/ui/sonner';
 import { formatDate, inDailyRange, isValidDate } from './daily-date';
 import { RequestError, requestJson } from './lib/api';
+import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { apiKey, type ApiRequest, useApiMutation } from './lib/query';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { usedValues } from './lib/used-values';
@@ -72,7 +73,7 @@ function VisitCard({
                 size="sm"
                 aria-label={`Delete ${visit.date} ${visit.clinic}`}
               >
-                <Trash2 aria-hidden />
+                <DeleteIcon aria-hidden />
                 Delete
               </Button>
             }
@@ -93,7 +94,7 @@ function VisitCard({
             aria-label={`Edit ${visit.date} ${visit.clinic}`}
             onClick={(event) => onEdit(event.currentTarget)}
           >
-            <Pencil aria-hidden />
+            <EditIcon aria-hidden />
             Edit
           </Button>
         </div>
@@ -284,7 +285,7 @@ export function VisitsPage({ today }: { today: string | null | undefined }) {
           </Button>
         </form>
         <Button onClick={(event) => openDialog(event.currentTarget, null)}>
-          <Plus aria-hidden />
+          <AddIcon aria-hidden />
           Add visit
         </Button>
       </div>

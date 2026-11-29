@@ -1,4 +1,3 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 
@@ -19,6 +18,7 @@ import {
 import { GoalsCard } from './goals';
 import { type Health, healthText } from './health';
 import { IntakeCard } from './intake';
+import { NextIcon, PreviousIcon } from './lib/icons';
 import { MealCard } from './meals';
 import { RemindersCard } from './reminders';
 import { SleepCard } from './sleep';
@@ -155,7 +155,7 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
           label="Previous day"
           to={date > earliestDate ? pathOf(addDays(date, -1)) : null}
           here={pathOf(date)}
-          icon={<ChevronLeft aria-hidden />}
+          icon={<PreviousIcon aria-hidden />}
         />
         <Input
           type="date"
@@ -186,7 +186,7 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
           label="Next day"
           to={date < latestDate ? pathOf(addDays(date, 1)) : null}
           here={pathOf(date)}
-          icon={<ChevronRight aria-hidden />}
+          icon={<NextIcon aria-hidden />}
         />
         {today && today !== date ? (
           <Button asChild variant="outline">

@@ -27,7 +27,7 @@ const open = (path: string) => {
   render(<App queryClient={testQueryClient({ today: '2026-03-15' })} />);
 };
 
-test('the main menu has one Clinic item and no Medication item', async () => {
+test('the main menu has one Clinic item and no Medication item', () => {
   serve();
   open('/');
   const menu = screen.getByRole('navigation', { name: 'Main menu' });

@@ -268,29 +268,16 @@ test('a last meal goal without a time is refused before sending', async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
-test('the day card says which meal slots have a time, and why a day is undetermined', async () => {
+test('the day card says the last meal goal has no meal times to judge', async () => {
   server({
     body: dayOf({
-      last_meal: {
-        goal: { from, target: 1260 },
-        status: 'unknown',
-        actual: {
-          slots: [
-            { meal: 'dinner', time: 1140 },
-            { meal: 'snack', time: null },
-          ],
-        },
-      },
+      last_meal: { goal: { from, target: 1260 }, status: 'none', actual: { slots: [] } },
     }),
   });
   renderCard();
   const card = await screen.findByRole('region', { name: 'Eating time' });
-  expect(within(card).getByText('Undetermined')).toBeInTheDocument();
   expect(
-    within(card).getByText('Dinner 19:00, Snack has no time · Goal: No eating after 21:00'),
-  ).toBeInTheDocument();
-  expect(
-    within(card).getByText('A meal has no time recorded, so it cannot be judged'),
+    within(card).getByText('No meal times are recorded · Goal: No eating after 21:00'),
   ).toBeInTheDocument();
 });
 

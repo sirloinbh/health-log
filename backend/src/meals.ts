@@ -2,9 +2,11 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import type { Estimator } from './claude-call.js';
 import { maxAmount, periodsOf } from './contract.js';
 import { parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
+import { estimateItem, fillFromFood } from './estimate.js';
 import { hasTwoDecimalsAtMost, optionalNumber } from './numbers.js';
 import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
 import { HttpError, parseId } from './standard/http.js';
@@ -60,6 +62,29 @@ export const entryInput = z
     }
   });
 
+const nutrientValue = (label: string) =>
+  z
+    .number({ error: `${label} must be a number` })
+    .min(0, `${label} must be 0 or more`)
+    .max(maxAmount, `${label} is too large`)
+    .refine(hasTwoDecimalsAtMost, `${label} can have at most 2 decimal places`)
+    .nullable();
+
+/** Numbers typed by hand for one item, per serving; null clears one. At least one is required. */
+export const nutrientsInput = z
+  .object(
+    {
+      calories: nutrientValue('Calories').optional(),
+      carbs: nutrientValue('Carbs').optional(),
+      protein: nutrientValue('Protein').optional(),
+      fat: nutrientValue('Fat').optional(),
+      sugars: nutrientValue('Sugars').optional(),
+      sodium: nutrientValue('Sodium').optional(),
+    },
+    { error: 'The request body is not valid' },
+  )
+  .refine((input) => nutrients.some((key) => input[key] !== undefined), 'Enter at least one value');
+
 type Nutrient = (typeof nutrients)[number];
 
 // Each row is one entry under its API names, plus the day's totals in the window columns.
@@ -73,6 +98,7 @@ type DayRow = {
   servingSize: string | null;
   servingUnit: string | null;
   isJunk: boolean;
+  estimate: string | null;
 } & Record<Nutrient | `${Nutrient}Total`, string | null> &
   Record<`${Nutrient}Missing`, number>;
 
@@ -86,9 +112,13 @@ const totals = nutrients
   .join(', ');
 // One statement sees one snapshot, and the totals add up the rounded rows, so a day's list and its
 // totals always agree.
+// An estimate still waiting after a few minutes was lost (the server restarted): it reads as failed.
+const estimateColumn = `CASE WHEN estimate_status = 'pending' AND created_at < now() - interval '3 minutes'
+    THEN 'failed' ELSE estimate_status END AS estimate`;
 const daySql = `WITH eaten AS (
     SELECT id, food_id AS "foodId", name, brand, servings, serving_size AS "servingSize",
-      serving_unit AS "servingUnit", is_junk AS "isJunk", ${eaten}
+      serving_unit AS "servingUnit", is_junk AS "isJunk",
+      ${estimateColumn}, ${eaten}
     FROM meal_entries WHERE entry_date = $1
   )
   SELECT *, ${totals} FROM eaten ORDER BY id`;
@@ -103,6 +133,7 @@ const toEntry = (row: DayRow) => ({
   servingSize: optionalNumber(row.servingSize),
   servingUnit: row.servingUnit,
   isJunk: row.isJunk,
+  estimate: row.estimate,
   ...Object.fromEntries(nutrients.map((key) => [key, optionalNumber(row[key])])),
 });
 
@@ -154,7 +185,11 @@ export const mealsOfDay = async (db: Db, date: string) => {
 /** How many recent items the day list offers as suggestions. */
 const recentItemLimit = 8;
 
-export function mealsRouter(pool: Pool) {
+/**
+ * `estimator` fills in the numbers of a typed item that no stored food matches. Without one, such
+ * an item is saved with "no estimate".
+ */
+export function mealsRouter(pool: Pool, estimator?: Estimator) {
   const router = Router();
 
   // The last few different items eaten on any day, newest first, for one-tap suggestions. Names
@@ -184,6 +219,8 @@ export function mealsRouter(pool: Pool) {
     const date = parseDate(req.params.date);
     const entry = entryInput.parse(req.body);
     const key = requestKeyOf(req);
+    // Set only when this request itself saved an item that still needs an estimate.
+    let waiting: { id: number; name: string } | undefined;
     const answer = await inTransaction(pool, (client) =>
       oncePerKey(client, key, fingerprintOf(req, entry), async () => {
         if (entry.foodId !== undefined) {
@@ -197,16 +234,50 @@ export function mealsRouter(pool: Pool) {
           );
           if (!rowCount) throw new HttpError(404, 'Food not found');
         } else {
-          await client.query(
-            `INSERT INTO meal_entries (entry_date, servings, name, calories, is_junk)
-           VALUES ($1, $2, $3, $4, $5)`,
-            [date, entry.servings, entry.name, entry.calories ?? null, entry.isJunk ?? false],
+          // Calories typed in are the person's own numbers; without them the item waits for an estimate.
+          const typedIn = entry.calories !== undefined;
+          const { rows } = await client.query<{ id: number }>(
+            `INSERT INTO meal_entries (entry_date, servings, name, calories, is_junk, estimate_status)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+            [
+              date,
+              entry.servings,
+              entry.name,
+              entry.calories ?? null,
+              entry.isJunk ?? false,
+              typedIn ? 'manual' : estimator ? 'pending' : 'failed',
+            ],
           );
+          const id = rows[0].id;
+          if (!typedIn && estimator && !(await fillFromFood(client, id, entry.name!))) {
+            waiting = { id, name: entry.name! };
+          }
         }
         return mealsOfDay(client, date);
       }),
     );
+    // After the commit, so the item exists for the estimate to find; the answer does not wait for it.
+    if (waiting && estimator) void estimateItem(pool, waiting.id, waiting.name, estimator);
     res.status(201).json(answer);
+  });
+
+  // Numbers typed by hand for one item replace an estimate, and an estimate never overwrites them.
+  router.patch('/:date/entries/:id', async (req, res) => {
+    const date = parseDate(req.params.date);
+    const id = parseId(req.params.id, 'meal record');
+    const input = nutrientsInput.parse(req.body);
+    const answer = await inTransaction(pool, async (client) => {
+      const given = nutrients.filter((key) => input[key] !== undefined);
+      const { rowCount } = await client.query(
+        `UPDATE meal_entries SET ${given.map((key, index) => `${key} = $${index + 3}`).join(', ')},
+           estimate_status = 'manual'
+         WHERE id = $1 AND entry_date = $2`,
+        [id, date, ...given.map((key) => input[key])],
+      );
+      if (!rowCount) throw new HttpError(404, 'Meal record not found');
+      return mealsOfDay(client, date);
+    });
+    res.json(answer);
   });
 
   router.delete('/:date/entries/:id', async (req, res) => {

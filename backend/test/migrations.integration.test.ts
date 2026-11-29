@@ -360,12 +360,12 @@ test(
         `INSERT INTO goals (item, effective_from, target) VALUES ('sleep', '1990-10-01', 420), ('protein', '1990-10-01', 100)`,
       );
       assert.deepEqual(
-      await migrate(
-        client,
-        files.filter((candidate) => candidate.name < '036_'),
-      ),
-      ['035_sleep_level.sql'],
-    );
+        await migrate(
+          client,
+          files.filter((candidate) => candidate.name < '036_'),
+        ),
+        ['035_sleep_level.sql'],
+      );
       const { rows } = await client.query(
         `SELECT to_char(record_date, 'YYYY-MM-DD') AS date, sleep_level AS level
        FROM day_checks ORDER BY record_date`,

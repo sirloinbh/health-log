@@ -47,7 +47,7 @@ test('it starts with the last 30 days and lists every kind with its own button',
   expect(screen.getByLabelText('From')).toHaveValue('2026-03-02');
   expect(screen.getByLabelText('To')).toHaveValue('2026-03-31');
   const buttons = screen.getAllByRole('button', { name: /^Download .* as CSV$/ });
-  expect(buttons).toHaveLength(8);
+  expect(buttons).toHaveLength(7);
   expect(screen.getByRole('button', { name: 'Download Lab results as CSV' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Download everything (zip)' })).toBeInTheDocument();
 });

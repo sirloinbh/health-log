@@ -275,3 +275,111 @@ test('adding that succeeds after leaving the day still says so', async () => {
   await waitFor(() => expect(shown).toHaveBeenCalledWith('Meal recorded for 2026-03-15'));
   shown.mockRestore();
 });
+
+const estimated = (overrides: object = {}) => ({
+  ...oneEntry,
+  entries: [
+    {
+      ...entry,
+      servings: 2,
+      calories: 1000,
+      carbs: 160,
+      protein: 24,
+      sodium: 3600,
+      estimate: 'estimated',
+      ...overrides,
+    },
+  ],
+});
+
+test('an estimated item is marked approximate, with its other numbers and a note on the totals', async () => {
+  serve({ day: [{ body: estimated() }] });
+  renderWithQuery(<MealCard date={date} />);
+  expect(await screen.findByText(/≈ 1,000kcal/)).toBeInTheDocument();
+  expect(screen.getByText(/\(estimated\)/)).toBeInTheDocument();
+  expect(screen.getByText('Carbs 160g · Protein 24g · Sodium 3,600mg')).toBeInTheDocument();
+  expect(screen.getByText(/Totals are approximate/)).toBeInTheDocument();
+});
+
+test('an item with no estimate says so, and one typed by hand is not marked approximate', async () => {
+  serve({
+    day: [
+      {
+        body: {
+          ...oneEntry,
+          entries: [
+            { ...entry, id: 1, calories: null, estimate: 'failed' },
+            { ...entry, id: 2, name: 'Rice', calories: 300, estimate: 'manual' },
+          ],
+        },
+      },
+    ],
+  });
+  renderWithQuery(<MealCard date={date} />);
+  expect(await screen.findByText(/No estimate/)).toBeInTheDocument();
+  expect(screen.queryByText(/Totals are approximate/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/\(estimated\)/)).not.toBeInTheDocument();
+});
+
+test('an item waiting for its estimate shows it, and the day is read again until it arrives', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    const sent = serve({
+      day: [
+        {
+          body: estimated({
+            estimate: 'pending',
+            calories: null,
+            carbs: null,
+            protein: null,
+            sodium: null,
+          }),
+        },
+        { body: estimated() },
+      ],
+    });
+    renderWithQuery(<MealCard date={date} />);
+    expect(await screen.findByText(/Estimating…/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit numbers of Ramen' })).toBeDisabled();
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(await screen.findByText(/≈ 1,000kcal/)).toBeInTheDocument();
+    expect(sent.filter(({ url }) => url === `/api/meals/${date}`)).toHaveLength(2);
+    // Nothing is waiting any more, so the reading stops.
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(sent.filter(({ url }) => url === `/api/meals/${date}`)).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('numbers typed by hand are sent per serving and replace the estimate', async () => {
+  const sent = serve({
+    day: [{ body: estimated() }],
+    write: [{ body: estimated({ estimate: 'manual', calories: 800 }) }],
+  });
+  const success = vi.spyOn(toast, 'success').mockImplementation(() => '');
+  renderWithQuery(<MealCard date={date} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit numbers of Ramen' }));
+  const form = screen.getByRole('form', { name: 'Numbers for Ramen' });
+  fireEvent.change(within(form).getByLabelText('Calories (kcal)'), { target: { value: '800' } });
+  fireEvent.click(within(form).getByRole('button', { name: 'Save numbers' }));
+  await waitFor(() => expect(sent.some(({ method }) => method === 'PATCH')).toBe(true));
+  const patch = sent.find(({ method }) => method === 'PATCH')!;
+  expect(patch.url).toBe(`/api/meals/${date}/entries/1`);
+  // 800 for two servings is 400 each; only the changed number is sent.
+  expect(patch.body).toEqual({ calories: 400 });
+  await waitFor(() => expect(success).toHaveBeenCalledWith('Numbers saved'));
+  expect(screen.queryByRole('form', { name: 'Numbers for Ramen' })).not.toBeInTheDocument();
+  success.mockRestore();
+});
+
+test('a number that cannot be read is explained and nothing is sent', async () => {
+  const sent = serve({ day: [{ body: estimated() }] });
+  renderWithQuery(<MealCard date={date} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit numbers of Ramen' }));
+  const form = screen.getByRole('form', { name: 'Numbers for Ramen' });
+  fireEvent.change(within(form).getByLabelText('Fat (g)'), { target: { value: 'lots' } });
+  fireEvent.click(within(form).getByRole('button', { name: 'Save numbers' }));
+  expect(await findLive('alert')).toHaveTextContent('Fat: enter digits only');
+  expect(sent.some(({ method }) => method === 'PATCH')).toBe(false);
+});

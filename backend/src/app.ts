@@ -19,6 +19,7 @@ import { remindersRouter } from './reminders.js';
 import { reportRouter } from './report.js';
 import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
+import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { symptomsRouter } from './symptoms.js';
@@ -77,6 +78,8 @@ export function createApp(
   app.use('/api/medications', medicationsRouter(pool, today));
   app.use('/api/reminders', remindersRouter(pool, today));
   app.use('/api/workout-memo', workoutMemoRouter(options.workoutMemoUrl, options.workoutMemoFetch));
+  // #415: the Level menu (central module, project-standards#1268).
+  registerLevelRoutes(app, pool);
   // AI tools for shared-ai on /internal/tools: outside /api, so nginx never forwards them and the signed
   // call token, not the session, is the check. The token must name its tool and carry a jti (#822).
   registerToolRoutes(app, {

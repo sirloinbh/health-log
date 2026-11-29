@@ -15,6 +15,7 @@ import { dayQuery, medicationInput } from './medications.js';
 import { doneInput } from './reminders.js';
 import { reportQuery } from './report.js';
 import { requestKeyHeader, requestKeySchema } from './request-keys.js';
+import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 import { symptomInput } from './symptoms.js';
 import { listQuery, visitInput } from './visits.js';
@@ -281,6 +282,8 @@ export const operations: Record<string, Operation> = {
     body: ['ReminderDone', doneInput],
     status: [204, 400, 404],
   },
+  // #415: the Level menu routes come with the central module (project-standards#1268).
+  ...levelOperations,
 };
 
 const statusText: Record<number, string> = {

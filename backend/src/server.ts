@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 
 import { createApp } from './app.js';
+import { claudeEstimator } from './claude-call.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
 
@@ -13,6 +14,8 @@ const server = createApp(pool, {
   toolsPublicKey: process.env.AI_TOOLS_PUBLIC_KEY,
   workoutMemoUrl: process.env.WORKOUT_MEMO_URL,
   mfdsServiceKey: process.env.FOOD_NTR_SERVICE_KEY,
+  // Without ANTHROPIC_API_KEY on the server, typed foods with no stored match show "no estimate".
+  estimator: claudeEstimator(),
 }).listen(port, listenHost(auth !== undefined), () => console.log(`API http://localhost:${port}`));
 process.on('SIGTERM', () =>
   server.close(() => {

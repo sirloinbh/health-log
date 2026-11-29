@@ -91,6 +91,16 @@ When you apply it to an existing DB, **a food of the same name with an earlier d
 - When you read the public pages, leave a gap between requests. If you must fetch a lot, it is more stable to use a key for the Open API of the public data portal (`FoodNtrCpntDbInfo03`).
 - Windows `curl` can garble Korean in its arguments. Use Node `fetch`.
 
+## Estimates from the daily food list (#382)
+
+A food typed on the daily list with no calories gets numbers in this order:
+
+1. **A stored food with the same name.** The name matches without case and spaces, as the name alone, as "brand name", or as the Korean `search_alias`. A food with no calories does not match. The item copies the food's per-serving numbers and links to it (`food_id`).
+2. **A Claude estimate.** With no match, the server asks Claude for one typical Korean serving (calories, carbs, protein, fat, sugars, sodium) after the item is saved, so adding stays instant. The reply must be a JSON object of six non-negative numbers; anything else counts as a failure. The numbers go on the item and into `foods` as a new food with `source_type = 'estimate'`, a serving of `1 serving`, no source URL and no checked date, so the next time the name matches in step 1 with no call.
+3. **No estimate.** With no `ANTHROPIC_API_KEY` on the server, or when the call fails, the item stays saved with no numbers and shows "No estimate". Its calories count as unknown in the totals.
+
+An item shows its state in `meal_entries.estimate_status`: `pending`, `estimated`, `failed`, `manual` (numbers typed by hand, which an estimate never overwrites), or empty (a stored food, or an item from before #382). A `pending` item older than 3 minutes is read as `failed`. Estimates are rough: say so wherever the numbers are shown, and treat `estimate` rows of `foods` as less reliable than every other source.
+
 ## Verification
 
 For a research issue, compare a sample with the source again as the done criteria of that issue say, and record the result in the change record.

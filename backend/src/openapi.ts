@@ -12,7 +12,7 @@ import { foodInput, searchQuery } from './foods.js';
 import { habitInput } from './habits.js';
 import { intakeInput } from './intake.js';
 import { labInput, labListQuery, trendQuery } from './labs.js';
-import { entryInput } from './meals.js';
+import { entryInput, nutrientsInput } from './meals.js';
 import { dayQuery, medicationInput } from './medications.js';
 import { mfdsQuery } from './mfds.js';
 import { doneInput } from './reminders.js';
@@ -81,6 +81,12 @@ export const operations: Record<string, Operation> = {
     body: ['MealEntry', entryInput],
     headers: retryKey,
     status: [201, 400, 404, 409],
+  },
+  'PATCH /api/meals/:date/entries/:id': {
+    params: { date: z.iso.date() },
+    summary: 'Set the numbers of a food item by hand (per serving), replacing an estimate',
+    body: ['MealNutrients', nutrientsInput],
+    status: [200, 400, 404],
   },
   'DELETE /api/meals/:date/entries/:id': {
     params: { date: z.iso.date() },

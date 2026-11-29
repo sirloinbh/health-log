@@ -10,14 +10,7 @@ import { formatDate } from './daily-date';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { howText, type Medication, medicationsPath } from './med-text';
-import {
-  clinicText,
-  procedureText,
-  type Visit,
-  visitsPagePath,
-  visitsPath,
-  wonText,
-} from './visit-text';
+import { type Visit, visitsPagePath, visitsPath } from './visit-text';
 import { useReadAfterWrites } from './writes';
 
 // The daily page gives this a key per date, so nothing here outlives the day it was loaded for.
@@ -95,14 +88,16 @@ export function VisitsCard({ date }: { date: string }) {
           <ul aria-label="Clinic visits on this day" className="flex flex-col gap-3 text-body-sm">
             {visits.map((visit) => (
               <li key={visit.id} className="flex flex-col gap-1">
-                <span className="font-medium wrap-anywhere">{clinicText(visit)}</span>
-                {visit.procedures.map((item, index) => (
-                  <span key={index} className="wrap-anywhere text-muted-foreground">
-                    {procedureText(item)}
+                <span className="font-medium wrap-anywhere">{visit.clinic}</span>
+                {visit.reason ? (
+                  <span className="wrap-anywhere text-muted-foreground">
+                    Reason: {visit.reason}
                   </span>
-                ))}
-                {visit.cost !== null ? (
-                  <span className="text-muted-foreground">Visit cost {wonText(visit.cost)}</span>
+                ) : null}
+                {visit.treatment ? (
+                  <span className="wrap-anywhere text-muted-foreground">
+                    Treatment: {visit.treatment}
+                  </span>
                 ) : null}
                 {visit.nextVisitOn ? (
                   <span className="text-muted-foreground">

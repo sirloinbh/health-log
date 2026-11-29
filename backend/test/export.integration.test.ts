@@ -63,15 +63,10 @@ before(async () => {
      VALUES ('1991-05-07', 'tea', 40, '1991-05-07 13:05:00+09'), ('1991-05-07', 'coffee', 150, NULL)`,
   );
   const { rows } = await pool.query<{ id: number }>(
-    `INSERT INTO clinic_visits (visit_date, clinic, department, note, cost, next_visit_on)
-     VALUES ('1991-05-08', $1, '내과', $2, 15000, '1991-06-08'),
-            ('1991-04-08', $1, NULL, NULL, NULL, NULL) RETURNING id`,
-    [`${tag}-가상내과`, '기침, "열" 없음\n약 처방'],
-  );
-  await pool.query(
-    `INSERT INTO clinic_procedures (visit_id, position, name, area, amount, cost, note)
-     VALUES ($1, 1, '주사', '팔', '1회', 5000, NULL), ($1, 2, '검사', NULL, NULL, NULL, '공복')`,
-    [rows[0]!.id],
+    `INSERT INTO clinic_visits (visit_date, clinic, reason, treatment, next_visit_on)
+     VALUES ('1991-05-08', $1, $2, '주사', '1991-06-08'),
+            ('1991-04-08', $1, NULL, NULL, NULL) RETURNING id`,
+    [`${tag}-가상내과`, '기침, "열" 없음'],
   );
   await pool.query(
     `INSERT INTO medications (name, dose, directions, start_on, end_on, note, visit_id)
@@ -160,20 +155,12 @@ test('daily checks and intake', { skip }, async () => {
   );
 });
 
-test('visits and their procedures are two files that agree on the visit id', { skip }, async () => {
+test('visits are one file with the reason and treatment', { skip }, async () => {
   const visits = (await download('visits')).text;
-  const procedures = (await download('procedures')).text;
-  const rows = rowsOf(visits, 'id,date,clinic,department,note,cost,next_visit_on');
+  const rows = rowsOf(visits, 'id,date,clinic,reason,treatment,next_visit_on');
   const id = rows.split(',')[0]!;
   assert.match(id, /^\d+$/);
-  assert.equal(
-    rows,
-    `${id},1991-05-08,${tag}-가상내과,내과,"기침, ""열"" 없음\n약 처방",15000,1991-06-08\r\n`,
-  );
-  assert.equal(
-    rowsOf(procedures, 'visit_id,date,clinic,position,name,area,amount,cost,note'),
-    `${id},1991-05-08,${tag}-가상내과,1,주사,팔,1회,5000,\r\n${id},1991-05-08,${tag}-가상내과,2,검사,,,,공복\r\n`,
-  );
+  assert.equal(rows, `${id},1991-05-08,${tag}-가상내과,"기침, ""열"" 없음",주사,1991-06-08\r\n`);
 });
 
 test(

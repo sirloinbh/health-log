@@ -20,10 +20,6 @@ const clean = async () => {
   await pool.query('DELETE FROM meal_entries WHERE entry_date = $1', [date]);
   // Only the exact names the tests make, so no real food can match.
   await pool.query('DELETE FROM foods WHERE name = $1', ['🍚'.repeat(99) + '#']);
-  await pool.query(
-    'DELETE FROM meal_combos WHERE id IN (SELECT combo_id FROM meal_combo_items i JOIN foods f ON f.id = i.food_id WHERE f.name = $1)',
-    [foodName],
-  );
   await pool.query('DELETE FROM foods WHERE name = $1', [foodName]);
 };
 
@@ -51,22 +47,6 @@ test('a memo of as many emoji as the limit says is saved whole', { skip }, async
     const body = await call(`/api/body/${date}`, { method: 'PUT', body: { memo: emoji(500) } });
     assert.equal(body.status, 200, JSON.stringify(body.data));
     assert.equal(body.data.memo, emoji(500));
-  });
-});
-
-test('a combo name of 50 emoji is saved whole', { skip }, async () => {
-  await withApi(pool, async (call) => {
-    const food = await call('/api/foods', {
-      method: 'POST',
-      body: { name: foodName, servingSize: 1, servingUnit: 'g' },
-    });
-    assert.equal(food.status, 201, JSON.stringify(food.data));
-    const combo = await call('/api/combos', {
-      method: 'POST',
-      body: { name: emoji(50), items: [{ foodId: food.data.id, servings: 1 }] },
-    });
-    assert.equal(combo.status, 201, JSON.stringify(combo.data));
-    assert.equal(combo.data.name, emoji(50));
   });
 });
 

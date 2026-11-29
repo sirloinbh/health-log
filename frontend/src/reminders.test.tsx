@@ -17,8 +17,7 @@ const appointment: Reminder = {
   dueOn: '2026-03-15',
   daysLeft: 0,
   clinic: '가상피부과',
-  department: '피부과',
-  procedures: ['가상레이저', '가상주사'],
+  treatment: '가상레이저',
 };
 const lastPill: Reminder = {
   kind: 'medication',
@@ -33,8 +32,7 @@ const later: Reminder = {
   dueOn: '2026-03-22',
   daysLeft: 7,
   clinic: '가상내과',
-  department: null,
-  procedures: [],
+  treatment: null,
 };
 
 const listOf = (reminders: Reminder[]): Reminders => ({
@@ -69,13 +67,10 @@ test('words for the day and what each reminder is about', () => {
   expect([0, 1, 2, 7].map(whenText)).toEqual(['Today', 'Tomorrow', 'In 2 days', 'In 7 days']);
   // #207: a date already past is not "In -1 days"; #306: it says it is overdue.
   expect([-1, -3].map(whenText)).toEqual(['Overdue by 1 day', 'Overdue by 3 days']);
-  expect(reminderTitle(appointment)).toBe('가상피부과 · 피부과 appointment');
+  expect(reminderTitle(appointment)).toBe('가상피부과 appointment');
   expect(reminderTitle(later)).toBe('가상내과 appointment');
   expect(reminderTitle(lastPill)).toBe('가상정 ends');
-  expect(reminderDetail(appointment)).toBe('Last procedures: 가상레이저, 가상주사');
-  expect(reminderDetail({ ...appointment, procedures: ['가상레이저'] })).toBe(
-    'Last procedure: 가상레이저',
-  );
+  expect(reminderDetail(appointment)).toBe('Last treatment: 가상레이저');
   expect(reminderDetail(later)).toBeNull();
   expect(reminderDetail(lastPill)).toBeNull();
 });
@@ -87,7 +82,7 @@ test('each reminder says when, what and where it is written', async () => {
   const items = within(list).getAllByRole('listitem');
   expect(items.map((item) => item.textContent)).toEqual([
     expect.stringMatching(
-      /^TodaySunday, March 15, 2026가상피부과 · 피부과 appointmentLast procedures: 가상레이저, 가상주사/,
+      /^TodaySunday, March 15, 2026가상피부과 appointmentLast treatment: 가상레이저/,
     ),
     expect.stringMatching(/^TomorrowMonday, March 16, 2026가상정 ends/),
     expect.stringMatching(/^In 7 daysSunday, March 22, 2026가상내과 appointment/),
@@ -129,7 +124,7 @@ test('marking one done sends its day, takes it off and keeps focus in the card',
   expect(button).toHaveTextContent('Working…');
   // Every done button waits while one is on its way, so a second press is not sent.
   const other = screen.getByRole('button', {
-    name: '가상피부과 · 피부과 appointment reminder done',
+    name: '가상피부과 appointment reminder done',
   });
   expect(other).toHaveAttribute('aria-disabled', 'true');
   fireEvent.click(other);
@@ -149,7 +144,7 @@ test('marking one done sends its day, takes it off and keeps focus in the card',
   // Same id, other kind: the visit stays.
   const list = screen.getByRole('list', { name: 'Upcoming' });
   expect(within(list).getAllByRole('listitem')).toHaveLength(1);
-  expect(within(list).getByText('가상피부과 · 피부과 appointment')).toBeInTheDocument();
+  expect(within(list).getByText('가상피부과 appointment')).toBeInTheDocument();
   await waitFor(() =>
     expect(screen.getByRole('heading', { name: 'Upcoming' }).parentElement).toHaveFocus(),
   );
@@ -165,7 +160,7 @@ test('a reminder moved or deleted elsewhere: the list is read again, then said s
   );
   show();
   const button = await screen.findByRole('button', {
-    name: '가상피부과 · 피부과 appointment reminder done',
+    name: '가상피부과 appointment reminder done',
   });
   reminders = [{ ...appointment, dueOn: '2026-03-18', daysLeft: 3 }];
   fireEvent.click(button);
@@ -192,7 +187,7 @@ test('while the list is read again, no other reminder can be marked from the old
   });
   show();
   fireEvent.click(
-    await screen.findByRole('button', { name: '가상피부과 · 피부과 appointment reminder done' }),
+    await screen.findByRole('button', { name: '가상피부과 appointment reminder done' }),
   );
   await waitFor(() => expect(gets).toBe(2));
   const pill = screen.getByRole('button', { name: '가상정 ends reminder done' });
@@ -225,7 +220,7 @@ test('any other failure keeps the reminder for another try', async () => {
   );
   show();
   const button = await screen.findByRole('button', {
-    name: '가상피부과 · 피부과 appointment reminder done',
+    name: '가상피부과 appointment reminder done',
   });
   fireEvent.click(button);
   expect(await findLive('alert')).toHaveTextContent('Cannot reach the server');
@@ -291,7 +286,7 @@ const app = (path: string) => {
 
 test('the dashboard shows what is coming up', async () => {
   app('/dashboard');
-  expect(await screen.findByText('가상피부과 · 피부과 appointment')).toBeInTheDocument();
+  expect(await screen.findByText('가상피부과 appointment')).toBeInTheDocument();
 });
 
 test('reminders failing to load leave the rest of the dashboard alone', async () => {

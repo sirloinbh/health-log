@@ -20,14 +20,7 @@ import { MoreFoodsButton } from './more-foods-button';
 import { remindersPath } from './reminder-text';
 import { useReturnFocus } from './return-focus';
 import { VisitDialog } from './visit-dialog';
-import {
-  clinicText,
-  procedureText,
-  type Visit,
-  visitsPagePath,
-  visitsPath,
-  wonText,
-} from './visit-text';
+import { type Visit, visitsPagePath, visitsPath } from './visit-text';
 import { asRequest } from './writes';
 
 function VisitCard({
@@ -43,47 +36,35 @@ function VisitCard({
     <Card>
       <CardHeader>
         <CardTitle asHeading="h2" className="wrap-anywhere">
-          {clinicText(visit)}
+          {visit.clinic}
         </CardTitle>
         <p className="text-body-sm text-muted-foreground">{formatDate(visit.date)}</p>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-body-sm">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-          {visit.cost !== null ? (
-            <>
-              <dt className="text-muted-foreground">Visit cost</dt>
-              <dd>{wonText(visit.cost)}</dd>
-            </>
-          ) : null}
           {visit.nextVisitOn ? (
             <>
               <dt className="text-muted-foreground">Next appointment</dt>
               <dd>{formatDate(visit.nextVisitOn)}</dd>
             </>
           ) : null}
-          {visit.note ? (
+          {visit.reason ? (
             <>
-              <dt className="text-muted-foreground">Note</dt>
-              <dd className="wrap-anywhere whitespace-pre-line">{visit.note}</dd>
+              <dt className="text-muted-foreground">Reason</dt>
+              <dd className="wrap-anywhere">{visit.reason}</dd>
+            </>
+          ) : null}
+          {visit.treatment ? (
+            <>
+              <dt className="text-muted-foreground">Treatment</dt>
+              <dd className="wrap-anywhere">{visit.treatment}</dd>
             </>
           ) : null}
         </dl>
-        {visit.procedures.length ? (
-          <ul aria-label="Procedures" className="flex flex-col gap-1">
-            {visit.procedures.map((item, index) => (
-              <li key={index} className="wrap-anywhere">
-                {procedureText(item)}
-                {item.note ? (
-                  <span className="block text-muted-foreground">{item.note}</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
         <div className="flex flex-wrap justify-end gap-2">
           <ConfirmDialog
             title="Delete this clinic visit?"
-            description="The procedures of this visit are deleted with it. This cannot be undone."
+            description="This cannot be undone."
             onConfirm={onDelete}
             trigger={
               <Button
@@ -357,7 +338,6 @@ export function VisitsPage({ today }: { today: string | null | undefined }) {
           date={editing.date}
           used={{
             clinics: usedValues(visits?.map((visit) => visit.clinic) ?? []),
-            departments: usedValues(visits?.map((visit) => visit.department) ?? []),
           }}
           onClose={closeDialog}
           onSaved={() => {

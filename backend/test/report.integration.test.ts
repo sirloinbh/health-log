@@ -18,7 +18,6 @@ let pool: Pool;
 const clean = async () => {
   await pool.query('DELETE FROM sleep_records WHERE sleep_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM meal_entries WHERE entry_date BETWEEN $1 AND $2', [first, last]);
-  await pool.query('DELETE FROM habit_days WHERE record_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM day_checks WHERE record_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM intake_entries WHERE record_date BETWEEN $1 AND $2', [first, last]);
 };
@@ -51,18 +50,14 @@ const meal = (date: string, calories: number | null, servings = 1) =>
     [date, servings, calories],
   );
 
+// The day's smoking and drinking as the yes/no checks: cigarettes and drinks counts only say
+// whether it was yes (more than 0), no (0) or not checked (null).
 const habit = async (date: string, cigarettes: number | null, drinks: number | null) => {
   await pool.query(
-    'INSERT INTO habit_days (record_date, cigarettes, drinks_recorded) VALUES ($1, $2, $3)',
-    [date, cigarettes, drinks !== null],
+    `INSERT INTO day_checks (record_date, smoked, drank) VALUES ($1, $2, $3)
+     ON CONFLICT (record_date) DO UPDATE SET smoked = EXCLUDED.smoked, drank = EXCLUDED.drank`,
+    [date, cigarettes === null ? null : cigarettes > 0, drinks === null ? null : drinks > 0],
   );
-  for (let position = 0; position < (drinks ?? 0); position += 1) {
-    await pool.query(
-      `INSERT INTO habit_drinks (record_date, position, kind, unit, amount)
-       VALUES ($1, $2, $3, 'glass', 1)`,
-      [date, position, ['soju', 'beer', 'wine'][position]],
-    );
-  }
 };
 
 // One intake row per amount, in mg of caffeine.
@@ -89,11 +84,12 @@ const check = (
   dietLevel: 'kept' | 'normal' | 'overate' | null,
   sleepGood: boolean | null,
 ) =>
-  pool.query('INSERT INTO day_checks (record_date, diet_level, sleep_good) VALUES ($1, $2, $3)', [
-    date,
-    dietLevel,
-    sleepGood,
-  ]);
+  pool.query(
+    `INSERT INTO day_checks (record_date, diet_level, sleep_good) VALUES ($1, $2, $3)
+     ON CONFLICT (record_date) DO UPDATE SET diet_level = EXCLUDED.diet_level,
+       sleep_good = EXCLUDED.sleep_good`,
+    [date, dietLevel, sleepGood],
+  );
 
 type Summary = {
   from: string;
@@ -101,7 +97,7 @@ type Summary = {
   sleep: { days: number; averageMinutes: number | null };
   calories: { days: number; incompleteDays: number; average: number | null };
   drinking: { days: number; drinkingDays: number };
-  smoking: { days: number; cigarettes: number | null; averagePerDay: number | null };
+  smoking: { days: number; smokingDays: number };
   diet: { days: number; yes: number; normal: number; overate: number };
   sleepGood: { days: number; yes: number };
 };
@@ -121,7 +117,7 @@ type Report = {
   }[];
   sleepAfterDrinking: { afterDrinking: Night; afterNoDrinking: Night };
   sleepAfterCaffeine: Record<'none' | 'low' | 'high', Night>;
-  conditionAfter: Record<'shortSleep' | 'drinking' | 'junkFood', Split>;
+  conditionAfter: Record<'shortSleep' | 'drinking' | 'muchSugar', Split>;
 };
 
 const report = async (
@@ -143,7 +139,7 @@ test(
       assert.deepEqual([empty.current.from, empty.current.to], ['1979-02-12', '1979-02-18']);
       assert.deepEqual(empty.current.sleep, { days: 0, averageMinutes: null });
       assert.deepEqual(empty.current.calories, { days: 0, incompleteDays: 0, average: null });
-      assert.deepEqual(empty.current.smoking, { days: 0, cigarettes: null, averagePerDay: null });
+      assert.deepEqual(empty.current.smoking, { days: 0, smokingDays: 0 });
       assert.equal(empty.days.length, 7);
       assert.ok(
         empty.days.every(
@@ -178,7 +174,7 @@ test('averages are over the days with a record, not over the whole period', { sk
     assert.deepEqual(week.sleep, { days: 2, averageMinutes: 450 });
     assert.deepEqual(week.calories, { days: 2, incompleteDays: 1, average: 1250 });
     assert.deepEqual(week.drinking, { days: 3, drinkingDays: 2 });
-    assert.deepEqual(week.smoking, { days: 2, cigarettes: 10, averagePerDay: 5 });
+    assert.deepEqual(week.smoking, { days: 2, smokingDays: 1 });
     assert.deepEqual(week.diet, { days: 2, yes: 1, normal: 0, overate: 1 });
     assert.deepEqual(week.sleepGood, { days: 1, yes: 1 });
 
@@ -307,7 +303,7 @@ test('the previous period is summed the same way as the current one', { skip }, 
     assert.deepEqual([previous.from, previous.to], ['1979-03-26', '1979-04-01']);
     assert.deepEqual(previous.calories, { days: 2, incompleteDays: 1, average: 1000 });
     assert.deepEqual(previous.drinking, { days: 2, drinkingDays: 1 });
-    assert.deepEqual(previous.smoking, { days: 2, cigarettes: 6, averagePerDay: 3 });
+    assert.deepEqual(previous.smoking, { days: 2, smokingDays: 2 });
     assert.deepEqual(previous.diet, { days: 2, yes: 1, normal: 1, overate: 0 });
     assert.deepEqual(previous.sleepGood, { days: 1, yes: 0 });
   });
@@ -357,7 +353,7 @@ const score = (date: string, mood: number | null, energy: number | null, stress:
   ]);
 
 test(
-  'next-day condition is averaged by sleep, drinking and junk food, over the days that have a score',
+  'next-day condition is averaged by sleep, drinking and sugar, over the days that have a score',
   { skip },
   async (t) => {
     t.after(clean);
@@ -373,11 +369,10 @@ test(
     await habit('1979-04-02', null, 1);
     await habit('1979-04-03', null, 0);
     await habit('1979-04-04', null, 2);
-    // Junk food on 04-02 only; 04-03 and 04-04 have meals without it.
+    // A lot of sugar on 04-02 only; 04-03 and 04-04 are checked "no".
     await pool.query(
-      `INSERT INTO meal_entries (entry_date, name, servings, calories, is_junk)
-       VALUES ('1979-04-02', 'junk', 1, 500, true), ('1979-04-03', 'plain', 1, 400, false),
-         ('1979-04-04', 'plain', 1, 400, false)`,
+      `UPDATE day_checks SET much_sugar = (record_date = '1979-04-02')
+       WHERE record_date IN ('1979-04-02', '1979-04-03', '1979-04-04')`,
     );
     // A day with only a diet check carries no score and is not counted.
     await check('1979-04-05', 'kept', null);
@@ -402,9 +397,9 @@ test(
       // No drinking recorded on 04-03, whose next day 04-04 has a score.
       assert.equal(conditionAfter.drinking.without.days, 1);
       assert.deepEqual(conditionAfter.drinking.without.mood, { days: 1, average: 5 });
-      // Junk on 04-02 -> 04-03's score; plain 04-03 -> 04-04's score.
-      assert.deepEqual(conditionAfter.junkFood.with.mood, { days: 1, average: 4 });
-      assert.deepEqual(conditionAfter.junkFood.without.mood, { days: 1, average: 5 });
+      // Sugar on 04-02 -> 04-03's score; no sugar on 04-03 -> 04-04's score.
+      assert.deepEqual(conditionAfter.muchSugar.with.mood, { days: 1, average: 4 });
+      assert.deepEqual(conditionAfter.muchSugar.without.mood, { days: 1, average: 5 });
     });
   },
 );

@@ -228,6 +228,50 @@ test('migration 030 deletes water rows and refuses new ones', { skip }, async ()
   });
 });
 
+// Old habit rows are converted to the yes/no checks and the old tables go (#372).
+test(
+  'migration 032 converts habit rows to checks and drops the habit tables',
+  { skip },
+  async () => {
+    const files = await readMigrations(dir);
+    await withEmptySchema('habit_checks', async (client) => {
+      await migrate(
+        client,
+        files.filter((candidate) => candidate.name < '032_'),
+      );
+      await client.query(
+        `INSERT INTO habit_days (record_date, cigarettes, drinks_recorded) VALUES
+       ('1990-09-01', 5, true), ('1990-09-02', 0, true), ('1990-09-03', NULL, true),
+       ('1990-09-04', 3, false), ('1990-09-05', 0, false)`,
+      );
+      await client.query(
+        `INSERT INTO habit_drinks (record_date, position, kind, unit, amount)
+       VALUES ('1990-09-01', 0, 'soju', 'bottle', 1)`,
+      );
+      // A day that already has a check keeps its other answers.
+      await client.query(
+        `INSERT INTO day_checks (record_date, diet_level) VALUES ('1990-09-04', 'kept')`,
+      );
+      assert.deepEqual(await migrate(client, files), ['032_habit_checks.sql']);
+      const { rows } = await client.query(
+        `SELECT to_char(record_date, 'YYYY-MM-DD') AS date, smoked, drank, diet_level AS diet
+       FROM day_checks ORDER BY record_date`,
+      );
+      assert.deepEqual(rows, [
+        { date: '1990-09-01', smoked: true, drank: true, diet: null },
+        { date: '1990-09-02', smoked: false, drank: false, diet: null },
+        { date: '1990-09-03', smoked: null, drank: false, diet: null },
+        { date: '1990-09-04', smoked: true, drank: null, diet: 'kept' },
+        { date: '1990-09-05', smoked: false, drank: null, diet: null },
+      ]);
+      const { rows: left } = await client.query(
+        `SELECT to_regclass('habit_days') AS days, to_regclass('habit_drinks') AS drinks`,
+      );
+      assert.deepEqual(left, [{ days: null, drinks: null }]);
+    });
+  },
+);
+
 // The command a deploy runs (node dist/migrate.js is the build of this file).
 test('the migrate command applies, then reports nothing to apply', { skip }, async () => {
   const names = (await readMigrations(dir)).map((file) => file.name);

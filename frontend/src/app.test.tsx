@@ -21,7 +21,7 @@ const none = {
   sleep: { days: 0, averageMinutes: null },
   calories: { days: 0, incompleteDays: 0, average: null },
   drinking: { days: 0, drinkingDays: 0 },
-  smoking: { days: 0, cigarettes: null, averagePerDay: null },
+  smoking: { days: 0, smokingDays: 0 },
   diet: { days: 0, yes: 0 },
   water: { days: 0, yes: 0 },
   sleepGood: { days: 0, yes: 0 },
@@ -43,7 +43,10 @@ const noReport = {
     high: { nights: 0, averageMinutes: null },
   },
   conditionAfter: Object.fromEntries(
-    ['shortSleep', 'drinking', 'junkFood'].map((key) => [key, { with: noGroup, without: noGroup }]),
+    ['shortSleep', 'drinking', 'muchSugar'].map((key) => [
+      key,
+      { with: noGroup, without: noGroup },
+    ]),
   ),
 };
 

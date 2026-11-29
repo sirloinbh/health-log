@@ -30,7 +30,7 @@ test(
         for (const path of [
           `/api/report?period=week&date=${date}`,
           `/api/report?period=month&date=${date}`,
-          `/api/habits/${date}`,
+          `/api/checks/${date}`,
           `/api/checks/${date}`,
           `/api/body?from=${date}&to=${date}`,
         ]) {

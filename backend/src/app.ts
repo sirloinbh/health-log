@@ -12,7 +12,6 @@ import { contentSearchRouter } from './content-search.js';
 import { exportRouter } from './export.js';
 import { foodsRouter } from './foods.js';
 import { goalsRouter } from './goals.js';
-import { habitsRouter } from './habits.js';
 import { intakeRouter } from './intake.js';
 import { labsRouter } from './labs.js';
 import { mealsRouter } from './meals.js';
@@ -75,7 +74,6 @@ export function createApp(
   app.use('/api/combos', combosRouter(pool));
   app.use('/api/sleep', sleepRouter(pool));
   app.use('/api/body', bodyRouter(pool));
-  app.use('/api/habits', habitsRouter(pool));
   app.use('/api/intake', intakeRouter(pool, today));
   app.use('/api/checks', checksRouter(pool));
   app.use('/api/goals', goalsRouter(pool, today));

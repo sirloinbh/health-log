@@ -23,7 +23,6 @@ const clean = async () => {
     ['meal_entries', 'entry_date'],
     ['sleep_records', 'sleep_date'],
     ['body_records', 'record_date'],
-    ['habit_days', 'record_date'],
     ['day_checks', 'record_date'],
     ['intake_entries', 'record_date'],
     ['lab_results', 'test_date'],
@@ -55,15 +54,9 @@ before(async () => {
     `INSERT INTO body_records (record_date, weight_kg, memo)
      VALUES ('1991-05-04', 70.5, '=1+1'), ('1991-04-04', 60, NULL)`,
   );
-  await pool.query(`INSERT INTO habit_days (record_date, cigarettes, drinks_recorded)
-                    VALUES ('1991-05-05', 3, true), ('1991-05-06', 0, false)`);
   await pool.query(
-    `INSERT INTO habit_drinks (record_date, drinks_recorded, position, kind, unit, amount)
-     VALUES ('1991-05-05', true, 0, 'soju', 'bottle', 1.5), ('1991-05-05', true, 1, 'beer', 'can', 2)`,
-  );
-  await pool.query(
-    `INSERT INTO day_checks (record_date, diet_level, water_level, sleep_good, mood, memo)
-     VALUES ('1991-05-06', 'normal', 'little', false, 4, '괜찮음')`,
+    `INSERT INTO day_checks (record_date, diet_level, water_level, smoked, drank, much_sugar, sleep_good, mood, memo)
+     VALUES ('1991-05-06', 'normal', 'little', false, true, false, false, 4, '괜찮음')`,
   );
   await pool.query(
     `INSERT INTO intake_entries (record_date, kind, amount, consumed_at)
@@ -153,21 +146,13 @@ test('body keeps a note that starts like a formula as text', { skip }, async () 
   );
 });
 
-test('habits list the drinks of a day in one cell', { skip }, async () => {
-  const { text } = await download('habits');
-  assert.equal(
-    rowsOf(text, 'date,cigarettes,drinks'),
-    '1991-05-05,3,soju 1.5 bottle; beer 2 can\r\n1991-05-06,0,\r\n',
-  );
-});
-
 test('daily checks and intake', { skip }, async () => {
   assert.equal(
     rowsOf(
       (await download('checks')).text,
-      'date,diet_level,water_level,sleep_good,mood,energy,stress,memo',
+      'date,diet_level,water_level,smoked,drank,much_sugar,sleep_good,mood,energy,stress,memo',
     ),
-    '1991-05-06,normal,little,false,4,,,괜찮음\r\n',
+    '1991-05-06,normal,little,false,true,false,false,4,,,괜찮음\r\n',
   );
   assert.equal(
     rowsOf((await download('intake')).text, 'date,kind,amount,consumed_at'),

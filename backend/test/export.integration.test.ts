@@ -25,6 +25,7 @@ const clean = async () => {
     ['body_records', 'record_date'],
     ['day_checks', 'record_date'],
     ['intake_entries', 'record_date'],
+    ['symptom_notes', 'note_date'],
     ['lab_results', 'test_date'],
     ['medications', 'start_on'],
     ['clinic_visits', 'visit_date'],
@@ -61,6 +62,10 @@ before(async () => {
   await pool.query(
     `INSERT INTO intake_entries (record_date, kind, amount, consumed_at)
      VALUES ('1991-05-07', 'tea', 40, '1991-05-07 13:05:00+09'), ('1991-05-07', 'coffee', 150, NULL)`,
+  );
+  await pool.query(
+    `INSERT INTO symptom_notes (note_date, note)
+     VALUES ('1991-05-09', '=made-up, "dull" ache'), ('1991-05-09', 'second'), ('1991-04-09', 'outside')`,
   );
   const { rows } = await pool.query<{ id: number }>(
     `INSERT INTO clinic_visits (visit_date, clinic, reason, treatment, next_visit_on)
@@ -154,6 +159,18 @@ test('daily checks and intake', { skip }, async () => {
     '1991-05-07,tea,40,1991-05-07 13:05\r\n1991-05-07,coffee,150,\r\n',
   );
 });
+
+test(
+  'symptom notes are one file, and a note that looks like a formula stays text',
+  { skip },
+  async () => {
+    const rows = rowsOf((await download('symptoms')).text, 'id,date,note');
+    const lines = rows.split('\r\n').filter(Boolean);
+    assert.equal(lines.length, 2);
+    assert.match(lines[0]!, /^\d+,1991-05-09,"'=made-up, ""dull"" ache"$/);
+    assert.match(lines[1]!, /^\d+,1991-05-09,second$/);
+  },
+);
 
 test('visits are one file with the reason and treatment', { skip }, async () => {
   const visits = (await download('visits')).text;

@@ -17,6 +17,7 @@ import { reportQuery } from './report.js';
 import { requestKeyHeader, requestKeySchema } from './request-keys.js';
 import { sleepInput } from './sleep.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
+import { symptomInput } from './symptoms.js';
 import { listQuery, visitInput } from './visits.js';
 
 // The meal adding routes take a retry key (#196).
@@ -138,6 +139,30 @@ export const operations: Record<string, Operation> = {
     params: { date: z.iso.date() },
     summary: 'Remove the newest drink of a kind from a day; a count at 0 stays 0',
     status: [200, 400],
+  },
+
+  'GET /api/symptoms/:date': {
+    params: { date: z.iso.date() },
+    summary: 'List the symptom notes of a day, oldest first',
+    status: [200, 400],
+  },
+  'POST /api/symptoms/:date': {
+    params: { date: z.iso.date() },
+    summary:
+      'Add a symptom note to a day (1 to 500 characters, at most 50 per day); answers the day',
+    body: ['Symptom', symptomInput],
+    status: [201, 400, 409],
+  },
+  'PUT /api/symptoms/:date/:id': {
+    params: { date: z.iso.date() },
+    summary: 'Replace the text of a symptom note; answers the day',
+    body: ['Symptom', symptomInput],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/symptoms/:date/:id': {
+    params: { date: z.iso.date() },
+    summary: 'Delete a symptom note; answers the day',
+    status: [200, 400, 404],
   },
 
   'GET /api/checks/:date': {

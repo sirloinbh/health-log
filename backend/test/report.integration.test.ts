@@ -20,6 +20,7 @@ const clean = async () => {
   await pool.query('DELETE FROM meal_entries WHERE entry_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM day_checks WHERE record_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM intake_entries WHERE record_date BETWEEN $1 AND $2', [first, last]);
+  await pool.query('DELETE FROM symptom_notes WHERE note_date BETWEEN $1 AND $2', [first, last]);
 };
 
 before(async () => {
@@ -118,6 +119,7 @@ type Report = {
   sleepAfterDrinking: { afterDrinking: Night; afterNoDrinking: Night };
   sleepAfterCaffeine: Record<'none' | 'low' | 'high', Night>;
   conditionAfter: Record<'shortSleep' | 'drinking' | 'muchSugar', Split>;
+  symptoms: { count: number; notes: { date: string; note: string }[] };
 };
 
 const report = async (
@@ -418,3 +420,28 @@ test('a period with no scores has empty condition groups', { skip }, async () =>
     }
   });
 });
+
+test(
+  'the report lists the symptom notes of the period, newest first, with their count',
+  { skip },
+  async () => {
+    await pool.query(
+      `INSERT INTO symptom_notes (note_date, note) VALUES
+     ('1979-02-12', 'made-up older'), ('1979-02-14', 'made-up first'), ('1979-02-14', 'made-up second'),
+     ('1979-03-20', 'made-up outside')`,
+    );
+    await withApi(pool, async (call) => {
+      const { symptoms } = await report(call, 'week', '1979-02-14');
+      assert.equal(symptoms.count, 3);
+      assert.deepEqual(symptoms.notes, [
+        { date: '1979-02-14', note: 'made-up second' },
+        { date: '1979-02-14', note: 'made-up first' },
+        { date: '1979-02-12', note: 'made-up older' },
+      ]);
+      assert.deepEqual((await report(call, 'week', '1979-05-02')).symptoms, {
+        count: 0,
+        notes: [],
+      });
+    });
+  },
+);

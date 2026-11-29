@@ -104,17 +104,19 @@ const dayCard = (url: string) =>
         ? noMeals()
         : url.startsWith('/api/workout-memo')
           ? new Response(JSON.stringify({ state: 'ok', workouts: [] }))
-          : url.startsWith('/api/intake')
-            ? noIntake(url)
-            : url.startsWith('/api/checks')
-              ? noChecks()
-              : url.startsWith('/api/goals/days/')
-                ? noGoals(url)
-                : url === '/api/foods/recent'
-                  ? new Response(JSON.stringify({ foods: [] }))
-                  : url === '/api/reminders'
-                    ? new Response(JSON.stringify(noReminders))
-                    : null;
+          : url.startsWith('/api/symptoms/')
+            ? new Response(JSON.stringify({ date: url.slice(-10), notes: [] }))
+            : url.startsWith('/api/intake')
+              ? noIntake(url)
+              : url.startsWith('/api/checks')
+                ? noChecks()
+                : url.startsWith('/api/goals/days/')
+                  ? noGoals(url)
+                  : url === '/api/foods/recent'
+                    ? new Response(JSON.stringify({ foods: [] }))
+                    : url === '/api/reminders'
+                      ? new Response(JSON.stringify(noReminders))
+                      : null;
 
 const health = (body: object, status = 200) =>
   vi.stubGlobal(

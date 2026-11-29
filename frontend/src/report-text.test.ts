@@ -1,21 +1,16 @@
 import { expect, test } from 'vitest';
 
 import { periodsOf } from '../../shared/contract';
-import {
-  changeText,
-  minutesText,
-  periodWords,
-  shareOf,
-  shiftPeriod,
-  spanLabel,
-} from './report-text';
+import { changeText, periodWords, shareOf, shiftPeriod, spanLabel } from './report-text';
 
-test('minutes read as hours and minutes', () => {
-  expect(minutesText(450)).toBe('7 h 30 min');
-  expect(minutesText(420)).toBe('7 h');
-  expect(minutesText(45)).toBe('45 min');
-  expect(minutesText(449.6)).toBe('7 h 30 min');
-});
+// Any formatter works; this one reads minutes as hours and minutes.
+const minutesText = (minutes: number) => {
+  const whole = Math.round(minutes);
+  const hours = Math.floor(whole / 60);
+  const rest = whole % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+};
 
 test('a change says which way and how many days the earlier side had; an empty side is no change', () => {
   const words = periodWords.week;

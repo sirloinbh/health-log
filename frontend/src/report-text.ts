@@ -8,20 +8,18 @@ type DietCount = Count & { normal: number; overate: number };
 export type ReportSummary = {
   from: string;
   to: string;
-  sleep: { days: number; averageMinutes: number | null };
   calories: { days: number; incompleteDays: number; average: number | null };
   drinking: { days: number; drinkingDays: number };
   smoking: { days: number; smokingDays: number };
   diet: DietCount;
-  sleepGood: Count;
+  sleepGood: Count & { normal: number; short: number };
 };
 type ReportDay = {
   date: string;
-  sleepMinutes: number | null;
   calories: number | null;
   drank: boolean | null;
 };
-type Night = { nights: number; averageMinutes: number | null };
+type Night = { nights: number; good: number; normal: number; short: number };
 type ConditionScore = { days: number; average: number | null };
 export type ConditionGroup = {
   days: number;
@@ -48,15 +46,6 @@ export const periodWords: Record<Period, PeriodWords> = {
   week: { name: 'week', previous: 'last week' },
   month: { name: 'month', previous: 'last month' },
   weeks12: { name: '12 weeks', previous: 'the 12 weeks before' },
-};
-
-/** "7 h 30 min" */
-export const minutesText = (minutes: number) => {
-  const whole = Math.round(minutes);
-  const hours = Math.floor(whole / 60);
-  const rest = whole % 60;
-  if (hours === 0) return `${rest} min`;
-  return rest ? `${hours} h ${rest} min` : `${hours} h`;
 };
 
 const signed = (value: number, text: string) =>

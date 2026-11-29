@@ -5,7 +5,6 @@ import { App } from './app';
 import { answered } from './test/answered';
 import { findLive, getLive } from './test/live';
 
-const noSleep = () => new Response(JSON.stringify({ record: null }));
 const noMeals = () =>
   new Response(
     JSON.stringify({
@@ -45,6 +44,7 @@ const noIntake = (url: string) =>
     }),
   );
 const noRate = { days: 0, yes: 0 };
+const noSleepRate = { days: 0, yes: 0, normal: 0, short: 0 };
 const noChecks = () =>
   new Response(
     JSON.stringify({
@@ -57,7 +57,7 @@ const noChecks = () =>
         smoked: noRate,
         drank: noRate,
         sugar: noRate,
-        sleep: noRate,
+        sleep: noSleepRate,
       },
       month: {
         from: '2026-03-01',
@@ -67,7 +67,7 @@ const noChecks = () =>
         smoked: noRate,
         drank: noRate,
         sugar: noRate,
-        sleep: noRate,
+        sleep: noSleepRate,
       },
     }),
   );
@@ -76,16 +76,14 @@ const noGoals = (url: string) =>
   new Response(
     JSON.stringify({
       date: url.slice(-10),
-      items: ['calories', 'protein', 'sleep', 'sober_days'].map((item) => ({
+      items: ['calories', 'protein', 'sober_days'].map((item) => ({
         item,
         goal: null,
         status: null,
         actual:
-          item === 'sleep'
-            ? { minutes: null }
-            : item === 'sober_days'
-              ? { from: '2026-03-09', to: '2026-03-15', recordedDays: 0, soberDays: 0 }
-              : { entries: 0, total: null, missing: 0 },
+          item === 'sober_days'
+            ? { from: '2026-03-09', to: '2026-03-15', recordedDays: 0, soberDays: 0 }
+            : { entries: 0, total: null, missing: 0 },
       })),
       checks: null,
     }),
@@ -96,25 +94,23 @@ const noReminders = { today: '2026-03-15', until: '2026-03-22', leadDays: 7, rem
 
 // The day's cards load along with the page.
 const dayCard = (url: string) =>
-  url.startsWith('/api/sleep')
-    ? noSleep()
-    : url === '/api/meals/recent'
-      ? new Response(JSON.stringify({ items: [] }))
-      : url.startsWith('/api/meals')
-        ? noMeals()
-        : url.startsWith('/api/workout-memo')
-          ? new Response(JSON.stringify({ state: 'ok', workouts: [] }))
-          : url.startsWith('/api/intake')
-            ? noIntake(url)
-            : url.startsWith('/api/checks')
-              ? noChecks()
-              : url.startsWith('/api/goals/days/')
-                ? noGoals(url)
-                : url === '/api/foods/recent'
-                  ? new Response(JSON.stringify({ foods: [] }))
-                  : url === '/api/reminders'
-                    ? new Response(JSON.stringify(noReminders))
-                    : null;
+  url === '/api/meals/recent'
+    ? new Response(JSON.stringify({ items: [] }))
+    : url.startsWith('/api/meals')
+      ? noMeals()
+      : url.startsWith('/api/workout-memo')
+        ? new Response(JSON.stringify({ state: 'ok', workouts: [] }))
+        : url.startsWith('/api/intake')
+          ? noIntake(url)
+          : url.startsWith('/api/checks')
+            ? noChecks()
+            : url.startsWith('/api/goals/days/')
+              ? noGoals(url)
+              : url === '/api/foods/recent'
+                ? new Response(JSON.stringify({ foods: [] }))
+                : url === '/api/reminders'
+                  ? new Response(JSON.stringify(noReminders))
+                  : null;
 
 const health = (body: object, status = 200) =>
   vi.stubGlobal(
@@ -184,7 +180,7 @@ test('a date that does not exist shows an error with a way back', async () => {
   health({ today: '2026-03-15' });
   open('/daily/2026-02-30');
   expect(getLive('alert')).toHaveTextContent('Not a real date: 2026-02-30');
-  expect(screen.queryByRole('heading', { level: 2, name: 'Sleep' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { level: 2, name: 'Daily check' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('link', { name: "Go to today's record" }));
   expect(await screen.findByText('Sunday, March 15, 2026')).toBeInTheDocument();
   expect(window.location.pathname).toBe('/daily/2026-03-15');
@@ -338,20 +334,20 @@ test('typing a date leaves one history entry and blur starts a new one', () => {
   expect(window.history.length).toBe(before + 2);
 });
 
-test('each day loads its own sleep record', async () => {
+test('each day loads its own daily check', async () => {
   const fetchMock = vi.fn((url: string) =>
     Promise.resolve(dayCard(url) ?? new Response(JSON.stringify({ today: '2026-03-15' }))),
   );
   vi.stubGlobal('fetch', fetchMock);
   open('/daily/2026-03-15');
-  await screen.findByLabelText('Bedtime');
+  await screen.findByLabelText('Note');
   fireEvent.click(screen.getByRole('link', { name: 'Next day' }));
   await screen.findByText('Monday, March 16, 2026');
-  await screen.findByLabelText('Bedtime');
-  const sleepCalls = fetchMock.mock.calls
+  await screen.findByLabelText('Note');
+  const checkCalls = fetchMock.mock.calls
     .map(([url]) => url)
-    .filter((url) => url.startsWith('/api/sleep'));
-  expect(sleepCalls).toEqual(['/api/sleep/2026-03-15', '/api/sleep/2026-03-16']);
+    .filter((url) => url.startsWith('/api/checks'));
+  expect(checkCalls).toEqual(['/api/checks/2026-03-15', '/api/checks/2026-03-16']);
 });
 
 test('a slow reply for the day just left does not fill in the new day', async () => {
@@ -359,34 +355,42 @@ test('a slow reply for the day just left does not fill in the new day', async ()
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) =>
-      url.startsWith('/api/sleep')
+      url.startsWith('/api/checks')
         ? new Promise((resolve) => replies.set(url, resolve))
         : Promise.resolve(dayCard(url) ?? new Response(JSON.stringify({ today: '2026-03-15' }))),
     ),
   );
   open('/daily/2026-03-15');
-  await waitFor(() => expect(replies.has('/api/sleep/2026-03-15')).toBe(true));
+  await waitFor(() => expect(replies.has('/api/checks/2026-03-15')).toBe(true));
   fireEvent.click(screen.getByRole('link', { name: 'Next day' }));
   await screen.findByText('Monday, March 16, 2026');
-  await waitFor(() => expect(replies.has('/api/sleep/2026-03-16')).toBe(true));
+  await waitFor(() => expect(replies.has('/api/checks/2026-03-16')).toBe(true));
 
-  replies.get('/api/sleep/2026-03-16')?.(noSleep());
-  await screen.findByLabelText('Bedtime');
+  replies.get('/api/checks/2026-03-16')?.(noChecks());
+  await screen.findByLabelText('Note');
+  const empty = await noChecks().json();
   const late = new Response(
     JSON.stringify({
+      ...empty,
       record: {
         date: '2026-03-15',
-        bedAt: '2026-03-14T14:30:00.000Z',
-        wakeAt: '2026-03-14T22:00:00.000Z',
-        durationMinutes: 450,
-        source: 'manual',
+        dietLevel: null,
+        waterLevel: null,
+        smoked: null,
+        drank: null,
+        muchSugar: null,
+        sleepLevel: 'good',
+        mood: null,
+        energy: null,
+        stress: null,
+        memo: '어제의 메모',
       },
     }),
   );
-  replies.get('/api/sleep/2026-03-15')?.(late);
+  replies.get('/api/checks/2026-03-15')?.(late);
   await answered(late);
-  expect(screen.queryByText('7 h 30 min')).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Bedtime')).toHaveValue('');
+  expect(screen.queryByText('어제의 메모')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Note')).toHaveValue('');
 });
 
 test('a slow meal reply for the day just left does not fill in the new day', async () => {
@@ -428,14 +432,7 @@ test('a slow meal reply for the day just left does not fill in the new day', asy
 test('a day shows a place for each record kind', () => {
   health({ today: '2026-03-15' });
   open('/daily/2026-03-15');
-  for (const name of [
-    'Sleep',
-    'What I ate',
-    'Body',
-    'Caffeine',
-    'Daily check',
-    'Clinic and medication',
-  ]) {
+  for (const name of ['What I ate', 'Body', 'Caffeine', 'Daily check', 'Clinic and medication']) {
     expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
   }
 });
@@ -448,7 +445,7 @@ test('an address outside the range says which days can be recorded, with a way b
       `Records can be kept from 2000-01-01 to 2099-12-31: ${date}`,
     );
     expect(screen.getByRole('link', { name: "Go to today's record" })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Sleep' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Daily check' })).not.toBeInTheDocument();
     cleanup();
   }
 });
@@ -555,7 +552,7 @@ test("today's page shows what is coming up, and another day does not ask for it 
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('link', { name: 'Previous day' }));
   await screen.findByText('Saturday, March 14, 2026');
-  await screen.findByLabelText('Bedtime');
+  await screen.findByLabelText('Note');
   expect(screen.queryByRole('heading', { name: 'Upcoming' })).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.filter(([url]) => url === '/api/reminders')).toHaveLength(1);
 });

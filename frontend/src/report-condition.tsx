@@ -12,8 +12,8 @@ const comparisons = [
   {
     key: 'shortSleep',
     title: 'Short sleep',
-    yes: 'Under 6 h of sleep',
-    no: '6 h or more of sleep',
+    yes: 'Slept little',
+    no: 'Slept well or normal',
   },
   { key: 'drinking', title: 'Drinking', yes: 'After drinking', no: 'After no drinking' },
   {

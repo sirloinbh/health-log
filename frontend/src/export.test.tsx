@@ -47,7 +47,7 @@ test('it starts with the last 30 days and lists every kind with its own button',
   expect(screen.getByLabelText('From')).toHaveValue('2026-03-02');
   expect(screen.getByLabelText('To')).toHaveValue('2026-03-31');
   const buttons = screen.getAllByRole('button', { name: /^Download .* as CSV$/ });
-  expect(buttons).toHaveLength(9);
+  expect(buttons).toHaveLength(8);
   expect(screen.getByRole('button', { name: 'Download Lab results as CSV' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Download everything (zip)' })).toBeInTheDocument();
 });
@@ -79,12 +79,12 @@ test('dates that cannot be sent are explained and nothing is requested', () => {
   const { urls } = setup(() => fileResponse('x.csv'));
   render(<ExportCard />);
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-04-15' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Download Sleep as CSV' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Download Body as CSV' }));
   expect(screen.getByRole('alert')).toHaveTextContent(
     'The start date cannot be after the end date',
   );
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Download Sleep as CSV' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Download Body as CSV' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Choose a start date');
   expect(urls()).toEqual([]);
 });
@@ -120,7 +120,7 @@ test('while a file is being made another press does nothing', async () => {
   await waitFor(() => expect(meals).toHaveAttribute('aria-busy', 'true'));
   expect(meals).toHaveAttribute('aria-disabled', 'true');
   fireEvent.click(meals);
-  fireEvent.click(screen.getByRole('button', { name: 'Download Sleep as CSV' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Download Body as CSV' }));
   expect(urls()).toHaveLength(1);
   release(fileResponse('done.csv'));
   await waitFor(() => expect(downloads).toEqual(['done.csv']));

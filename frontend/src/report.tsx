@@ -24,7 +24,6 @@ import {
   daysText,
   fewNights,
   highCaffeineMg,
-  minutesText,
   type Period,
   periodWords,
   type Report,
@@ -76,22 +75,6 @@ function Stats({
   const previousDrinking = { days: previous.drinking.days, yes: previous.drinking.drinkingDays };
   return (
     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <Stat
-        label="Average sleep"
-        value={
-          current.sleep.averageMinutes === null
-            ? 'No records'
-            : minutesText(current.sleep.averageMinutes)
-        }
-        sample={daysText(current.sleep.days)}
-        change={changeText(
-          current.sleep.averageMinutes,
-          previous.sleep.averageMinutes,
-          previous.sleep.days,
-          words,
-          minutesText,
-        )}
-      />
       <Stat
         label="Average daily calories"
         value={
@@ -145,9 +128,9 @@ function Stats({
         change={changeText(diet, shareOf(previous.diet), previous.diet.days, words, points)}
       />
       <Stat
-        label="Sleep good"
+        label="Slept well"
         value={sleepGood === null ? 'No records' : `${sleepGood}%`}
-        sample={`${plural(current.sleepGood.days, 'day')} checked`}
+        sample={`${plural(current.sleepGood.days, 'day')} checked · ${current.sleepGood.normal} normal · ${current.sleepGood.short} slept little`}
         change={changeText(
           sleepGood,
           shareOf(previous.sleepGood),
@@ -161,15 +144,16 @@ function Stats({
 }
 
 type Night = Report['sleepAfterDrinking']['afterDrinking'];
-type NightGroup = { label: string; group: Night; bar: string };
+type NightGroup = { label: string; group: Night };
 
-const moreBar = 'bg-[#eb6834] dark:bg-[#d95926]';
-const lessBar = 'bg-[#f2a65a] dark:bg-[#c9813b]';
-const noneBar = 'bg-[#2a78d6] dark:bg-[#3987e5]';
+const levelBar = {
+  good: 'bg-[#2a78d6] dark:bg-[#3987e5]',
+  normal: 'bg-[#f2a65a] dark:bg-[#c9813b]',
+  short: 'bg-[#eb6834] dark:bg-[#d95926]',
+};
 
-/** Average sleep of the night after each group of days, with each group's sample. */
+/** How the night after each group of days was judged, with each group's sample. */
 function SleepComparison({ title, groups }: { title: string; groups: NightGroup[] }) {
-  const longest = Math.max(...groups.map(({ group }) => group.averageMinutes ?? 0), 1);
   const thin = groups.some(({ group }) => group.nights < fewNights);
   return (
     <Card>
@@ -178,7 +162,7 @@ function SleepComparison({ title, groups }: { title: string; groups: NightGroup[
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <dl className="flex flex-col gap-3">
-          {groups.map(({ label, group, bar }) => (
+          {groups.map(({ label, group }) => (
             <div key={label} className="flex flex-col gap-1">
               <dt className="flex flex-wrap justify-between gap-2 text-body-sm">
                 <span>{label}</span>
@@ -186,18 +170,25 @@ function SleepComparison({ title, groups }: { title: string; groups: NightGroup[
                   Sample: {plural(group.nights, 'night')}
                 </span>
               </dt>
-              <dd className="flex items-center gap-2 text-body-sm">
-                <span className="h-2 min-w-0 flex-1 rounded-full bg-muted">
-                  {group.averageMinutes === null ? null : (
-                    <span
-                      className={`block h-2 rounded-full ${bar}`}
-                      style={{ width: `${(group.averageMinutes / longest) * 100}%` }}
-                    />
-                  )}
-                </span>
-                <span className="w-24 shrink-0 text-right">
-                  {group.averageMinutes === null ? 'No records' : minutesText(group.averageMinutes)}
-                </span>
+              <dd className="flex flex-col gap-1 text-body-sm">
+                {group.nights === 0 ? (
+                  <span className="text-muted-foreground">No records</span>
+                ) : (
+                  <>
+                    <span className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+                      {(['good', 'normal', 'short'] as const).map((level) => (
+                        <span
+                          key={level}
+                          className={levelBar[level]}
+                          style={{ width: `${(group[level] / group.nights) * 100}%` }}
+                        />
+                      ))}
+                    </span>
+                    <span>
+                      Slept well {group.good} · Normal {group.normal} · Slept little {group.short}
+                    </span>
+                  </>
+                )}
               </dd>
             </div>
           ))}
@@ -219,8 +210,8 @@ function SleepAfterDrinking({ report }: { report: Report }) {
     <SleepComparison
       title="Drinking and sleep that night"
       groups={[
-        { label: 'Nights after drinking', group: afterDrinking, bar: moreBar },
-        { label: 'Nights without drinking', group: afterNoDrinking, bar: noneBar },
+        { label: 'Nights after drinking', group: afterDrinking },
+        { label: 'Nights without drinking', group: afterNoDrinking },
       ]}
     />
   );
@@ -232,9 +223,9 @@ function SleepAfterCaffeine({ report }: { report: Report }) {
     <SleepComparison
       title="Caffeine and sleep that night"
       groups={[
-        { label: `Nights after over ${highCaffeineMg} mg`, group: high, bar: moreBar },
-        { label: `Nights after ${highCaffeineMg} mg or less`, group: low, bar: lessBar },
-        { label: 'Nights without caffeine', group: none, bar: noneBar },
+        { label: `Nights after over ${highCaffeineMg} mg`, group: high },
+        { label: `Nights after ${highCaffeineMg} mg or less`, group: low },
+        { label: 'Nights without caffeine', group: none },
       ]}
     />
   );
@@ -509,11 +500,6 @@ export function ReportPage({ health }: { health: Health }) {
               <CardTitle asHeading="h2">Records by day</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <DailyBars
-                title="Sleep time"
-                bars={shown.days.map((day) => ({ date: day.date, value: day.sleepMinutes }))}
-                format={minutesText}
-              />
               <DailyBars
                 title="Calories"
                 bars={shown.days.map((day) => ({ date: day.date, value: day.calories }))}

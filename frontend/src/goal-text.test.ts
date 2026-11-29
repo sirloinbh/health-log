@@ -6,9 +6,7 @@ import {
   countsUntil,
   currentText,
   type Goals,
-  sleepParts,
   targetText,
-  toSleepTarget,
   toTarget,
   withoutChange,
 } from './goal-text';
@@ -16,27 +14,8 @@ import {
 test('each goal says which way it points', () => {
   expect(targetText('calories', 2000)).toBe('Up to 2,000kcal a day');
   expect(targetText('protein', 100)).toBe('At least 100g a day');
-  expect(targetText('sleep', 450)).toBe('At least 7 h 30 min');
   expect(targetText('sober_days', 5)).toBe('At least 5 alcohol-free days a week');
-  expect(changeText('sleep', null)).toBe('Goal off');
-});
-
-test('sleep is typed in hours and minutes, so any whole minute can be a goal', () => {
-  expect(toSleepTarget(7, 30)).toBe(450);
-  // Not a decimal number of hours: 7.1666… could not be typed.
-  expect(toSleepTarget(7, 10)).toBe(430);
-  expect(toSleepTarget(24, 0)).toBe(1440);
-  expect(toSleepTarget(1, 0)).toBe(60);
-  expect(toSleepTarget(0, 59)).toMatch('between 1 and 24 hours');
-  expect(toSleepTarget(24, 1)).toMatch('between 1 and 24 hours');
-  expect(toSleepTarget(7, 60)).toMatch('from 0 to 59');
-  expect(toSleepTarget(7.5, 0)).toMatch('whole number');
-  // #209: negative minutes are refused, not taken off the hours (8 h -30 min was 450).
-  expect(toSleepTarget(8, -30)).toMatch('from 0 to 59');
-  expect(toSleepTarget(Number.NaN, 0)).toMatch('whole number');
-  expect(toSleepTarget(8, Number.NaN)).toMatch('whole number');
-  expect(sleepParts(430)).toEqual({ hours: '7', minutes: '10' });
-  expect(sleepParts(445)).toEqual({ hours: '7', minutes: '25' });
+  expect(changeText('protein', null)).toBe('Goal off');
 });
 
 test('a goal outside its range or not a number is refused with the range', () => {
@@ -55,7 +34,6 @@ test('deleting a change brings back the goal before it, as of today', () => {
     current: {
       calories: { from: '2026-11-05', target: 1800 },
       protein: null,
-      sleep: null,
       sober_days: null,
     },
     history: [
@@ -131,9 +109,6 @@ test('the actual side says when nothing was recorded, and what was left out', ()
       actual: { entries: 2, total: null, missing: 2 },
     }),
   ).toBe('2 foods with unknown values');
-  expect(actualText({ item: 'sleep', goal: null, status: null, actual: { minutes: null } })).toBe(
-    'No sleep record',
-  );
   const week = { from: '2026-11-02', to: '2026-11-08' };
   expect(
     actualText({
@@ -160,7 +135,6 @@ test('sober days count a change up to this Sunday as current, daily goals only u
     current: {
       calories: { from: '2026-11-01', target: 2000 },
       protein: null,
-      sleep: null,
       sober_days: { from: '2026-11-07', target: 6 },
     },
     history: [
@@ -199,7 +173,7 @@ test('a sober change on this Sunday already counts, and one turning it off leave
   const base = {
     today: '2026-11-06',
     week: { from: '2026-11-02', to: '2026-11-08' },
-    current: { calories: null, protein: null, sleep: null, sober_days: null },
+    current: { calories: null, protein: null, sober_days: null },
   };
   // Sunday is the week's last day, the day its goal is read on.
   const sunday: Goals = {

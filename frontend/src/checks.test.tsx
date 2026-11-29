@@ -14,7 +14,12 @@ const date = '2026-11-04';
 type Rate = { days: number; yes: number };
 type DietRate = Rate & { normal?: number; overate?: number };
 const noRate: Rate = { days: 0, yes: 0 };
-const dayOf = (record: unknown, dietRate: DietRate = noRate, sleep = noRate) => {
+const noSleep = { days: 0, yes: 0, normal: 0, short: 0 };
+const dayOf = (
+  record: unknown,
+  dietRate: DietRate = noRate,
+  sleep: Record<string, number> = noSleep,
+) => {
   const diet = { normal: 0, overate: 0, ...dietRate };
   const water = { normal: 0, little: 0, ...noRate };
   return {
@@ -76,7 +81,7 @@ test('a day with no check starts with both questions unchecked and no rate', asy
     'true',
   );
   expect(
-    within(group('Did you sleep well?')).getByRole('button', { name: 'Not checked' }),
+    within(group('How was your sleep?')).getByRole('button', { name: 'Not checked' }),
   ).toHaveAttribute('aria-pressed', 'true');
   expect(request(fetchMock, 0).url).toBe(`/api/checks/${date}`);
   const week = screen.getByRole('region', { name: 'This week' });
@@ -93,7 +98,7 @@ test('one answered question is sent with the other left unchecked, not as a no',
     smoked: null,
     drank: null,
     muchSugar: null,
-    sleepGood: null,
+    sleepLevel: null,
     mood: null,
     energy: null,
     stress: null,
@@ -123,7 +128,7 @@ test('one answered question is sent with the other left unchecked, not as a no',
       smoked: null,
       drank: null,
       muchSugar: null,
-      sleepGood: null,
+      sleepLevel: null,
       mood: null,
       energy: null,
       stress: null,
@@ -136,10 +141,12 @@ test('one answered question is sent with the other left unchecked, not as a no',
 });
 
 test('no answers and a memo are saved as they are, the memo trimmed', async () => {
-  const saved = { date, dietLevel: 'overate', sleepGood: false, memo: '야근' };
+  const saved = { date, dietLevel: 'overate', sleepLevel: 'short', memo: '야근' };
   const fetchMock = server(
     { body: dayOf(null) },
-    { body: dayOf(saved, { days: 1, yes: 0, overate: 1 }, { days: 1, yes: 0 }) },
+    {
+      body: dayOf(saved, { days: 1, yes: 0, overate: 1 }, { days: 1, yes: 0, normal: 0, short: 1 }),
+    },
   );
   renderWithQuery(<ChecksCard date={date} />);
   fireEvent.click(
@@ -148,21 +155,21 @@ test('no answers and a memo are saved as they are, the memo trimmed', async () =
     }),
   );
   fireEvent.click(
-    within(group('Did you sleep well?')).getByRole('button', { name: 'Slept badly' }),
+    within(group('How was your sleep?')).getByRole('button', { name: 'Slept little' }),
   );
   fireEvent.change(screen.getByLabelText('Note'), { target: { value: '  야근  ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(await screen.findByText('야근')).toBeInTheDocument();
   expect(screen.getByText('Overate')).toBeInTheDocument();
-  expect(screen.getByText('Slept badly')).toBeInTheDocument();
+  expect(screen.getByText('Slept little')).toBeInTheDocument();
   expect(request(fetchMock, 1).body).toEqual({
     dietLevel: 'overate',
     waterLevel: null,
     smoked: null,
     drank: null,
     muchSugar: null,
-    sleepGood: false,
+    sleepLevel: 'short',
     mood: null,
     energy: null,
     stress: null,
@@ -185,10 +192,10 @@ test('nothing checked and no memo is refused before anything is sent', async () 
 });
 
 test('a saved day opens its own answers for editing, and an answer can be taken back', async () => {
-  const record = { date, dietLevel: 'kept', sleepGood: false, memo: 'Note' };
+  const record = { date, dietLevel: 'kept', sleepLevel: 'short', memo: 'Note' };
   const fetchMock = server(
-    { body: dayOf(record, { days: 1, yes: 1 }, { days: 1, yes: 0 }) },
-    { body: dayOf({ ...record, sleepGood: null }, { days: 1, yes: 1 }) },
+    { body: dayOf(record, { days: 1, yes: 1 }, { days: 1, yes: 0, normal: 0, short: 1 }) },
+    { body: dayOf({ ...record, sleepLevel: null }, { days: 1, yes: 1 }) },
   );
   renderWithQuery(<ChecksCard date={date} />);
   expect(await screen.findByText('Kept')).toBeInTheDocument();
@@ -198,11 +205,11 @@ test('a saved day opens its own answers for editing, and an answer can be taken 
     'true',
   );
   expect(
-    within(group('Did you sleep well?')).getByRole('button', { name: 'Slept badly' }),
+    within(group('How was your sleep?')).getByRole('button', { name: 'Slept little' }),
   ).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByLabelText('Note')).toHaveValue('Note');
   fireEvent.click(
-    within(group('Did you sleep well?')).getByRole('button', { name: 'Not checked' }),
+    within(group('How was your sleep?')).getByRole('button', { name: 'Not checked' }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
@@ -214,7 +221,7 @@ test('a saved day opens its own answers for editing, and an answer can be taken 
     smoked: null,
     drank: null,
     muchSugar: null,
-    sleepGood: null,
+    sleepLevel: null,
     mood: null,
     energy: null,
     stress: null,
@@ -232,7 +239,7 @@ test('cancelling an edit keeps the saved answers', async () => {
       smoked: null,
       drank: null,
       muchSugar: null,
-      sleepGood: null,
+      sleepLevel: null,
       mood: null,
       energy: null,
       stress: null,
@@ -257,7 +264,7 @@ test('deleting asks first, then reloads the rates without the day', async () => 
           smoked: null,
           drank: null,
           muchSugar: null,
-          sleepGood: null,
+          sleepLevel: null,
           mood: null,
           energy: null,
           stress: null,
@@ -351,7 +358,7 @@ test('200 emoji are sent as the hint says, and one more is refused before sendin
   const memo = '🍙'.repeat(200);
   const fetchMock = server(
     { body: dayOf(null) },
-    { body: dayOf({ date, dietLevel: null, sleepGood: null, memo }) },
+    { body: dayOf({ date, dietLevel: null, sleepLevel: null, memo }) },
   );
   renderWithQuery(<ChecksCard date={date} />);
   const field = await screen.findByLabelText('Note');
@@ -370,7 +377,7 @@ test('200 emoji are sent as the hint says, and one more is refused before sendin
     smoked: null,
     drank: null,
     muchSugar: null,
-    sleepGood: null,
+    sleepLevel: null,
     mood: null,
     energy: null,
     stress: null,
@@ -418,7 +425,7 @@ test('pressing Enter in the memo keeps the focus there when the save fails', asy
 });
 
 test('coming back while a save is on its way shows the saved check, not a blank form', async () => {
-  const check = { date, dietLevel: null, sleepGood: null, memo: '야식 참음' };
+  const check = { date, dietLevel: null, sleepLevel: null, memo: '야식 참음' };
   let saved = false;
   let finishSave = () => {};
   const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
@@ -455,7 +462,7 @@ test('coming back while a save is on its way shows the saved check, not a blank 
 test('a failed delete says why and keeps the check and the dialog', async () => {
   const shown = vi.spyOn(toast, 'error');
   server(
-    { body: dayOf({ date, dietLevel: 'kept', sleepGood: null, memo: '야식 참음' }) },
+    { body: dayOf({ date, dietLevel: 'kept', sleepLevel: null, memo: '야식 참음' }) },
     { status: 500, body: { error: 'Server error occurred' } },
   );
   renderWithQuery(<ChecksCard date={date} />);
@@ -508,7 +515,7 @@ test('scores are picked per item, saved and shown, and Not rated takes one back'
     smoked: null,
     drank: null,
     muchSugar: null,
-    sleepGood: null,
+    sleepLevel: null,
     mood: 4,
     energy: null,
     stress: 2,
@@ -543,7 +550,7 @@ test('scores are picked per item, saved and shown, and Not rated takes one back'
     smoked: null,
     drank: null,
     muchSugar: null,
-    sleepGood: null,
+    sleepLevel: null,
     mood: 4,
     energy: null,
     stress: 2,
@@ -559,7 +566,7 @@ test('a day with only a score can be saved', async () => {
     smoked: null,
     drank: null,
     muchSugar: null,
-    sleepGood: null,
+    sleepLevel: null,
     mood: null,
     energy: 5,
     stress: null,
@@ -578,7 +585,7 @@ test('a day with only a score can be saved', async () => {
 });
 
 test('water is chosen in three levels and sent with the other answers', async () => {
-  const saved = { date, dietLevel: null, waterLevel: 'little', sleepGood: null, memo: null };
+  const saved = { date, dietLevel: null, waterLevel: 'little', sleepLevel: null, memo: null };
   const fetchMock = server(
     { body: dayOf(null) },
     {
@@ -617,7 +624,7 @@ test('smoking, alcohol and sugar are yes/no answers sent with the others', async
     smoked: false,
     drank: true,
     muchSugar: true,
-    sleepGood: null,
+    sleepLevel: null,
     memo: null,
   };
   const fetchMock = server({ body: dayOf(null) }, { body: dayOf(saved) });

@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
-import { answerText, dietText, questions } from './check-text';
+import { dietText } from './check-text';
 import { BusyButton } from './components/busy-button/busy-button';
 import { addDays } from './components/period-nav/periods';
 import { Badge } from './components/ui/badge';
@@ -29,11 +29,9 @@ import {
   goalItems,
   type Goals,
   goalSettingsPath,
-  sleepParts,
   type Status,
   statusText,
   targetText,
-  toSleepTarget,
   toTarget,
   unknownReason,
   withoutChange,
@@ -73,14 +71,7 @@ function GoalForm({
   onSaved: (goals: Goals) => void;
 }) {
   const field = goalFields[item];
-  const isSleep = item === 'sleep';
-  // Sleep fills hours here and minutes below; every other goal is the one number.
-  const [value, setValue] = useState(() =>
-    goal ? (isSleep ? sleepParts(goal.target).hours : String(goal.target)) : '',
-  );
-  const [minutes, setMinutes] = useState(() =>
-    goal && isSleep ? sleepParts(goal.target).minutes : '',
-  );
+  const [value, setValue] = useState(() => (goal ? String(goal.target) : ''));
   const [from, setFrom] = useState(today);
   const client = useQueryClient();
   // The answer is all the goals; it goes into the cache, over any read that left before it.
@@ -130,18 +121,7 @@ function GoalForm({
       error(unreadableAmount(field.label));
       return;
     }
-    let target: number | string;
-    if (item === 'sleep') {
-      const typedMinutes = parseAmount(minutes);
-      // Unreadable is refused; only a blank field means no minutes.
-      if (typedMinutes === undefined) {
-        error(unreadableAmount('Daily sleep time (minutes)'));
-        return;
-      }
-      target = toSleepTarget(typed, typedMinutes ?? 0);
-    } else {
-      target = toTarget(item, typed);
-    }
+    const target = toTarget(item, typed);
     if (typeof target === 'string') {
       error(target);
       return;
@@ -154,37 +134,16 @@ function GoalForm({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            {/* Sleep's two fields sit side by side, so their visible labels stay one word each; the
-                full name is on the field, as for minutes. A long label wrapped in a half-width
-                card and pushed the hours field below the minutes field. */}
-            <Label htmlFor={`${id}-target`}>
-              {isSleep ? 'Hours' : `${field.label} (${field.unit})`}
-            </Label>
+            <Label htmlFor={`${id}-target`}>{`${field.label} (${field.unit})`}</Label>
             <Input
               id={`${id}-target`}
-              aria-label={isSleep ? `${field.label} (${field.unit})` : undefined}
-              inputMode={isSleep ? 'numeric' : 'decimal'}
+              inputMode="decimal"
               autoComplete="off"
               readOnly={saving}
               value={value}
               onChange={(event) => setValue(event.target.value)}
             />
           </div>
-          {isSleep ? (
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <Label htmlFor={`${id}-minutes`}>Minutes</Label>
-              <Input
-                id={`${id}-minutes`}
-                // The full name, so a list of fields says whose minutes these are.
-                aria-label={`${field.label} (minutes)`}
-                inputMode="numeric"
-                autoComplete="off"
-                readOnly={saving}
-                value={minutes}
-                onChange={(event) => setMinutes(event.target.value)}
-              />
-            </div>
-          ) : null}
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-from`}>Start date</Label>
@@ -411,11 +370,6 @@ const groups: {
     items: ['calories', 'protein'],
     check: (checks) => dietText(checks?.dietLevel ?? null),
   },
-  {
-    title: 'Sleep',
-    items: ['sleep'],
-    check: (checks) => answerText(checks?.sleepGood ?? null, questions[0].yes, questions[0].no),
-  },
   { title: 'Alcohol-free', items: ['sober_days'] },
 ];
 
@@ -451,7 +405,7 @@ const judgedPaths = (date: string) => {
     { length: 7 },
     (_, day) => `/api/checks/${addDays(date, day - sinceMonday)}`,
   );
-  return [`/api/meals/${date}`, `/api/sleep/${date}`, `/api/checks/${date}`, ...week, goalsPath];
+  return [`/api/meals/${date}`, `/api/checks/${date}`, ...week, goalsPath];
 };
 
 // A write under a path that starts with one of these, as useReadAfterWrites matches them.

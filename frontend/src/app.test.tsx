@@ -132,7 +132,6 @@ test('the main menu follows the shared order: day log, Quick entry, ..., Dashboa
     'Daily record',
     'Quick entry',
     'Clinic',
-    'Medication',
     'Lab results',
     'Dashboard',
     'Settings',

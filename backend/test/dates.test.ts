@@ -34,7 +34,7 @@ test('a date past either end is a 400 on every day route and the report, before 
         `/api/report?period=month&date=${date}`,
         `/api/sleep/${date}`,
         `/api/body/${date}`,
-        `/api/habits/${date}`,
+        `/api/checks/${date}`,
         `/api/checks/${date}`,
         `/api/meals/${date}`,
       ]) {

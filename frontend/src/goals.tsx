@@ -444,12 +444,12 @@ function Verdict({ day }: { day: GoalDayItem }) {
 
 // The daily page gives this a key per date, so nothing here outlives the day it was loaded for.
 // Every write that can change this day's verdicts. Sober days count the Monday-to-Sunday week, so
-// any day of that week's drinks can.
+// any day of that week's alcohol check can.
 const judgedPaths = (date: string) => {
   const sinceMonday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
   const week = Array.from(
     { length: 7 },
-    (_, day) => `/api/habits/${addDays(date, day - sinceMonday)}`,
+    (_, day) => `/api/checks/${addDays(date, day - sinceMonday)}`,
   );
   return [`/api/meals/${date}`, `/api/sleep/${date}`, `/api/checks/${date}`, ...week, goalsPath];
 };
@@ -480,7 +480,7 @@ export function GoalsCard({ date }: { date: string }) {
   // A newer read replaces one still on its way, so a late answer from before a save is not shown.
   const load = () => query.refetch();
 
-  // A save in another card of this day, or of this week's drinks, changes what this judges.
+  // A save in another card of this day, or of this week's alcohol checks, changes what this judges.
   useEffect(
     () =>
       onWriteSettled(client, (path) => {

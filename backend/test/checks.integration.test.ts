@@ -37,14 +37,35 @@ type Day = {
     date: string;
     dietLevel: string | null;
     waterLevel: string | null;
+    smoked: boolean | null;
+    drank: boolean | null;
+    muchSugar: boolean | null;
     sleepGood: boolean | null;
     mood: number | null;
     energy: number | null;
     stress: number | null;
     memo: string | null;
   } | null;
-  week: { from: string; to: string; diet: DietRate; water: WaterRate; sleep: Rate };
-  month: { from: string; to: string; diet: DietRate; water: WaterRate; sleep: Rate };
+  week: {
+    from: string;
+    to: string;
+    diet: DietRate;
+    water: WaterRate;
+    smoked: Rate;
+    drank: Rate;
+    sugar: Rate;
+    sleep: Rate;
+  };
+  month: {
+    from: string;
+    to: string;
+    diet: DietRate;
+    water: WaterRate;
+    smoked: Rate;
+    drank: Rate;
+    sugar: Rate;
+    sleep: Rate;
+  };
 };
 
 type Call = Parameters<Parameters<typeof withApi>[1]>[0];
@@ -82,6 +103,9 @@ test(
         date: '1990-03-07',
         dietLevel: null,
         waterLevel: null,
+        smoked: null,
+        drank: null,
+        muchSugar: null,
         sleepGood: null,
         mood: null,
         energy: null,
@@ -104,6 +128,9 @@ test('saving again replaces every field, a cleared one included', { skip }, asyn
       date: '1990-03-12',
       dietLevel: null,
       waterLevel: null,
+      smoked: null,
+      drank: null,
+      muchSugar: null,
       sleepGood: false,
       mood: null,
       energy: null,
@@ -157,6 +184,34 @@ test(
       assert.deepEqual(day.week.water, { days: 3, yes: 1, normal: 0, little: 2 });
       const saved = (await call('/api/checks/1990-05-07')).data as unknown as Day;
       assert.equal(saved.record?.waterLevel, 'enough');
+    });
+  },
+);
+
+test(
+  'smoked, drank and lots of sugar are yes/no checks counted per answered day',
+  { skip },
+  async (t) => {
+    t.after(clean);
+    await withApi(pool, async (call) => {
+      await put(call, '1990-06-04', { smoked: true, drank: false, muchSugar: true });
+      await put(call, '1990-06-05', { smoked: false, drank: true });
+      // Only the sugar answer: smoking and drinking stay unchecked, not "no".
+      await put(call, '1990-06-06', { muchSugar: false });
+      const day = await put(call, '1990-06-07', { memo: 'nothing checked' });
+      assert.deepEqual(day.week.smoked, { days: 2, yes: 1 });
+      assert.deepEqual(day.week.drank, { days: 2, yes: 1 });
+      assert.deepEqual(day.week.sugar, { days: 2, yes: 1 });
+      const saved = (await call('/api/checks/1990-06-04')).data as unknown as Day;
+      assert.deepEqual(
+        [saved.record?.smoked, saved.record?.drank, saved.record?.muchSugar],
+        [true, false, true],
+      );
+      const unchecked = (await call('/api/checks/1990-06-06')).data as unknown as Day;
+      assert.deepEqual(
+        [unchecked.record?.smoked, unchecked.record?.drank, unchecked.record?.muchSugar],
+        [null, null, false],
+      );
     });
   },
 );

@@ -158,14 +158,11 @@ const readDay = async (db: Db, date: string) => {
     'SELECT duration_minutes AS minutes FROM sleep_records WHERE sleep_date = $1',
     [date],
   );
-  // A sober day is one whose drinking was recorded with no drink in it.
+  // A sober day is one checked "no alcohol"; an unchecked day is neither sober nor a drinking day (#372).
   const habits = (
     await db.query<Week>(
-      `SELECT count(*) FILTER (WHERE drinks_recorded) AS "recordedDays",
-         count(*) FILTER (WHERE drinks_recorded AND NOT EXISTS (
-           SELECT 1 FROM habit_drinks d WHERE d.record_date = habit_days.record_date
-         )) AS "soberDays"
-       FROM habit_days WHERE record_date BETWEEN $1 AND $2`,
+      `SELECT count(drank) AS "recordedDays", count(*) FILTER (WHERE NOT drank) AS "soberDays"
+       FROM day_checks WHERE record_date BETWEEN $1 AND $2`,
       [week.from, week.to],
     )
   ).rows[0];

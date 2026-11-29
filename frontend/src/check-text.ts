@@ -5,6 +5,9 @@ export type DayCheck = {
   date: string;
   dietLevel: DietLevel | null;
   waterLevel: WaterLevel | null;
+  smoked: boolean | null;
+  drank: boolean | null;
+  muchSugar: boolean | null;
   sleepGood: boolean | null;
   mood: number | null;
   energy: number | null;
@@ -22,6 +25,9 @@ export type CheckSummary = {
   to: string;
   diet: DietCount;
   water: WaterCount;
+  smoked: Rate;
+  drank: Rate;
+  sugar: Rate;
   sleep: Rate;
 };
 export type CheckDay = { record: DayCheck | null; week: CheckSummary; month: CheckSummary };
@@ -65,6 +71,21 @@ export const questions = [
     question: 'Did you sleep well?',
     yes: 'Slept well',
     no: 'Slept badly',
+  },
+  { key: 'smoked', title: 'Smoked', question: 'Did you smoke today?', yes: 'Yes', no: 'No' },
+  {
+    key: 'drank',
+    title: 'Drank alcohol',
+    question: 'Did you drink alcohol today?',
+    yes: 'Yes',
+    no: 'No',
+  },
+  {
+    key: 'muchSugar',
+    title: 'Lots of sugar',
+    question: 'Did you eat a lot of sugar today?',
+    yes: 'Yes',
+    no: 'No',
   },
 ] as const;
 

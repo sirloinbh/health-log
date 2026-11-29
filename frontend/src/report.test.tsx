@@ -18,7 +18,7 @@ const empty = {
   sleep: { days: 0, averageMinutes: null },
   calories: { days: 0, incompleteDays: 0, average: null },
   drinking: { days: 0, drinkingDays: 0 },
-  smoking: { days: 0, cigarettes: null, averagePerDay: null },
+  smoking: { days: 0, smokingDays: 0 },
   diet: { days: 0, yes: 0, normal: 0, overate: 0 },
   sleepGood: { days: 0, yes: 0 },
 };
@@ -44,7 +44,7 @@ const reportOf = (overrides: Record<string, unknown> = {}) => ({
     sleep: { days: 4, averageMinutes: 450 },
     calories: { days: 3, incompleteDays: 1, average: 1850 },
     drinking: { days: 5, drinkingDays: 2 },
-    smoking: { days: 2, cigarettes: 9, averagePerDay: 4.5 },
+    smoking: { days: 2, smokingDays: 1 },
     diet: { days: 4, yes: 3, normal: 1, overate: 0 },
     sleepGood: { days: 3, yes: 2 },
   },
@@ -73,7 +73,7 @@ const reportOf = (overrides: Record<string, unknown> = {}) => ({
   conditionAfter: {
     shortSleep: { with: group(4, 2.5, 3, 4.5), without: group(3, 4, 4.3, 2) },
     drinking: { with: group(3, 3, 3, 3), without: group(6, 4, 4, 2) },
-    junkFood: { with: group(0, null, null, null), without: group(5, 3.5, 3.5, 3.5) },
+    muchSugar: { with: group(0, null, null, null), without: group(5, 3.5, 3.5, 3.5) },
   },
   ...overrides,
 });
@@ -116,8 +116,7 @@ test('the dashboard asks for this week from the server date and shows each avera
   expect(stat('Average daily calories')).toHaveTextContent('excludes 1 day with unknown calories');
   expect(stat('Average daily calories')).toHaveTextContent('No records last week');
   expect(stat('Days with drinking')).toHaveTextContent('2 days (40%)');
-  expect(stat('Average daily smoking')).toHaveTextContent('4.5 cigarettes');
-  expect(stat('Average daily smoking')).toHaveTextContent('total 9 cigarettes');
+  expect(stat('Days with smoking')).toHaveTextContent('1 day (50%)');
   expect(stat('Diet kept')).toHaveTextContent('75%');
   expect(stat('Diet kept')).toHaveTextContent(
     '4 days checked · 1 normal · 0 overate · -25%p vs last week (2 days)',
@@ -144,7 +143,7 @@ test('a period with no record says so instead of showing zero', async () => {
     'Average sleep',
     'Average daily calories',
     'Days with drinking',
-    'Average daily smoking',
+    'Days with smoking',
     'Diet kept',
     'Sleep good',
   ]) {
@@ -817,8 +816,8 @@ test('the next-day condition is compared per input, and a side with too few days
       .map((cell) => cell.textContent),
   ).toEqual(['2.5', '3.0', '4.5']);
   expect(within(screen.getByRole('region', { name: 'Drinking' })).getByRole('table')).toBeTruthy();
-  // Junk food has no days on one side, under the minimum of 3, so a message replaces the table.
-  const junk = screen.getByRole('region', { name: 'Junk food' });
+  // A lot of sugar has no days on one side, under the minimum of 3, so a message replaces the table.
+  const junk = screen.getByRole('region', { name: 'Sugar' });
   expect(within(junk).queryByRole('table')).not.toBeInTheDocument();
   expect(within(junk).getByText(/Too few days to compare/)).toHaveTextContent('0 and 5 so far');
 });

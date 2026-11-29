@@ -52,6 +52,9 @@ const levelQuestions = [
 type Form = {
   dietLevel: DietLevel | null;
   waterLevel: WaterLevel | null;
+  smoked: boolean | null;
+  drank: boolean | null;
+  muchSugar: boolean | null;
   sleepGood: boolean | null;
   mood: number | null;
   energy: number | null;
@@ -73,6 +76,9 @@ function CheckForm({
   const [form, setForm] = useState<Form>(() => ({
     dietLevel: record?.dietLevel ?? null,
     waterLevel: record?.waterLevel ?? null,
+    smoked: record?.smoked ?? null,
+    drank: record?.drank ?? null,
+    muchSugar: record?.muchSugar ?? null,
     sleepGood: record?.sleepGood ?? null,
     mood: record?.mood ?? null,
     energy: record?.energy ?? null,
@@ -100,9 +106,12 @@ function CheckForm({
     // The save button stays pressable while saving (#126), and Enter in a field submits too.
     if (saving) return;
     const memo = form.memo.trim() || null;
-    const { dietLevel, waterLevel, sleepGood, mood, energy, stress } = form;
+    const { dietLevel, waterLevel, smoked, drank, muchSugar, sleepGood, mood, energy, stress } =
+      form;
     if (
-      [dietLevel, waterLevel, sleepGood, mood, energy, stress].every((value) => value === null) &&
+      [dietLevel, waterLevel, smoked, drank, muchSugar, sleepGood, mood, energy, stress].every(
+        (value) => value === null,
+      ) &&
       memo === null
     ) {
       error('Enter at least one check, score or note');
@@ -119,7 +128,18 @@ function CheckForm({
         await save.mutateAsync({
           path: pathOf(date),
           method: 'PUT',
-          body: { dietLevel, waterLevel, sleepGood, mood, energy, stress, memo },
+          body: {
+            dietLevel,
+            waterLevel,
+            smoked,
+            drank,
+            muchSugar,
+            sleepGood,
+            mood,
+            energy,
+            stress,
+            memo,
+          },
         }),
       );
     } catch (cause) {
@@ -308,6 +328,9 @@ function PeriodRates({ title, summary }: { title: string; summary: CheckSummary 
       <p className="break-keep">Diet: {dietSummaryText(summary.diet)}</p>
       <p className="break-keep">Water: {waterSummaryText(summary.water)}</p>
       <p className="break-keep">Sleep: {rateText(summary.sleep, 'Slept well')}</p>
+      <p className="break-keep">Smoked: {rateText(summary.smoked, 'Smoked')}</p>
+      <p className="break-keep">Alcohol: {rateText(summary.drank, 'Drank')}</p>
+      <p className="break-keep">Sugar: {rateText(summary.sugar, 'Lots of sugar')}</p>
     </section>
   );
 }

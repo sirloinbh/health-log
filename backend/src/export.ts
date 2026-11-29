@@ -72,16 +72,9 @@ export const kinds = {
         systolic_mmhg, diastolic_mmhg, memo
       FROM body_records WHERE record_date BETWEEN $1 AND $2 ORDER BY record_date`,
   },
-  habits: {
-    file: 'habits',
-    sql: `SELECT d.record_date AS date, d.cigarettes,
-        (SELECT string_agg(k.kind || ' ' || k.amount::float8 || ' ' || k.unit, '; ' ORDER BY k.position)
-         FROM habit_drinks k WHERE k.record_date = d.record_date) AS drinks
-      FROM habit_days d WHERE d.record_date BETWEEN $1 AND $2 ORDER BY d.record_date`,
-  },
   checks: {
     file: 'daily-checks',
-    sql: `SELECT record_date AS date, diet_level, water_level, sleep_good, mood, energy, stress, memo
+    sql: `SELECT record_date AS date, diet_level, water_level, smoked, drank, much_sugar, sleep_good, mood, energy, stress, memo
       FROM day_checks WHERE record_date BETWEEN $1 AND $2 ORDER BY record_date`,
   },
   intake: {

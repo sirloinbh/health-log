@@ -35,6 +35,9 @@ const rejects = async (body: unknown, message: string) => {
 test('a check is yes, no or left out; nothing else stands for one', async () => {
   for (const value of ['true', 1, 0, 'yes']) {
     await rejects({ sleepGood: value }, 'Sleep good must be either yes or no');
+    await rejects({ smoked: value }, 'Smoked must be either yes or no');
+    await rejects({ drank: value }, 'Drank alcohol must be either yes or no');
+    await rejects({ muchSugar: value }, 'Lots of sugar must be either yes or no');
   }
 });
 

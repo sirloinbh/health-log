@@ -230,14 +230,14 @@ test('migration 030 deletes water rows and refuses new ones', { skip }, async ()
 
 // Old habit rows are converted to the yes/no checks and the old tables go (#372).
 test(
-  'migration 031 converts habit rows to checks and drops the habit tables',
+  'migration 032 converts habit rows to checks and drops the habit tables',
   { skip },
   async () => {
     const files = await readMigrations(dir);
     await withEmptySchema('habit_checks', async (client) => {
       await migrate(
         client,
-        files.filter((candidate) => candidate.name < '031_'),
+        files.filter((candidate) => candidate.name < '032_'),
       );
       await client.query(
         `INSERT INTO habit_days (record_date, cigarettes, drinks_recorded) VALUES
@@ -252,7 +252,7 @@ test(
       await client.query(
         `INSERT INTO day_checks (record_date, diet_level) VALUES ('1990-09-04', 'kept')`,
       );
-      assert.deepEqual(await migrate(client, files), ['031_habit_checks.sql']);
+      assert.deepEqual(await migrate(client, files), ['032_habit_checks.sql']);
       const { rows } = await client.query(
         `SELECT to_char(record_date, 'YYYY-MM-DD') AS date, smoked, drank, diet_level AS diet
        FROM day_checks ORDER BY record_date`,

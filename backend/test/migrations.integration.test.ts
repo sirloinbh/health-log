@@ -343,14 +343,14 @@ test('the migrate command applies, then reports nothing to apply', { skip }, asy
 
 // Old sleep answers are mapped, the sleep table and the sleep goal go (#373).
 test(
-  'migration 035 maps sleep_good, drops sleep_records and the sleep goal',
+  'migration 036 maps sleep_good, drops sleep_records and the sleep goal',
   { skip },
   async () => {
     const files = await readMigrations(dir);
     await withEmptySchema('sleep_level', async (client) => {
       await migrate(
         client,
-        files.filter((candidate) => candidate.name < '035_'),
+        files.filter((candidate) => candidate.name < '036_'),
       );
       await client.query(
         `INSERT INTO day_checks (record_date, sleep_good, diet_level) VALUES
@@ -362,9 +362,9 @@ test(
       assert.deepEqual(
         await migrate(
           client,
-          files.filter((candidate) => candidate.name < '036_'),
+          files.filter((candidate) => candidate.name < '037_'),
         ),
-        ['035_sleep_level.sql'],
+        ['036_sleep_level.sql'],
       );
       const { rows } = await client.query(
         `SELECT to_char(record_date, 'YYYY-MM-DD') AS date, sleep_level AS level

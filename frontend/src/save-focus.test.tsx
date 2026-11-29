@@ -7,7 +7,6 @@ import { ChecksCard } from './checks';
 import { BusyButton } from './components/busy-button/busy-button';
 import { GoalsSettings } from './goals';
 import { MealCard } from './meals';
-import { SleepCard } from './sleep';
 import { findLive, queryLive } from './test/live';
 import { renderWithQuery } from './test/query';
 
@@ -52,17 +51,6 @@ const cases: {
   /** Fills the form and returns the button to press. */
   fill: () => Promise<HTMLElement>;
 }[] = [
-  {
-    name: 'Sleep',
-    ui: <SleepCard date={date} />,
-    empty: () => ({ record: null }),
-    fill: async () => {
-      await screen.findByLabelText('Bedtime');
-      change('Bedtime', '23:30');
-      change('Wake-up time', '07:00');
-      return screen.getByRole('button', { name: 'Save' });
-    },
-  },
   {
     name: 'Body',
     ui: <BodyCard date={date} />,
@@ -133,7 +121,7 @@ const cases: {
     empty: () => ({
       today: '2026-11-06',
       week,
-      current: { calories: null, protein: null, sleep: null, sober_days: null },
+      current: { calories: null, protein: null, sober_days: null },
       history: [],
     }),
     fill: async () => {

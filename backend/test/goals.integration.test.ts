@@ -18,7 +18,6 @@ const clean = async () => {
   // Goals hold from their date onwards, so none from this file may outlive it.
   await pool.query('DELETE FROM goals WHERE effective_from BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM meal_entries WHERE entry_date BETWEEN $1 AND $2', [first, last]);
-  await pool.query('DELETE FROM sleep_records WHERE sleep_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM day_checks WHERE record_date BETWEEN $1 AND $2', [first, last]);
 };
 
@@ -42,7 +41,7 @@ type Item = { item: string; goal: Goal; status: string | null; actual: Record<st
 type Day = {
   date: string;
   items: Item[];
-  checks: { dietLevel: string | null; sleepGood: boolean | null } | null;
+  checks: { dietLevel: string | null; sleepLevel: string | null } | null;
 };
 type Goals = {
   today: string;
@@ -80,17 +79,6 @@ const eat = (date: string, calories: number | null, protein: number | null, serv
     [date, servings, calories, protein],
   );
 
-const sleep = (date: string, minutes: number) => {
-  // Up at 07:00 Seoul time on the day.
-  const wakeAt = new Date(`${date}T07:00:00+09:00`);
-  const bedAt = new Date(wakeAt.getTime() - minutes * 60_000);
-  return pool.query(
-    `INSERT INTO sleep_records (sleep_date, bed_at, wake_at, duration_minutes)
-     VALUES ($1, $2, $3, $4)`,
-    [date, bedAt.toISOString(), wakeAt.toISOString(), minutes],
-  );
-};
-
 const drinks = async (date: string, drank: boolean) => {
   await pool.query(
     `INSERT INTO day_checks (record_date, drank) VALUES ($1, $2)
@@ -123,7 +111,6 @@ test('a day without records is "none", not missed, for every goal', { skip }, as
   await withApi(pool, async (call) => {
     await setGoal(call, 'calories', '1981-04-01', 2000);
     await setGoal(call, 'protein', '1981-04-01', 100);
-    await setGoal(call, 'sleep', '1981-04-01', 420);
     await setGoal(call, 'sober_days', '1981-04-01', 5);
     const empty = await day(call, '1981-04-08');
     assert.deepEqual(
@@ -131,7 +118,6 @@ test('a day without records is "none", not missed, for every goal', { skip }, as
       [
         ['calories', 'none'],
         ['protein', 'none'],
-        ['sleep', 'none'],
         ['sober_days', 'none'],
       ],
     );
@@ -177,19 +163,6 @@ test('meal totals are counted per serving, and protein is a floor', { skip }, as
   });
 });
 
-test('sleep is judged by the night filed under the day', { skip }, async (t) => {
-  t.after(clean);
-  await withApi(pool, async (call) => {
-    await setGoal(call, 'sleep', '1981-07-01', 420);
-    await sleep('1981-07-02', 420);
-    await sleep('1981-07-03', 419);
-    const enough = itemOf(await day(call, '1981-07-02'), 'sleep');
-    assert.deepEqual(enough.actual, { minutes: 420 });
-    assert.equal(enough.status, 'met');
-    assert.equal(itemOf(await day(call, '1981-07-03'), 'sleep').status, 'missed');
-  });
-});
-
 test('sober days count over the Monday-to-Sunday week', { skip }, async (t) => {
   t.after(clean);
   await withApi(pool, async (call) => {
@@ -227,11 +200,11 @@ test('the day answers with its own checks beside the verdicts', { skip }, async 
   t.after(clean);
   await withApi(pool, async (call) => {
     await pool.query(
-      "INSERT INTO day_checks (record_date, diet_level, sleep_good) VALUES ('1981-08-03', 'overate', NULL)",
+      "INSERT INTO day_checks (record_date, diet_level, sleep_level) VALUES ('1981-08-03', 'overate', NULL)",
     );
     assert.deepEqual((await day(call, '1981-08-03')).checks, {
       dietLevel: 'overate',
-      sleepGood: null,
+      sleepLevel: null,
     });
   });
 });
@@ -244,35 +217,41 @@ test(
     await withApi(
       pool,
       async (call) => {
-        await setGoal(call, 'sleep', '1981-09-01', 420);
-        await setGoal(call, 'sleep', '1981-09-20', 480);
+        await setGoal(call, 'protein', '1981-09-01', 420);
+        await setGoal(call, 'protein', '1981-09-20', 480);
         // A start date after today is kept but not current yet.
-        const goals = await setGoal(call, 'sleep', '1981-10-01', 400);
+        const goals = await setGoal(call, 'protein', '1981-10-01', 400);
         assert.equal(goals.today, '1981-09-25');
-        assert.deepEqual(goals.current.sleep, { from: '1981-09-20', target: 480 });
+        assert.deepEqual(goals.current.protein, { from: '1981-09-20', target: 480 });
         assert.equal(goals.current.calories, null);
         assert.deepEqual(
           goals.history
-            .filter((goal) => goal.item === 'sleep' && goal.from.startsWith('1981'))
+            .filter((goal) => goal.item === 'protein' && goal.from.startsWith('1981'))
             .map((goal) => goal.from),
           ['1981-10-01', '1981-09-20', '1981-09-01'],
         );
         // Setting the same start date again replaces that change only.
-        const replaced = await setGoal(call, 'sleep', '1981-09-20', 450);
-        assert.deepEqual(replaced.current.sleep, { from: '1981-09-20', target: 450 });
+        const replaced = await setGoal(call, 'protein', '1981-09-20', 450);
+        assert.deepEqual(replaced.current.protein, { from: '1981-09-20', target: 450 });
         assert.equal(
-          replaced.history.filter((goal) => goal.item === 'sleep' && goal.from.startsWith('1981'))
+          replaced.history.filter((goal) => goal.item === 'protein' && goal.from.startsWith('1981'))
             .length,
           3,
         );
 
-        assert.equal((await call('/api/goals/sleep/1981-09-20', { method: 'DELETE' })).status, 204);
+        assert.equal(
+          (await call('/api/goals/protein/1981-09-20', { method: 'DELETE' })).status,
+          204,
+        );
         const { data } = await call('/api/goals');
-        assert.deepEqual((data as unknown as Goals).current.sleep, {
+        assert.deepEqual((data as unknown as Goals).current.protein, {
           from: '1981-09-01',
           target: 420,
         });
-        assert.equal((await call('/api/goals/sleep/1981-09-20', { method: 'DELETE' })).status, 404);
+        assert.equal(
+          (await call('/api/goals/protein/1981-09-20', { method: 'DELETE' })).status,
+          404,
+        );
       },
       { today: () => '1981-09-25' },
     );
@@ -315,9 +294,9 @@ test('the database refuses goals the API would never write', { skip }, async (t)
   await assert.rejects(insert('water', 1));
   await assert.rejects(insert('calories', 99));
   await assert.rejects(insert('protein', 1001));
-  await assert.rejects(insert('sleep', 59));
   await assert.rejects(insert('sober_days', 0));
   await assert.rejects(insert('sober_days', 8));
   await assert.rejects(insert('last_meal', 1260), 'the removed goal is refused');
+  await assert.rejects(insert('sleep', 420), 'the removed sleep goal is refused');
   await insert('sober_days', null);
 });

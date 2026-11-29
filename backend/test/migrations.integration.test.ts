@@ -340,3 +340,50 @@ test('the migrate command applies, then reports nothing to apply', { skip }, asy
     assert.deepEqual(await recorded(client), names);
   });
 });
+
+// Old sleep answers are mapped, the sleep table and the sleep goal go (#373).
+test(
+  'migration 036 maps sleep_good, drops sleep_records and the sleep goal',
+  { skip },
+  async () => {
+    const files = await readMigrations(dir);
+    await withEmptySchema('sleep_level', async (client) => {
+      await migrate(
+        client,
+        files.filter((candidate) => candidate.name < '036_'),
+      );
+      await client.query(
+        `INSERT INTO day_checks (record_date, sleep_good, diet_level) VALUES
+       ('1990-10-01', true, NULL), ('1990-10-02', false, NULL), ('1990-10-03', NULL, 'kept')`,
+      );
+      await client.query(
+        `INSERT INTO goals (item, effective_from, target) VALUES ('sleep', '1990-10-01', 420), ('protein', '1990-10-01', 100)`,
+      );
+      assert.deepEqual(
+        await migrate(
+          client,
+          files.filter((candidate) => candidate.name < '037_'),
+        ),
+        ['036_sleep_level.sql'],
+      );
+      const { rows } = await client.query(
+        `SELECT to_char(record_date, 'YYYY-MM-DD') AS date, sleep_level AS level
+       FROM day_checks ORDER BY record_date`,
+      );
+      assert.deepEqual(rows, [
+        { date: '1990-10-01', level: 'good' },
+        { date: '1990-10-02', level: 'short' },
+        { date: '1990-10-03', level: null },
+      ]);
+      const gone = await client.query(`SELECT to_regclass('sleep_records') AS t`);
+      assert.equal(gone.rows[0].t, null);
+      const goals = await client.query(`SELECT item FROM goals`);
+      assert.deepEqual(goals.rows, [{ item: 'protein' }]);
+      await assert.rejects(
+        client.query(
+          `INSERT INTO day_checks (record_date, sleep_level) VALUES ('1990-10-04', 'x')`,
+        ),
+      );
+    });
+  },
+);

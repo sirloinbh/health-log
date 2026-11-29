@@ -32,7 +32,6 @@ test('a date past either end is a 400 on every day route and the report, before 
       for (const path of [
         `/api/report?period=week&date=${date}`,
         `/api/report?period=month&date=${date}`,
-        `/api/sleep/${date}`,
         `/api/body/${date}`,
         `/api/checks/${date}`,
         `/api/checks/${date}`,

@@ -49,7 +49,7 @@ test('requests to different feature routers share one budget', async () => {
     pool,
     async (call) => {
       assert.notEqual((await call('/api/foods')).status, 429);
-      assert.notEqual((await call('/api/sleep?from=2026-01-01&to=2026-01-07')).status, 429);
+      assert.notEqual((await call('/api/body?from=2026-01-01&to=2026-01-07')).status, 429);
       assert.notEqual((await call('/api/goals')).status, 429);
       const before = queries.length;
 

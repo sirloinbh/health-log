@@ -21,7 +21,6 @@ import { type Health, healthText } from './health';
 import { IntakeCard } from './intake';
 import { MealCard } from './meals';
 import { RemindersCard } from './reminders';
-import { SleepCard } from './sleep';
 import { SymptomsCard } from './symptoms';
 import { VisitsCard } from './visit-card';
 import { WorkoutsCard } from './workouts';
@@ -202,7 +201,6 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Coming days are counted from the real today, so only today's page shows them (#48). */}
         {lastToday === date ? <RemindersCard key={`reminders-${date}`} /> : null}
-        <SleepCard key={date} date={date} />
         <MealCard key={`meal-${date}`} date={date} />
         <BodyCard key={`body-${date}`} date={date} />
         <IntakeCard key={`intake-${date}`} date={date} />

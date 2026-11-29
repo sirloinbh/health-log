@@ -10,7 +10,6 @@ afterEach(() => {
 test('the kinds match what the API offers, each once, in the order shown', () => {
   expect(exportKinds.map((kind) => kind.key)).toEqual([
     'meals',
-    'sleep',
     'body',
     'checks',
     'intake',

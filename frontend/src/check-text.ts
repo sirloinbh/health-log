@@ -8,7 +8,7 @@ export type DayCheck = {
   smoked: boolean | null;
   drank: boolean | null;
   muchSugar: boolean | null;
-  sleepGood: boolean | null;
+  sleepLevel: SleepLevel | null;
   mood: number | null;
   energy: number | null;
   stress: number | null;
@@ -17,9 +17,11 @@ export type DayCheck = {
 
 export type DietLevel = 'kept' | 'normal' | 'overate';
 export type WaterLevel = 'enough' | 'normal' | 'little';
+export type SleepLevel = 'good' | 'normal' | 'short';
 type Rate = { days: number; yes: number };
 type DietCount = Rate & { normal: number; overate: number };
 type WaterCount = Rate & { normal: number; little: number };
+type SleepCount = Rate & { normal: number; short: number };
 export type CheckSummary = {
   from: string;
   to: string;
@@ -28,7 +30,7 @@ export type CheckSummary = {
   smoked: Rate;
   drank: Rate;
   sugar: Rate;
-  sleep: Rate;
+  sleep: SleepCount;
 };
 export type CheckDay = { record: DayCheck | null; week: CheckSummary; month: CheckSummary };
 
@@ -64,14 +66,23 @@ export const waterSummaryText = ({ days, yes, normal, little }: WaterCount) =>
     ? 'No records'
     : `Enough ${yes}, Normal ${normal}, Little ${little} of ${plural(days, 'day')}`;
 
+/** The night before, judged once in three levels; no times and no hours. */
+export const sleepChoices: { value: SleepLevel; label: string }[] = [
+  { value: 'good', label: 'Slept well' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'short', label: 'Slept little' },
+];
+
+export const sleepText = (level: SleepLevel | null) =>
+  sleepChoices.find((choice) => choice.value === level)?.label ?? 'Not checked';
+
+/** "Slept well 2, Normal 1, Slept little 1 of 4 days", or "No records". */
+export const sleepSummaryText = ({ days, yes, normal, short }: SleepCount) =>
+  days === 0
+    ? 'No records'
+    : `Slept well ${yes}, Normal ${normal}, Slept little ${short} of ${plural(days, 'day')}`;
+
 export const questions = [
-  {
-    key: 'sleepGood',
-    title: 'Sleep',
-    question: 'Did you sleep well?',
-    yes: 'Slept well',
-    no: 'Slept badly',
-  },
   { key: 'smoked', title: 'Smoked', question: 'Did you smoke today?', yes: 'Yes', no: 'No' },
   {
     key: 'drank',

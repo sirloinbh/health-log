@@ -9,7 +9,7 @@ import { unexpectedRequest } from './test/requests';
 const noGoals = {
   today: '2026-10-26',
   week: { from: '2026-10-26', to: '2026-11-01' },
-  current: { calories: null, protein: null, sleep: null, sober_days: null },
+  current: { calories: null, protein: null, sober_days: null },
   history: [],
 };
 
@@ -18,13 +18,12 @@ const noReminders = { today: '2026-10-26', until: '2026-11-02', leadDays: 7, rem
 
 // The overview's report of the week of 2026-10-26, with nothing recorded.
 const none = {
-  sleep: { days: 0, averageMinutes: null },
   calories: { days: 0, incompleteDays: 0, average: null },
   drinking: { days: 0, drinkingDays: 0 },
   smoking: { days: 0, smokingDays: 0 },
   diet: { days: 0, yes: 0 },
   water: { days: 0, yes: 0 },
-  sleepGood: { days: 0, yes: 0 },
+  sleepGood: { days: 0, yes: 0, normal: 0, short: 0 },
 };
 const noScore = { days: 0, average: null };
 const noGroup = { days: 0, mood: noScore, energy: noScore, stress: noScore };
@@ -34,13 +33,13 @@ const noReport = {
   previous: { from: '2026-10-19', to: '2026-10-25', ...none },
   days: [],
   sleepAfterDrinking: {
-    afterDrinking: { nights: 0, averageMinutes: null },
-    afterNoDrinking: { nights: 0, averageMinutes: null },
+    afterDrinking: { nights: 0, good: 0, normal: 0, short: 0 },
+    afterNoDrinking: { nights: 0, good: 0, normal: 0, short: 0 },
   },
   sleepAfterCaffeine: {
-    none: { nights: 0, averageMinutes: null },
-    low: { nights: 0, averageMinutes: null },
-    high: { nights: 0, averageMinutes: null },
+    none: { nights: 0, good: 0, normal: 0, short: 0 },
+    low: { nights: 0, good: 0, normal: 0, short: 0 },
+    high: { nights: 0, good: 0, normal: 0, short: 0 },
   },
   conditionAfter: Object.fromEntries(
     ['shortSleep', 'drinking', 'muchSugar'].map((key) => [

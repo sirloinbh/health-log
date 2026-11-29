@@ -206,7 +206,7 @@ test('a missing or unreadable kind or date, or a start after the end, is 400 and
     '/api/export?kind=meals&from=2026-02-30&to=2026-03-31',
     '/api/export?kind=meals&from=2026-03-01&to=31-03-2026',
     '/api/export?kind=meals&from=2026-03-31&to=2026-03-01',
-    '/api/export?kind=meals&kind=sleep&from=2026-03-01&to=2026-03-31',
+    '/api/export?kind=meals&kind=body&from=2026-03-01&to=2026-03-31',
   ];
   const { pool, queries } = standIn(['date'], []);
   for (const path of bad) {

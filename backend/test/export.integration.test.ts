@@ -21,7 +21,6 @@ let pool: Pool;
 const clean = async () => {
   for (const [table, column] of [
     ['meal_entries', 'entry_date'],
-    ['sleep_records', 'sleep_date'],
     ['body_records', 'record_date'],
     ['day_checks', 'record_date'],
     ['intake_entries', 'record_date'],
@@ -47,17 +46,12 @@ before(async () => {
     [`${tag}-밥 "특선", 곁들임\n둘째 줄`, `${tag}-과자`, `${tag}-outside`],
   );
   await pool.query(
-    `INSERT INTO sleep_records (sleep_date, bed_at, wake_at, duration_minutes, sleep_score)
-     VALUES ('1991-05-03', '1991-05-02 23:10:00+09', '1991-05-03 06:40:00+09', 450, 80),
-            ('1991-06-03', '1991-06-02 23:10:00+09', '1991-06-03 06:40:00+09', 450, 70)`,
-  );
-  await pool.query(
     `INSERT INTO body_records (record_date, weight_kg, memo)
      VALUES ('1991-05-04', 70.5, '=1+1'), ('1991-04-04', 60, NULL)`,
   );
   await pool.query(
-    `INSERT INTO day_checks (record_date, diet_level, water_level, smoked, drank, much_sugar, sleep_good, mood, memo)
-     VALUES ('1991-05-06', 'normal', 'little', false, true, false, false, 4, '괜찮음')`,
+    `INSERT INTO day_checks (record_date, diet_level, water_level, smoked, drank, much_sugar, sleep_level, mood, memo)
+     VALUES ('1991-05-06', 'normal', 'little', false, true, false, 'short', 4, '괜찮음')`,
   );
   await pool.query(
     `INSERT INTO intake_entries (record_date, kind, amount, consumed_at)
@@ -127,17 +121,6 @@ test('meals come with the eaten amounts and a quoted multi-line name', { skip },
   );
 });
 
-test('sleep is written in Asia/Seoul and only for the range', { skip }, async () => {
-  const { text } = await download('sleep');
-  assert.equal(
-    rowsOf(
-      text,
-      'date,bed_at,wake_at,duration_minutes,deep_minutes,light_minutes,rem_minutes,awake_minutes,sleep_score,source',
-    ),
-    '1991-05-03,1991-05-02 23:10,1991-05-03 06:40,450,,,,,80,manual\r\n',
-  );
-});
-
 test('body keeps a note that starts like a formula as text', { skip }, async () => {
   const { text } = await download('body');
   assert.equal(
@@ -150,9 +133,9 @@ test('daily checks and intake', { skip }, async () => {
   assert.equal(
     rowsOf(
       (await download('checks')).text,
-      'date,diet_level,water_level,smoked,drank,much_sugar,sleep_good,mood,energy,stress,memo',
+      'date,diet_level,water_level,smoked,drank,much_sugar,sleep_level,mood,energy,stress,memo',
     ),
-    '1991-05-06,normal,little,false,true,false,false,4,,,괜찮음\r\n',
+    '1991-05-06,normal,little,false,true,false,short,4,,,괜찮음\r\n',
   );
   assert.equal(
     rowsOf((await download('intake')).text, 'date,kind,amount,consumed_at'),

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { judgeAtLeast, judgeAtMost, judgeSleep, judgeSoberWeek } from '../src/goals.js';
+import { judgeAtLeast, judgeAtMost, judgeSoberWeek } from '../src/goals.js';
 import { withApi } from './helpers.js';
 
 const recording = () => {
@@ -37,7 +37,6 @@ test('a day with no meals is no record, never a miss', () => {
   const none = { entries: 0, total: null, missing: 0 };
   assert.equal(judgeAtMost(2000, none), 'none');
   assert.equal(judgeAtLeast(100, none), 'none');
-  assert.equal(judgeSleep(420, null), 'none');
   assert.equal(judgeSoberWeek(5, { recordedDays: 0, soberDays: 0 }), 'none');
 });
 
@@ -62,11 +61,6 @@ test('an entry with an unknown value decides only what the known part already se
   assert.equal(judgeAtMost(2000, { entries: 1, total: null, missing: 1 }), 'unknown');
 });
 
-test('a sleep goal is met at its length and missed below it', () => {
-  assert.equal(judgeSleep(420, 420), 'met');
-  assert.equal(judgeSleep(420, 419), 'missed');
-});
-
 test('a sober week stays open until the unrecorded days cannot change it', () => {
   // Goal 5 of 7: two drinking days still leave five.
   assert.equal(judgeSoberWeek(5, { recordedDays: 2, soberDays: 0 }), 'unknown');
@@ -80,8 +74,7 @@ test('each goal takes a whole number in its own range, or null to turn it off', 
   await rejects('/api/goals/calories', { from, target: 10_001 }, 400, 'at most 10000 kcal');
   await rejects('/api/goals/calories', { from, target: 1800.5 }, 400, 'whole number');
   await rejects('/api/goals/protein', { from, target: 0 }, 400, 'at least 1 g');
-  await rejects('/api/goals/sleep', { from, target: 59 }, 400, 'at least 60 min');
-  await rejects('/api/goals/sleep', { from, target: 1441 }, 400, 'at most 1440 min');
+  await rejects('/api/goals/sleep', { from, target: 420 }, 404, 'Unknown goal item');
   await rejects('/api/goals/sober_days', { from, target: 8 }, 400, 'at most 7 days');
   // #207: one day reads as one.
   await rejects('/api/goals/sober_days', { from, target: 0 }, 400, 'at least 1 day$');
@@ -105,7 +98,7 @@ test('a bad date or item in the path is refused before the database', async () =
   const { pool, queries } = recording();
   await withApi(pool, async (call) => {
     assert.equal((await call('/api/goals/days/2026-13-01')).status, 400);
-    assert.equal((await call('/api/goals/sleep/2026-02-30', { method: 'DELETE' })).status, 400);
+    assert.equal((await call('/api/goals/protein/2026-02-30', { method: 'DELETE' })).status, 400);
     assert.equal((await call('/api/goals/water/2026-11-01', { method: 'DELETE' })).status, 404);
   });
   assert.equal(queries.length, 0);

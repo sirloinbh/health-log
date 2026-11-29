@@ -27,6 +27,12 @@ const waterLevel = z
   .nullable()
   .default(null);
 
+// null: not checked. Never read as a bad night.
+const sleepLevel = z
+  .enum(['good', 'normal', 'short'], { error: 'Sleep must be good, normal or short' })
+  .nullable()
+  .default(null);
+
 // null: not rated. 1 to 5 whole numbers only.
 const score = (label: string) =>
   z
@@ -45,7 +51,7 @@ export const checkInput = z
       smoked: check('Smoked'),
       drank: check('Drank alcohol'),
       muchSugar: check('Lots of sugar'),
-      sleepGood: check('Sleep good'),
+      sleepLevel,
       mood: score('Mood'),
       energy: score('Energy'),
       stress: score('Stress'),
@@ -74,7 +80,7 @@ type CheckRecord = {
   smoked: boolean | null;
   drank: boolean | null;
   muchSugar: boolean | null;
-  sleepGood: boolean | null;
+  sleepLevel: 'good' | 'normal' | 'short' | null;
   mood: number | null;
   energy: number | null;
   stress: number | null;
@@ -99,6 +105,8 @@ type Summary = {
   sugarYes: number;
   sleepDays: number;
   sleepGood: number;
+  sleepNormal: number;
+  sleepShort: number;
 };
 
 const readSummary = async (db: Db, { from, to }: { from: string; to: string }) => {
@@ -119,8 +127,10 @@ const readSummary = async (db: Db, { from, to }: { from: string; to: string }) =
        count(*) FILTER (WHERE drank) AS "drankYes",
        count(much_sugar) AS "sugarDays",
        count(*) FILTER (WHERE much_sugar) AS "sugarYes",
-       count(sleep_good) AS "sleepDays",
-       count(*) FILTER (WHERE sleep_good) AS "sleepGood"
+       count(sleep_level) AS "sleepDays",
+       count(*) FILTER (WHERE sleep_level = 'good') AS "sleepGood",
+       count(*) FILTER (WHERE sleep_level = 'normal') AS "sleepNormal",
+       count(*) FILTER (WHERE sleep_level = 'short') AS "sleepShort"
      FROM day_checks WHERE record_date BETWEEN $1 AND $2`,
     [from, to],
   );
@@ -143,7 +153,12 @@ const readSummary = async (db: Db, { from, to }: { from: string; to: string }) =
     smoked: { days: row.smokedDays, yes: row.smokedYes },
     drank: { days: row.drankDays, yes: row.drankYes },
     sugar: { days: row.sugarDays, yes: row.sugarYes },
-    sleep: { days: row.sleepDays, yes: row.sleepGood },
+    sleep: {
+      days: row.sleepDays,
+      yes: row.sleepGood,
+      normal: row.sleepNormal,
+      short: row.sleepShort,
+    },
   };
 };
 
@@ -151,7 +166,7 @@ const readDay = async (db: Db, date: string) => {
   const { week, month } = periodsOf(date);
   const { rows } = await db.query<CheckRecord>(
     `SELECT record_date AS date, diet_level AS "dietLevel", water_level AS "waterLevel", smoked, drank,
-            much_sugar AS "muchSugar", sleep_good AS "sleepGood",
+            much_sugar AS "muchSugar", sleep_level AS "sleepLevel",
             mood, energy, stress, memo
      FROM day_checks WHERE record_date = $1`,
     [date],
@@ -178,7 +193,7 @@ export function checksRouter(pool: Pool) {
     // The save and the rates it answers with succeed together.
     const day = await inTransaction(pool, async (client) => {
       await client.query(
-        `INSERT INTO day_checks (record_date, diet_level, water_level, smoked, drank, much_sugar, sleep_good,
+        `INSERT INTO day_checks (record_date, diet_level, water_level, smoked, drank, much_sugar, sleep_level,
            mood, energy, stress, memo)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          ON CONFLICT (record_date) DO UPDATE SET
@@ -187,7 +202,7 @@ export function checksRouter(pool: Pool) {
            smoked = EXCLUDED.smoked,
            drank = EXCLUDED.drank,
            much_sugar = EXCLUDED.much_sugar,
-           sleep_good = EXCLUDED.sleep_good,
+           sleep_level = EXCLUDED.sleep_level,
            mood = EXCLUDED.mood,
            energy = EXCLUDED.energy,
            stress = EXCLUDED.stress,
@@ -200,7 +215,7 @@ export function checksRouter(pool: Pool) {
           input.smoked,
           input.drank,
           input.muchSugar,
-          input.sleepGood,
+          input.sleepLevel,
           input.mood,
           input.energy,
           input.stress,

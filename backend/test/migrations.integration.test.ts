@@ -228,6 +228,44 @@ test('migration 030 deletes water rows and refuses new ones', { skip }, async ()
   });
 });
 
+// The last meal goal has nothing left to judge, so 033 deletes its rows and refuses new ones (#374).
+test('migration 033 deletes last meal goals and keeps the others', { skip }, async () => {
+  const files = await readMigrations(dir);
+  await withEmptySchema('last_meal_goal', async (client) => {
+    await migrate(
+      client,
+      files.filter((candidate) => candidate.name < '033_'),
+    );
+    await client.query(
+      `INSERT INTO goals (item, effective_from, target) VALUES
+       ('calories', '1990-09-01', 2000), ('last_meal', '1990-09-01', 1260),
+       ('last_meal', '1990-09-10', NULL)`,
+    );
+    assert.deepEqual(
+      await migrate(
+        client,
+        files.filter((candidate) => candidate.name < '034_'),
+      ),
+      ['033_remove_last_meal_goal.sql'],
+    );
+    const { rows } = await client.query<{ item: string }>('SELECT item FROM goals');
+    assert.deepEqual(rows, [{ item: 'calories' }]);
+    await assert.rejects(
+      client.query(
+        `INSERT INTO goals (item, effective_from, target) VALUES ('last_meal', '1990-09-02', 1260)`,
+      ),
+    );
+    await client.query(
+      `INSERT INTO goals (item, effective_from, target) VALUES ('sleep', '1990-09-02', 420)`,
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO goals (item, effective_from, target) VALUES ('sleep', '1990-09-03', 30)`,
+      ),
+    );
+  });
+});
+
 // Old habit rows are converted to the yes/no checks and the old tables go (#372).
 test(
   'migration 032 converts habit rows to checks and drops the habit tables',
@@ -252,7 +290,13 @@ test(
       await client.query(
         `INSERT INTO day_checks (record_date, diet_level) VALUES ('1990-09-04', 'kept')`,
       );
-      assert.deepEqual(await migrate(client, files), ['032_habit_checks.sql']);
+      assert.deepEqual(
+        await migrate(
+          client,
+          files.filter((candidate) => candidate.name < '033_'),
+        ),
+        ['032_habit_checks.sql'],
+      );
       const { rows } = await client.query(
         `SELECT to_char(record_date, 'YYYY-MM-DD') AS date, smoked, drank, diet_level AS diet
        FROM day_checks ORDER BY record_date`,

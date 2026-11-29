@@ -125,7 +125,6 @@ test('a day without records is "none", not missed, for every goal', { skip }, as
     await setGoal(call, 'protein', '1981-04-01', 100);
     await setGoal(call, 'sleep', '1981-04-01', 420);
     await setGoal(call, 'sober_days', '1981-04-01', 5);
-    await setGoal(call, 'last_meal', '1981-04-01', 1260);
     const empty = await day(call, '1981-04-08');
     assert.deepEqual(
       empty.items.map(({ item, status }) => [item, status]),
@@ -134,7 +133,6 @@ test('a day without records is "none", not missed, for every goal', { skip }, as
         ['protein', 'none'],
         ['sleep', 'none'],
         ['sober_days', 'none'],
-        ['last_meal', 'none'],
       ],
     );
     assert.equal(empty.checks, null);
@@ -320,27 +318,6 @@ test('the database refuses goals the API would never write', { skip }, async (t)
   await assert.rejects(insert('sleep', 59));
   await assert.rejects(insert('sober_days', 0));
   await assert.rejects(insert('sober_days', 8));
-  await assert.rejects(insert('last_meal', 0));
-  await assert.rejects(insert('last_meal', 1440));
-  await insert('last_meal', 1260);
+  await assert.rejects(insert('last_meal', 1260), 'the removed goal is refused');
   await insert('sober_days', null);
 });
-
-test(
-  'the last meal goal has no meal time to judge now, so it stays undecided',
-  { skip },
-  async (t) => {
-    t.after(clean);
-    await withApi(pool, async (call) => {
-      await setGoal(call, 'last_meal', '1981-05-01', 1260);
-      await pool.query('INSERT INTO meal_entries (entry_date, servings, name) VALUES ($1, 1, $2)', [
-        '1981-05-04',
-        'goal-test',
-      ]);
-      const item = itemOf(await day(call, '1981-05-04'), 'last_meal');
-      // Meals have no time of day (#375); the goal is removed by #374.
-      assert.equal(item.status, 'none');
-      assert.deepEqual(item.actual, { slots: [] });
-    });
-  },
-);

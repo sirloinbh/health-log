@@ -14,7 +14,7 @@ A visit is now the date, the clinic, the reason for going, the treatment receive
 - **Search** now matches the clinic, the reason and the treatment (it matched the clinic and procedure names before).
 - The reminder for a visit says "Last treatment: ..." instead of listing procedures.
 
-## Old data (migration `033_visit_reason_treatment.sql`, per the user decision of 2026-11-29)
+## Old data (migration `034_visit_reason_treatment.sql`, per the user decision of 2026-11-29)
 
 - `note` becomes `reason`, cut to the first 300 characters (the old limit was 1000; longer text is shortened, nothing else is kept of it).
 - The procedure names, in the order entered and joined with ", ", become `treatment`, cut to 300 characters.
@@ -44,4 +44,4 @@ Made-up values only.
 ## After merging origin/main
 
 - `backend/src/content-search.ts` (#390, top-bar search) read `department` and `note` of visits; it now searches the clinic, reason and treatment.
-- Migration 033 copies the old data only while `clinic_visits.note` still exists: on a fresh database the migrator applies 015 again after 033, which recreates an empty `clinic_procedures` (this broke CI e2e once). Tried both on a fresh database and on one with old rows.
+- Migration 034 copies the old data only while `clinic_visits.note` still exists: on a fresh database the migrator applies 015 again after 034, which recreates an empty `clinic_procedures` (this broke CI e2e once). Tried both on a fresh database and on one with old rows.

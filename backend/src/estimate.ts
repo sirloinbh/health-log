@@ -96,7 +96,7 @@ export async function estimateItem(
   }
 }
 
-export const markFailed = async (db: Db, entryId: number) => {
+const markFailed = async (db: Db, entryId: number) => {
   try {
     await db.query(
       "UPDATE meal_entries SET estimate_status = 'failed' WHERE id = $1 AND estimate_status = 'pending'",

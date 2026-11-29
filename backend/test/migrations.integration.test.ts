@@ -203,7 +203,13 @@ test('migration 030 deletes water rows and refuses new ones', { skip }, async ()
       `INSERT INTO intake_entries (record_date, kind, amount) VALUES
        ('1990-08-01', 'water', 250), ('1990-08-01', 'coffee', 95), ('1990-08-02', 'water', 250)`,
     );
-    assert.deepEqual(await migrate(client, files), ['030_water_level.sql']);
+    assert.deepEqual(
+      await migrate(
+        client,
+        files.filter((candidate) => candidate.name < '031_'),
+      ),
+      ['030_water_level.sql'],
+    );
     const { rows } = await client.query<{ kind: string }>('SELECT kind FROM intake_entries');
     assert.deepEqual(rows, [{ kind: 'coffee' }]);
     await assert.rejects(

@@ -44,3 +44,4 @@ Made-up values only.
 ## After merging origin/main
 
 - `backend/src/content-search.ts` (#390, top-bar search) read `department` and `note` of visits; it now searches the clinic, reason and treatment.
+- Migration 028 copies the old data only while `clinic_visits.note` still exists: on a fresh database the migrator applies 015 again after 028, which recreates an empty `clinic_procedures` (this broke CI e2e once). Tried both on a fresh database and on one with old rows.

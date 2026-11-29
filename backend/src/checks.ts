@@ -170,6 +170,7 @@ export function checksRouter(pool: Pool) {
         [
           date,
           input.dietLevel,
+          input.waterLevel,
           input.sleepGood,
           input.mood,
           input.energy,

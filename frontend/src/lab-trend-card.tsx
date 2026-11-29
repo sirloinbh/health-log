@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { labsPath, rangeText } from './lab-text';
 import {
@@ -17,10 +18,6 @@ import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
 
 const statusWord = { low: 'Below range', normal: 'In range', high: 'Above range' } as const;
-
-// Same look as the dialog's native select.
-const selectClass =
-  'h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none pointer-coarse:min-h-11 md:text-body-sm dark:bg-input/30 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
 function TrendChart({ trend }: { trend: Trend }) {
   const chart = chartOf(trend.points);
@@ -166,9 +163,8 @@ export function LabTrendCard() {
         ) : (
           <div className="flex max-w-md flex-col gap-2">
             <Label htmlFor="lab-trend-name">Test</Label>
-            <select
+            <NativeSelect
               id="lab-trend-name"
-              className={selectClass}
               value={selected}
               onChange={(event) => setChosen(event.target.value)}
             >
@@ -178,7 +174,7 @@ export function LabTrendCard() {
                   {optionText(item)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         )}
         <Notice notice={failed ? { kind: 'error', text: failed } : undefined} />

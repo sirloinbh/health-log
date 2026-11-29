@@ -1,12 +1,5 @@
 import { type QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import {
-  CalendarDays,
-  FlaskConical,
-  LayoutDashboard,
-  Settings2,
-  Stethoscope,
-  Zap,
-} from 'lucide-react';
+import { FlaskConical, Stethoscope, Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 
@@ -22,6 +15,7 @@ import { type Health, healthText } from './health';
 import { labsPagePath } from './lab-text';
 import { LabsPage } from './labs';
 import { requestJson } from './lib/api';
+import { DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { apiKey, createQueryClient } from './lib/query';
 import { medicationsPagePath } from './med-text';
 import { QuickEntryPage } from './quick-entry';
@@ -45,12 +39,12 @@ const pages = {
 // Order (project-standards#1128, health-log#350): day log, the other pages, Dashboard, Settings. The
 // Week and 12-week views are periods of the Dashboard (#384). Quick entry follows the day log by the user's decision on #350.
 const nav: NavItem[] = [
-  { to: pages.daily, label: 'Daily record', icon: CalendarDays },
+  { to: pages.daily, label: 'Daily record', icon: DayLogIcon },
   { to: pages.quick, label: 'Quick entry', icon: Zap },
   { to: pages.visits, label: 'Clinic', icon: Stethoscope },
   { to: pages.labs, label: 'Lab results', icon: FlaskConical },
-  { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
-  { to: pages.settings, label: 'Settings', icon: Settings2 },
+  { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
+  { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
 
 // An app left open past midnight must not keep yesterday as "today".

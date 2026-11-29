@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { BusyButton } from './components/busy-button/busy-button';
@@ -12,6 +11,7 @@ import { SkeletonText } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Textarea } from './components/ui/textarea';
 import { RequestError } from './lib/api';
+import { DeleteIcon, EditIcon } from './lib/icons';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
 import {
@@ -70,7 +70,7 @@ function NoteRow({
               setEditing((open) => !open);
             }}
           >
-            <Pencil aria-hidden />
+            <EditIcon aria-hidden />
           </Button>
           <ConfirmDialog
             title="Delete this note?"
@@ -83,7 +83,7 @@ function NoteRow({
                 disabled={busy}
                 aria-label={`Delete note: ${note.note}`}
               >
-                <Trash2 aria-hidden />
+                <DeleteIcon aria-hidden />
               </Button>
             }
           />

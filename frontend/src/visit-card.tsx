@@ -1,4 +1,3 @@
-import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -7,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
 import { formatDate } from './daily-date';
+import { AddIcon } from './lib/icons';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { howText, type Medication, medicationsPath } from './med-text';
@@ -112,7 +112,7 @@ export function VisitsCard({ date }: { date: string }) {
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm">
               <Link to={`${visitsPagePath}?new=${date}`}>
-                <Plus aria-hidden />
+                <AddIcon aria-hidden />
                 Record a clinic visit for this day
               </Link>
             </Button>

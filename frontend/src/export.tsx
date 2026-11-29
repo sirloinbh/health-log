@@ -1,4 +1,3 @@
-import { Download } from 'lucide-react';
 import { useState } from 'react';
 
 import { addDays } from './components/period-nav/periods';
@@ -11,6 +10,7 @@ import { toast } from './components/ui/sonner';
 import { earliestDate, latestDate } from './daily-date';
 import { downloadExport, type ExportKind, exportKinds, rangeProblem } from './export-text';
 import { serviceToday } from './lib/format';
+import { DownloadIcon } from './lib/icons';
 import { useNotice } from './lib/use-notice';
 
 /** Download my records for a date range, as one CSV file per kind or every kind in one zip. */
@@ -82,7 +82,7 @@ export function ExportCard() {
         </div>
         <div>
           <Button onClick={() => void download('all')} {...busyProps('all')}>
-            <Download aria-hidden />
+            <DownloadIcon aria-hidden />
             {busy === 'all' ? 'Preparing…' : 'Download everything (zip)'}
           </Button>
         </div>
@@ -104,7 +104,7 @@ export function ExportCard() {
                 onClick={() => void download(kind.key)}
                 {...busyProps(kind.key)}
               >
-                <Download aria-hidden />
+                <DownloadIcon aria-hidden />
                 CSV
               </Button>
             </li>

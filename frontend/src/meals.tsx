@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { calorieText, kcalText } from './calorie-text';
@@ -20,6 +19,7 @@ import { JunkBadge } from './junk-badge';
 import { type JunkPeriod, junkText } from './junk-text';
 import { RequestError } from './lib/api';
 import { plural } from './lib/format';
+import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { hasTwoDecimalsAtMost, parseAmount, unreadableAmount } from './number-input';
@@ -260,7 +260,7 @@ function EntryRow({
           aria-expanded={editing}
           onClick={() => setEditing((open) => !open)}
         >
-          <Pencil aria-hidden />
+          <EditIcon aria-hidden />
         </Button>
         <ConfirmDialog
           title="Delete this item?"
@@ -275,7 +275,7 @@ function EntryRow({
               disabled={disabled}
               aria-label={`Delete ${fullName(entry)}`}
             >
-              <Trash2 aria-hidden />
+              <DeleteIcon aria-hidden />
             </Button>
           }
         />
@@ -379,7 +379,7 @@ function AddItem({
         </div>
         <Notice notice={error ? { kind: 'error', text: error } : undefined} />
         <BusyButton type="submit" className="self-start" busy={adding}>
-          <Plus aria-hidden />
+          <AddIcon aria-hidden />
           Add
         </BusyButton>
       </form>

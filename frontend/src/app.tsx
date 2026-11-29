@@ -1,5 +1,5 @@
 import { type QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { FlaskConical, Stethoscope, Zap } from 'lucide-react';
+import { FlaskConical, Milestone, Stethoscope, Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 
@@ -14,6 +14,7 @@ import { GoalsSettings } from './goals';
 import { type Health, healthText } from './health';
 import { labsPagePath } from './lab-text';
 import { LabsPage } from './labs';
+import { LevelPage } from './level/level-page';
 import { requestJson } from './lib/api';
 import { DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { apiKey, createQueryClient } from './lib/query';
@@ -32,6 +33,8 @@ const pages = {
   dashboard: '/dashboard',
   visits: visitsPagePath,
   labs: labsPagePath,
+  // #415: the long-term goal as levels Lv0 to Lv11 (central module, project-standards#1268).
+  level: '/level',
   settings: goalSettingsPath,
 } as const;
 
@@ -44,8 +47,12 @@ const nav: NavItem[] = [
   { to: pages.visits, label: 'Clinic', icon: Stethoscope },
   { to: pages.labs, label: 'Lab results', icon: FlaskConical },
   { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
+  { to: pages.level, label: 'Level', icon: Milestone },
   { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
+
+// #415: the Level menu's goal in plain words; the goal values themselves are entered on the page.
+const levelGoal = 'Body and health habits';
 
 // An app left open past midnight must not keep yesterday as "today".
 const healthRefreshMs = 60_000;
@@ -177,6 +184,7 @@ function Routed() {
             <Route path={pages.visits} element={<ClinicPage today={pageToday} />} />
             <Route path={medicationsPagePath} element={<MedicationsRedirect />} />
             <Route path={pages.labs} element={<LabsPage />} />
+            <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
             <Route
               path={pages.settings}
               element={

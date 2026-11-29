@@ -120,7 +120,7 @@ test('each page has its own address and is marked in the main menu', async () =>
   expect(await screen.findByRole('heading', { level: 2, name: 'Goals' })).toBeInTheDocument();
 });
 
-test('the main menu follows the shared order: day log, Quick entry, ..., Dashboard, Settings, with no Week or 12 weeks', async () => {
+test('the main menu follows the shared order: day log, Quick entry, ..., Dashboard, Level, Settings, with no Week or 12 weeks', async () => {
   health({ today: '2026-10-26' });
   render(<App />);
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
@@ -133,6 +133,7 @@ test('the main menu follows the shared order: day log, Quick entry, ..., Dashboa
     'Clinic',
     'Lab results',
     'Dashboard',
+    'Level',
     'Settings',
   ]);
   fireEvent.click(within(menu).getByRole('link', { name: 'Quick entry' }));

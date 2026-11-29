@@ -42,7 +42,7 @@ export const wordPatterns = (query: string) =>
 // Each branch: a sort time, a title, the screen path, a snippet and the text the words are looked up in.
 const BRANCHES = `
   SELECT updated_at AS recorded, 'v' || id AS key, clinic AS title, '/visits' AS path,
-         'Clinic · ' || visit_date AS snippet, concat_ws(' ', clinic, department, note) AS haystack
+         'Clinic · ' || visit_date AS snippet, concat_ws(' ', clinic, reason, treatment) AS haystack
     FROM clinic_visits
   UNION ALL
   SELECT updated_at, 'm' || id, name, '/medications', 'Medication',

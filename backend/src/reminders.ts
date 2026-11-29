@@ -32,8 +32,7 @@ type VisitReminder = {
   dueOn: string;
   daysLeft: number;
   clinic: string;
-  department: string | null;
-  procedures: string[];
+  treatment: string | null;
 };
 
 type MedicationReminder = {
@@ -65,9 +64,7 @@ export function remindersRouter(pool: Pool, today: () => string) {
     const [visits, medications] = await Promise.all([
       pool.query<VisitReminder>(
         `SELECT 'visit' AS kind, v.id, v.next_visit_on AS "dueOn",
-           v.next_visit_on - $1::date AS "daysLeft", v.clinic, v.department,
-           ARRAY(SELECT p.name FROM clinic_procedures p WHERE p.visit_id = v.id ORDER BY p.position)
-             AS procedures
+           v.next_visit_on - $1::date AS "daysLeft", v.clinic, v.treatment
          FROM clinic_visits v
          WHERE v.next_visit_on BETWEEN $1::date AND $1::date + $2::int
            AND NOT EXISTS (

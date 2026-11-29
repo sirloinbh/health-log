@@ -44,8 +44,8 @@ test('AI tools: list_meals with scopes, signatures and audit rows', { skip }, as
   try {
     await pool.query('DELETE FROM meal_entries WHERE entry_date = $1', [date]);
     await pool.query(
-      `INSERT INTO meal_entries (entry_date, meal, servings, name, calories, is_junk)
-       VALUES ($1, 'lunch', 1.5, $2, 200, false)`,
+      `INSERT INTO meal_entries (entry_date, servings, name, calories, is_junk)
+       VALUES ($1, 1.5, $2, 200, false)`,
       [date, name],
     );
 

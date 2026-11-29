@@ -1,24 +1,27 @@
-import { Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Plus, Trash2 } from 'lucide-react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 
-import { AddEntry } from './add-entry';
 import { calorieText, kcalText } from './calorie-text';
 import { fullName } from './combo-text';
+import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { Checkbox } from './components/ui/checkbox';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Input } from './components/ui/input';
+import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
-import { JunkBadge } from './food-choices';
 import { spanText } from './habit-text';
+import { JunkBadge } from './junk-badge';
 import { type JunkPeriod, junkText } from './junk-text';
 import { RequestError } from './lib/api';
 import { plural } from './lib/format';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText, type NoticeValue } from './lib/use-notice';
-import { type MealKey, meals } from './meal-entry';
+import { hasTwoDecimalsAtMost, parseAmount, unreadableAmount } from './number-input';
 import { useMealAdd } from './use-meal-add';
 import { useReadAfterWrites } from './writes';
 
@@ -35,7 +38,6 @@ type NutrientKey = (typeof nutrients)[number]['key'];
 
 type Entry = Record<NutrientKey, number | null> & {
   id: number;
-  meal: MealKey;
   name: string;
   brand: string | null;
   servings: number;
@@ -47,8 +49,6 @@ type Entry = Record<NutrientKey, number | null> & {
 
 export type MealDay = {
   entries: Entry[];
-  /** When each meal slot was eaten, "HH:MM" (Asia/Seoul); null when not recorded. */
-  times: Record<MealKey, string | null>;
   totals: Record<NutrientKey, { value: number | null; missing: number }>;
   junk: { week: JunkPeriod; month: JunkPeriod };
 };
@@ -106,41 +106,6 @@ function JunkSummary({ junk }: { junk: MealDay['junk'] }) {
   );
 }
 
-/** The time the slot was eaten. Saved when the field loses focus; empty clears it. */
-function SlotTime({
-  label,
-  value,
-  disabled,
-  onSave,
-}: {
-  label: string;
-  value: string | null;
-  disabled: boolean;
-  /** Resolves false when the save failed. */
-  onSave: (time: string | null) => Promise<boolean>;
-}) {
-  return (
-    <Input
-      // A new answer replaces what was typed.
-      key={value ?? ''}
-      type="time"
-      aria-label={`${label} time`}
-      className="w-32"
-      defaultValue={value ?? ''}
-      disabled={disabled}
-      onBlur={(event) => {
-        const field = event.target;
-        const time = field.value || null;
-        if (time === value) return;
-        // A failed save puts the saved time back, so the field never shows what was not saved.
-        void onSave(time).then((saved) => {
-          if (!saved) field.value = value ?? '';
-        });
-      }}
-    />
-  );
-}
-
 function EntryRow({
   entry,
   disabled,
@@ -165,7 +130,7 @@ function EntryRow({
         </span>
       </div>
       <ConfirmDialog
-        title="Delete this meal record?"
+        title="Delete this item?"
         description={
           <span className="wrap-anywhere">{`'${fullName(entry)}' will be deleted.`}</span>
         }
@@ -182,6 +147,124 @@ function EntryRow({
         }
       />
     </li>
+  );
+}
+
+const recentKey = apiKey('/api/meals/recent');
+
+/** The text field, the amount and the one-tap suggestions that add an item to the day. */
+function AddItem({
+  adding,
+  onAdd,
+}: {
+  adding: boolean;
+  onAdd: (body: object) => Promise<boolean>;
+}) {
+  const client = useQueryClient();
+  const recent = useApiQuery<{ items: { name: string }[] }>(recentKey, '/api/meals/recent');
+  const [name, setName] = useState('');
+  const [servings, setServings] = useState('1');
+  const [isJunk, setIsJunk] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+
+  const send = async (itemName: string, amount: number, junk: boolean) => {
+    setError(null);
+    try {
+      const added = await onAdd({
+        name: itemName,
+        servings: amount,
+        ...(junk ? { isJunk: true } : {}),
+      });
+      if (added) void client.invalidateQueries({ queryKey: recentKey, exact: true });
+      return added;
+    } catch (cause) {
+      setError(errorText(cause));
+      return false;
+    }
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (adding) return;
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError('Enter what you ate');
+      return;
+    }
+    const amount = parseAmount(servings);
+    if (amount === undefined) return setError(unreadableAmount('Amount'));
+    if (amount === null || !(amount > 0)) return setError('The amount must be greater than 0');
+    if (!hasTwoDecimalsAtMost(amount))
+      return setError('The amount can have at most 2 decimal places');
+    const saved = await send(trimmed, amount, isJunk);
+    if (saved) {
+      // Anything typed while waiting is the next item, not this one.
+      setName((current) => (current === name ? '' : current));
+      setIsJunk(false);
+      field.current?.focus();
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-3">
+        <div className="grid grid-cols-[1fr_6rem] gap-3">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="meal-name">What did you eat?</Label>
+            <Input
+              id="meal-name"
+              ref={field}
+              value={name}
+              maxLength={100}
+              autoComplete="off"
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="meal-amount">Amount</Label>
+            <Input
+              id="meal-amount"
+              inputMode="decimal"
+              autoComplete="off"
+              value={servings}
+              onChange={(event) => setServings(event.target.value)}
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="meal-junk"
+            checked={isJunk}
+            onCheckedChange={(checked) => setIsJunk(checked === true)}
+          />
+          <Label htmlFor="meal-junk">Junk food</Label>
+        </div>
+        <Notice notice={error ? { kind: 'error', text: error } : undefined} />
+        <BusyButton type="submit" className="self-start" busy={adding}>
+          <Plus aria-hidden />
+          Add
+        </BusyButton>
+      </form>
+      {recent.data?.items.length ? (
+        <ul aria-label="Recent items" className="flex flex-wrap gap-2">
+          {recent.data.items.map(({ name: item }) => (
+            <li key={item}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={adding}
+                aria-label={`Add ${item}`}
+                onClick={() => void send(item, 1, false)}
+              >
+                {item}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 
@@ -225,25 +308,11 @@ export function MealCard({ date }: { date: string }) {
     setMoveFocus((count) => count + 1);
   };
 
-  const saveTime = async (meal: MealKey, time: string | null) => {
-    try {
-      await write.mutateAsync({
-        path: `${pathOf(date)}/times/${meal}`,
-        method: 'PUT',
-        body: { time },
-      });
-      return true;
-    } catch (cause) {
-      toast.error(`Could not save the time: ${errorText(cause)}`);
-      return false;
-    }
-  };
-
   return (
     <Card>
       <CardHeader>
         <div ref={heading} tabIndex={-1} className="outline-none">
-          <CardTitle asHeading="h2">Diet</CardTitle>
+          <CardTitle asHeading="h2">What I ate</CardTitle>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -262,7 +331,7 @@ export function MealCard({ date }: { date: string }) {
           </Button>
         ) : null}
         {!notice && !day ? (
-          <div role="status" aria-busy="true" aria-label="Loading meal records">
+          <div role="status" aria-busy="true" aria-label="Loading what was eaten">
             <SkeletonText lines={2} />
           </div>
         ) : null}
@@ -271,37 +340,20 @@ export function MealCard({ date }: { date: string }) {
             <Totals totals={day.totals} />
             <JunkSummary junk={day.junk} />
             {day.entries.length === 0 ? (
-              <p className="text-body-sm text-muted-foreground">No meals recorded yet.</p>
+              <p className="text-body-sm text-muted-foreground">Nothing recorded yet.</p>
             ) : (
-              meals
-                .filter(({ key }) => day.entries.some((entry) => entry.meal === key))
-                .map(({ key, label }) => (
-                  <section key={key} aria-label={label} className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <h3 className="text-body-sm font-semibold">{label}</h3>
-                      <SlotTime
-                        label={label}
-                        value={day.times[key]}
-                        disabled={adding}
-                        onSave={(time) => saveTime(key, time)}
-                      />
-                    </div>
-                    <ul className="flex flex-col divide-y">
-                      {day.entries
-                        .filter((entry) => entry.meal === key)
-                        .map((entry) => (
-                          <EntryRow
-                            key={entry.id}
-                            entry={entry}
-                            disabled={adding}
-                            onDelete={() => remove(entry.id)}
-                          />
-                        ))}
-                    </ul>
-                  </section>
-                ))
+              <ul aria-label="Eaten today" className="flex flex-col divide-y">
+                {day.entries.map((entry) => (
+                  <EntryRow
+                    key={entry.id}
+                    entry={entry}
+                    disabled={adding}
+                    onDelete={() => remove(entry.id)}
+                  />
+                ))}
+              </ul>
             )}
-            <AddEntry date={date} adding={adding} onAdd={add} />
+            <AddItem adding={adding} onAdd={add} />
           </>
         ) : null}
       </CardContent>

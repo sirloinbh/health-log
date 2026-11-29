@@ -112,20 +112,3 @@ test('a combo address must hold a valid id', async () => {
   await rejects('/api/combos/abc', { method: 'PUT', body: combo }, 400, 'Invalid combo ID');
   await rejects('/api/combos/0', { method: 'DELETE' }, 400, 'Invalid combo ID');
 });
-
-test('recording a combo needs a meal, a real date and a valid combo id', async () => {
-  await rejects('/api/meals/2026-03-15/combos/3', post({ meal: 'brunch' }), 400, 'Choose a meal');
-  await rejects(
-    '/api/meals/2026-03-15/combos/3',
-    post(undefined),
-    400,
-    'The request body is not valid',
-  );
-  await rejects('/api/meals/2026-03-15/combos/x', post({ meal: 'lunch' }), 400, 'Invalid combo ID');
-  await rejects(
-    '/api/meals/2026-02-30/combos/3',
-    post({ meal: 'lunch' }),
-    400,
-    'The date is not valid',
-  );
-});

@@ -44,11 +44,7 @@ test('a NUL character anywhere in a body or query is refused before the database
       ['PUT', '/api/checks/2026-03-15', { memo: 'a\u0000b' }],
       ['POST', '/api/foods', { name: '김\u0000밥', servingSize: 1, servingUnit: 'g' }],
       ['POST', '/api/combos', { name: '아침\u0000', items: [{ foodId: 1, servings: 1 }] }],
-      [
-        'POST',
-        '/api/meals/2026-03-15',
-        { meal: 'lunch', name: '\u0000', calories: 1, servings: 1 },
-      ],
+      ['POST', '/api/meals/2026-03-15', { name: '\u0000', calories: 1, servings: 1 }],
       ['PUT', '/api/habits/2026-03-15', { cigarettes: 1, drinks: [{ kind: '\u0000' }] }],
       ['PUT', '/api/checks/2026-03-15', { ['me\u0000mo']: 'a' }],
       ['GET', '/api/foods?q=%00', undefined],
@@ -152,7 +148,7 @@ test('food and meal text past its limit by one emoji is refused, counted in char
       [
         'POST',
         '/api/meals/2026-03-15',
-        { meal: 'lunch', name: '🍙'.repeat(101), calories: 1, servings: 1 },
+        { name: '🍙'.repeat(101), calories: 1, servings: 1 },
         'food name must be 100 characters or fewer',
       ],
       [
@@ -198,7 +194,7 @@ test('food and meal text filled to its limit with emoji passes the checks and is
     });
     await call('/api/meals/2026-03-15', {
       method: 'POST',
-      body: { meal: 'lunch', name, calories: 1, servings: 1 },
+      body: { name, calories: 1, servings: 1 },
     });
     const search = await call(`/api/foods?q=${encodeURIComponent('🍙'.repeat(100))}`);
     assert.ok(search.status !== 400, JSON.stringify(search.data));

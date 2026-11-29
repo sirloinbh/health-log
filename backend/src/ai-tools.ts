@@ -18,7 +18,7 @@ export const tools = [
   defineTool({
     name: 'list_meals',
     description:
-      "List what was eaten on one day (date as YYYY-MM-DD): each meal entry with its servings and nutrients, the nutrient totals of the day, and the junk food counts of the day's week and month.",
+      "List what was eaten on one day (date as YYYY-MM-DD): each food item (no meal slot) with its servings and nutrients, the nutrient totals of the day, and the junk food counts of the day's week and month.",
     input: listMealsInput,
     access: 'read',
     action: 'read',

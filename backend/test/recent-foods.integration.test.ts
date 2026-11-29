@@ -57,7 +57,7 @@ test('each food shows once, by when it was last recorded', { skip }, async () =>
       const record = (date: string, foodId: number) =>
         call(`/api/meals/${date}`, {
           method: 'POST',
-          body: { meal: 'lunch', servings: 1, foodId },
+          body: { servings: 1, foodId },
         });
       // Rice twice; the later of the two counts. A past day recorded now is still recent.
       await record(days[1]!, rice);
@@ -67,7 +67,7 @@ test('each food shows once, by when it was last recorded', { skip }, async () =>
       // Typed in, so not a stored food.
       await call(`/api/meals/${days[1]}`, {
         method: 'POST',
-        body: { meal: 'snack', servings: 1, name: `${prefix}typed`, calories: 10 },
+        body: { servings: 1, name: `${prefix}typed`, calories: 10 },
       });
       // The food changed after it was recorded; the list offers what the store says now.
       await db.query('UPDATE foods SET calories = 320 WHERE id = $1', [rice]);
@@ -99,14 +99,14 @@ test('typed-in food takes none of the ten places', { skip }, async () => {
       for (const foodId of foodIds) {
         await call(`/api/meals/${days[2]}`, {
           method: 'POST',
-          body: { meal: 'breakfast', servings: 1, foodId },
+          body: { servings: 1, foodId },
         });
       }
       // The newest record of all has no food. Counted as a group of its own, it would take a place
       // and leave nine foods.
       await call(`/api/meals/${days[2]}`, {
         method: 'POST',
-        body: { meal: 'snack', servings: 1, name: `${prefix}typed slot`, calories: 10 },
+        body: { servings: 1, name: `${prefix}typed slot`, calories: 10 },
       });
       const foods = (await call('/api/foods/recent')).data.foods as Food[];
       // Exactly the ten just recorded, newest first: no place went to the typed-in entry.
@@ -126,7 +126,7 @@ test('a food removed from the store no longer shows', { skip }, async () => {
       for (const foodId of [kept, gone]) {
         await call(`/api/meals/${days[2]}`, {
           method: 'POST',
-          body: { meal: 'dinner', servings: 1, foodId },
+          body: { servings: 1, foodId },
         });
       }
       await db.query('DELETE FROM foods WHERE id = $1', [gone]);

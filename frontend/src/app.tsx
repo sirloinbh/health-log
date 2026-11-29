@@ -31,6 +31,7 @@ import { medicationsPagePath } from './med-text';
 import { MedicationsPage } from './medications';
 import { QuickEntryPage } from './quick-entry';
 import { ReportPage } from './report';
+import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 import { visitsPagePath } from './visit-text';
 import { VisitsPage } from './visits';
@@ -156,7 +157,12 @@ function Routed() {
   return (
     <BrowserRouter>
       <SignInGate>
-        <AppShell appName="Diet, Sleep and Health Log" nav={nav} actions={<AccountActions />}>
+        <AppShell
+          appName="Diet, Sleep and Health Log"
+          nav={nav}
+          actions={<AccountActions />}
+          searchContent={searchContent}
+        >
           <Routes>
             <Route
               path={pages.quick}

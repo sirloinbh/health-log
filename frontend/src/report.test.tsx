@@ -72,6 +72,7 @@ const reportOf = (overrides: Record<string, unknown> = {}) => ({
     drinking: { with: group(3, 3, 3, 3), without: group(6, 4, 4, 2) },
     muchSugar: { with: group(0, null, null, null), without: group(5, 3.5, 3.5, 3.5) },
   },
+  symptoms: { count: 0, notes: [] },
   ...overrides,
 });
 
@@ -118,6 +119,33 @@ test('the dashboard asks for this week from the server date and shows each avera
   expect(stat('Slept well')).toHaveTextContent(
     '3 days checked · 0 normal · 1 slept little · +17%p vs last week (2 days)',
   );
+});
+
+test('the symptom notes of the period are listed newest first with their count', async () => {
+  serve(() =>
+    json(
+      reportOf({
+        symptoms: {
+          count: 3,
+          notes: [
+            { date: '2026-11-04', note: 'made-up cough' },
+            { date: '2026-11-02', note: 'made-up headache' },
+          ],
+        },
+      }),
+    ),
+  );
+  renderApp();
+  const list = await screen.findByRole('list', { name: 'Symptoms in this period' });
+  expect(screen.getByText('3 notes in this period; the newest 2 are shown.')).toBeInTheDocument();
+  expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('made-up cough');
+  expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent('made-up headache');
+});
+
+test('a period with no symptom notes says so', async () => {
+  serve(() => json(reportOf()));
+  renderApp();
+  expect(await screen.findByText('No symptoms noted in this period.')).toBeInTheDocument();
 });
 
 test('a period with no record says so instead of showing zero', async () => {

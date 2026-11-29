@@ -21,6 +21,7 @@ import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { symptomsRouter } from './symptoms.js';
 import { rejectNul } from './text.js';
 import { visitsRouter } from './visits.js';
 import { workoutMemoRouter } from './workout-memo.js';
@@ -65,6 +66,7 @@ export function createApp(
   app.use('/api/meals', mealsRouter(pool, options.estimator));
   app.use('/api/body', bodyRouter(pool));
   app.use('/api/intake', intakeRouter(pool, today));
+  app.use('/api/symptoms', symptomsRouter(pool));
   app.use('/api/checks', checksRouter(pool));
   app.use('/api/goals', goalsRouter(pool, today));
   app.use('/api/report', reportRouter(pool));

@@ -47,6 +47,7 @@ const noReport = {
       { with: noGroup, without: noGroup },
     ]),
   ),
+  symptoms: { count: 0, notes: [] },
 };
 
 const noDrinks = { count: 0, amount: 0 };
@@ -70,7 +71,9 @@ const otherRead = (url: string) =>
           ? { items: [] }
           : url.startsWith('/api/intake/')
             ? noIntake
-            : null;
+            : url.startsWith('/api/symptoms/')
+              ? { date: '2026-10-26', notes: [] }
+              : null;
 
 const answerOther = (url: string, init?: RequestInit) => {
   const body = otherRead(url);

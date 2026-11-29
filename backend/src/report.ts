@@ -268,6 +268,23 @@ const readConditionAfter = async (db: Db, span: Span) => {
   };
 };
 
+/** Most notes the report lists; the count says how many there were in all. */
+const symptomListLimit = 20;
+
+// The symptom notes of the period, newest first (#380). Only the text and its day: a note is the person's own words.
+const readSymptoms = async (db: Db, span: Span) => {
+  const { rows } = await db.query<{ date: string; note: string; total: number }>(
+    `SELECT to_char(note_date, 'YYYY-MM-DD') AS date, note, count(*) OVER () AS total
+     FROM symptom_notes WHERE note_date BETWEEN $1 AND $2
+     ORDER BY note_date DESC, id DESC LIMIT ${symptomListLimit}`,
+    [span.from, span.to],
+  );
+  return {
+    count: rows[0]?.total ?? 0,
+    notes: rows.map(({ date, note }) => ({ date, note })),
+  };
+};
+
 export function reportRouter(pool: Pool) {
   const router = Router();
 
@@ -286,6 +303,7 @@ export function reportRouter(pool: Pool) {
         sleepAfterDrinking: await readSleepAfterDrinking(client, current),
         sleepAfterCaffeine: await readSleepAfterCaffeine(client, current),
         conditionAfter: await readConditionAfter(client, current),
+        symptoms: await readSymptoms(client, current),
       }),
       { setup: snapshotRead },
     );

@@ -37,6 +37,7 @@ export type Report = {
   sleepAfterDrinking: { afterDrinking: Night; afterNoDrinking: Night };
   sleepAfterCaffeine: Record<'none' | 'low' | 'high', Night>;
   conditionAfter: ConditionAfter;
+  symptoms: { count: number; notes: { date: string; note: string }[] };
 };
 
 export type PeriodWords = { name: string; previous: string };

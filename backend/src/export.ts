@@ -76,6 +76,11 @@ export const kinds = {
     sql: `SELECT record_date AS date, kind, amount, ${clock('consumed_at')} AS consumed_at
       FROM intake_entries WHERE record_date BETWEEN $1 AND $2 ORDER BY record_date, id`,
   },
+  symptoms: {
+    file: 'symptoms',
+    sql: `SELECT id, note_date AS date, note
+      FROM symptom_notes WHERE note_date BETWEEN $1 AND $2 ORDER BY note_date, id`,
+  },
   visits: {
     file: 'visits',
     sql: `SELECT id, visit_date AS date, clinic, reason, treatment, next_visit_on

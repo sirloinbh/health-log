@@ -32,6 +32,7 @@ import {
   shiftPeriod,
   spanLabel,
 } from './report-text';
+import { SymptomNotes } from './symptom-report';
 
 function Stat({
   label,
@@ -510,6 +511,7 @@ export function ReportPage({ health }: { health: Health }) {
           <SleepAfterDrinking report={shown} />
           <SleepAfterCaffeine report={shown} />
           <ConditionAfter report={shown} />
+          <SymptomNotes report={shown} />
         </div>
       ) : null}
     </section>

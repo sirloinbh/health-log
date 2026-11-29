@@ -184,7 +184,7 @@ test('a visit is deleted, and deleting it again is a 404', { skip }, async (t) =
 
 test('the old tables and columns are gone', { skip }, async () => {
   const { rows } = await pool.query<{ name: string }>(
-    `SELECT column_name AS name FROM information_schema.columns WHERE table_name = 'clinic_visits'`,
+    `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'clinic_visits'`,
   );
   const names = rows.map((row) => row.name);
   for (const gone of ['department', 'cost', 'note']) assert.ok(!names.includes(gone), gone);

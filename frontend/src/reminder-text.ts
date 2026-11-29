@@ -1,6 +1,5 @@
 // Reminders as the API sends them (#48), and how they read on screen.
 import { plural } from './lib/format';
-import { medicationsPagePath } from './med-text';
 import { visitsPagePath } from './visit-text';
 
 type Due = {
@@ -53,7 +52,7 @@ export const reminderDetail = (item: Reminder) =>
 export const reminderPage = (item: Reminder) =>
   item.kind === 'visit'
     ? { to: visitsPagePath, label: 'Clinic records' }
-    : { to: medicationsPagePath, label: 'Medication records' };
+    : { to: visitsPagePath, label: 'Medication records' };
 
 /** Stable across reloads, and apart for a visit and a medicine with the same id. */
 export const reminderKey = (item: Reminder) => `${item.kind}-${item.id}-${item.dueOn}`;

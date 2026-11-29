@@ -93,7 +93,7 @@ test('each reminder says when, what and where it is written', async () => {
   );
   expect(within(items[1]).getByRole('link', { name: 'Medication records' })).toHaveAttribute(
     'href',
-    '/medications',
+    '/visits',
   );
   expect(
     screen.getByText(/shown 7 days ahead \(until Sunday, March 22, 2026\)/),

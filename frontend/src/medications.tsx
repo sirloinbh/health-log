@@ -451,17 +451,15 @@ export function MedicationsPage() {
   };
 
   return (
-    <section aria-labelledby="page-title" className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1
-          id="page-title"
-          ref={heading}
-          tabIndex={-1}
-          className="rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          Medication
-        </h1>
-      </header>
+    <section aria-labelledby="medications-title" className="flex flex-col gap-6">
+      <h2
+        id="medications-title"
+        ref={heading}
+        tabIndex={-1}
+        className="rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        Medications
+      </h2>
       <div>
         <Button onClick={(event) => openDialog(event.currentTarget, null)}>
           <Plus aria-hidden />
@@ -493,9 +491,9 @@ export function MedicationsPage() {
             if (!items.length && empty === null) return null;
             return (
               <section key={key} aria-labelledby={`med-${key}`} className="flex flex-col gap-3">
-                <h2 id={`med-${key}`}>
+                <h3 id={`med-${key}`}>
                   {title} <span className="text-muted-foreground">{items.length}</span>
-                </h2>
+                </h3>
                 {items.length ? (
                   <div className="grid gap-4 md:grid-cols-2">
                     {items.map((item) => (

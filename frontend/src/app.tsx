@@ -3,7 +3,6 @@ import {
   CalendarDays,
   FlaskConical,
   LayoutDashboard,
-  Pill,
   Settings2,
   Stethoscope,
   Zap,
@@ -11,6 +10,7 @@ import {
 import { type ReactNode, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 
+import { ClinicPage } from './clinic';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { EmptyState } from './components/ui/empty-state';
 import { Toaster } from './components/ui/sonner';
@@ -24,13 +24,11 @@ import { LabsPage } from './labs';
 import { requestJson } from './lib/api';
 import { apiKey, createQueryClient } from './lib/query';
 import { medicationsPagePath } from './med-text';
-import { MedicationsPage } from './medications';
 import { QuickEntryPage } from './quick-entry';
 import { ReportPage } from './report';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 import { visitsPagePath } from './visit-text';
-import { VisitsPage } from './visits';
 
 // Every page URL lives here (central docs/directory-rules.md).
 const pages = {
@@ -39,7 +37,6 @@ const pages = {
   daily: '/daily',
   dashboard: '/dashboard',
   visits: visitsPagePath,
-  medications: medicationsPagePath,
   labs: labsPagePath,
   settings: goalSettingsPath,
 } as const;
@@ -51,7 +48,6 @@ const nav: NavItem[] = [
   { to: pages.daily, label: 'Daily record', icon: CalendarDays },
   { to: pages.quick, label: 'Quick entry', icon: Zap },
   { to: pages.visits, label: 'Clinic', icon: Stethoscope },
-  { to: pages.medications, label: 'Medication', icon: Pill },
   { to: pages.labs, label: 'Lab results', icon: FlaskConical },
   { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
   { to: pages.settings, label: 'Settings', icon: Settings2 },
@@ -79,6 +75,12 @@ function useServerHealth(): Health {
   });
   if (query.isError) return { state: 'error', message: query.error.message };
   return query.data === undefined ? { state: 'loading' } : { state: 'ok', today: query.data };
+}
+
+/** The old medication address opens the merged Clinic page, keeping a visit's ?visit= link (#379). */
+function MedicationsRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`${pages.visits}${search}`} replace />;
 }
 
 function Page({
@@ -178,8 +180,8 @@ function Routed() {
               element={<Navigate to={`${pages.dashboard}?period=weeks12`} replace />}
             />
             <Route path={pages.dashboard} element={<ReportPage health={health} />} />
-            <Route path={pages.visits} element={<VisitsPage today={pageToday} />} />
-            <Route path={pages.medications} element={<MedicationsPage />} />
+            <Route path={pages.visits} element={<ClinicPage today={pageToday} />} />
+            <Route path={medicationsPagePath} element={<MedicationsRedirect />} />
             <Route path={pages.labs} element={<LabsPage />} />
             <Route
               path={pages.settings}

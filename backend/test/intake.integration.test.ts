@@ -32,24 +32,22 @@ after(async () => {
 type Day = {
   date: string;
   kinds: Record<string, { count: number; amount: number }>;
-  waterMl: number;
   caffeineMg: number;
 };
 
-test('counts go up and down, add up in ml and mg, and stop at 0', { skip }, async () => {
+test('counts go up and down, add up in mg, and stop at 0', { skip }, async () => {
   await withApi(pool, async (call) => {
     const empty = await call('/api/intake/1990-03-05');
     assert.equal(empty.status, 200);
-    assert.equal((empty.data as unknown as Day).waterMl, 0);
+    assert.equal((empty.data as unknown as Day).caffeineMg, 0);
+    assert.equal('water' in (empty.data as unknown as Day).kinds, false);
 
-    for (const kind of ['water', 'water', 'coffee', 'coffee', 'tea']) {
+    for (const kind of ['coffee', 'coffee', 'tea']) {
       const { status } = await call('/api/intake/1990-03-05', { method: 'POST', body: { kind } });
       assert.equal(status, 201);
     }
     const day = (await call('/api/intake/1990-03-05')).data as unknown as Day;
-    assert.deepEqual(day.kinds.water, { count: 2, amount: 500 });
     assert.deepEqual(day.kinds.coffee, { count: 2, amount: 190 });
-    assert.equal(day.waterMl, 500);
     assert.equal(day.caffeineMg, 230);
 
     const minus = await call('/api/intake/1990-03-05/coffee', { method: 'DELETE' });
@@ -94,10 +92,16 @@ test('the count per kind is limited and bad input is a 400', { skip }, async () 
     assert.equal(bad.status, 400);
     assert.equal((await call('/api/intake/1990-03-09/beer', { method: 'DELETE' })).status, 400);
     assert.equal((await call('/api/intake/not-a-date')).status, 400);
+    // Water is a daily level now, not a drink to count (#371).
+    assert.equal(
+      (await call('/api/intake/1990-03-09', { method: 'POST', body: { kind: 'water' } })).status,
+      400,
+    );
+    assert.equal((await call('/api/intake/1990-03-09/water', { method: 'DELETE' })).status, 400);
     for (let i = 0; i < 52; i += 1) {
-      await call('/api/intake/1990-03-09', { method: 'POST', body: { kind: 'water' } });
+      await call('/api/intake/1990-03-09', { method: 'POST', body: { kind: 'coffee' } });
     }
     const day = (await call('/api/intake/1990-03-09')).data as unknown as Day;
-    assert.equal(day.kinds.water.count, 50);
+    assert.equal(day.kinds.coffee.count, 50);
   });
 });

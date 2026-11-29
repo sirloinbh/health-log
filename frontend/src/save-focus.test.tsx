@@ -95,8 +95,8 @@ const cases: {
     ui: <ChecksCard date={date} />,
     empty: () => ({
       record: null,
-      week: { ...week, diet: noRate, sleep: noRate },
-      month: { ...month, diet: noRate, sleep: noRate },
+      week: { ...week, diet: noRate, water: noRate, sleep: noRate },
+      month: { ...month, diet: noRate, water: noRate, sleep: noRate },
     }),
     fill: async () => {
       await screen.findByLabelText('Note');

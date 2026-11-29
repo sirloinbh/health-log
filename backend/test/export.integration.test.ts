@@ -62,12 +62,12 @@ before(async () => {
      VALUES ('1991-05-05', true, 0, 'soju', 'bottle', 1.5), ('1991-05-05', true, 1, 'beer', 'can', 2)`,
   );
   await pool.query(
-    `INSERT INTO day_checks (record_date, diet_level, sleep_good, mood, memo)
-     VALUES ('1991-05-06', 'normal', false, 4, '괜찮음')`,
+    `INSERT INTO day_checks (record_date, diet_level, water_level, sleep_good, mood, memo)
+     VALUES ('1991-05-06', 'normal', 'little', false, 4, '괜찮음')`,
   );
   await pool.query(
     `INSERT INTO intake_entries (record_date, kind, amount, consumed_at)
-     VALUES ('1991-05-07', 'water', 250, '1991-05-07 13:05:00+09'), ('1991-05-07', 'coffee', 150, NULL)`,
+     VALUES ('1991-05-07', 'tea', 40, '1991-05-07 13:05:00+09'), ('1991-05-07', 'coffee', 150, NULL)`,
   );
   const { rows } = await pool.query<{ id: number }>(
     `INSERT INTO clinic_visits (visit_date, clinic, reason, treatment, next_visit_on)
@@ -158,12 +158,15 @@ test('habits list the drinks of a day in one cell', { skip }, async () => {
 
 test('daily checks and intake', { skip }, async () => {
   assert.equal(
-    rowsOf((await download('checks')).text, 'date,diet_level,sleep_good,mood,energy,stress,memo'),
-    '1991-05-06,normal,false,4,,,괜찮음\r\n',
+    rowsOf(
+      (await download('checks')).text,
+      'date,diet_level,water_level,sleep_good,mood,energy,stress,memo',
+    ),
+    '1991-05-06,normal,little,false,4,,,괜찮음\r\n',
   );
   assert.equal(
     rowsOf((await download('intake')).text, 'date,kind,amount,consumed_at'),
-    '1991-05-07,water,250,1991-05-07 13:05\r\n1991-05-07,coffee,150,\r\n',
+    '1991-05-07,tea,40,1991-05-07 13:05\r\n1991-05-07,coffee,150,\r\n',
   );
 });
 

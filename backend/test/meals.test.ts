@@ -74,7 +74,7 @@ const rollsBack = async (
     query: async (sql: string) => {
       statements.push(sql.trim().split(/\s+/)[0]!);
       if (sql.includes('WITH eaten')) throw new Error('read failed');
-      return { rows: [], rowCount: 1 };
+      return { rows: [{ id: 1 }], rowCount: 1 };
     },
     release: () => {
       released = true;

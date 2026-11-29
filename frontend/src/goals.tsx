@@ -19,7 +19,6 @@ import { earliestDate, inDailyRange, isValidDate, latestDate } from './daily-dat
 import {
   actualText,
   changeText,
-  clockText,
   countsUntil,
   currentText,
   type Goal,
@@ -34,7 +33,6 @@ import {
   type Status,
   statusText,
   targetText,
-  toLastMealTarget,
   toSleepTarget,
   toTarget,
   unknownReason,
@@ -76,16 +74,9 @@ function GoalForm({
 }) {
   const field = goalFields[item];
   const isSleep = item === 'sleep';
-  const isTime = item === 'last_meal';
   // Sleep fills hours here and minutes below; every other goal is the one number.
   const [value, setValue] = useState(() =>
-    goal
-      ? isSleep
-        ? sleepParts(goal.target).hours
-        : isTime
-          ? clockText(goal.target)
-          : String(goal.target)
-      : '',
+    goal ? (isSleep ? sleepParts(goal.target).hours : String(goal.target)) : '',
   );
   const [minutes, setMinutes] = useState(() =>
     goal && isSleep ? sleepParts(goal.target).minutes : '',
@@ -130,15 +121,6 @@ function GoalForm({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
-    if (isTime) {
-      const time = toLastMealTarget(value);
-      if (typeof time === 'string') {
-        error(time);
-        return;
-      }
-      void save(time);
-      return;
-    }
     const typed = parseAmount(value);
     if (typed === null) {
       error(`Enter ${field.label.toLowerCase()}`);
@@ -176,13 +158,12 @@ function GoalForm({
                 full name is on the field, as for minutes. A long label wrapped in a half-width
                 card and pushed the hours field below the minutes field. */}
             <Label htmlFor={`${id}-target`}>
-              {isSleep ? 'Hours' : isTime ? field.label : `${field.label} (${field.unit})`}
+              {isSleep ? 'Hours' : `${field.label} (${field.unit})`}
             </Label>
             <Input
               id={`${id}-target`}
               aria-label={isSleep ? `${field.label} (${field.unit})` : undefined}
-              type={isTime ? 'time' : undefined}
-              inputMode={isTime ? undefined : isSleep ? 'numeric' : 'decimal'}
+              inputMode={isSleep ? 'numeric' : 'decimal'}
               autoComplete="off"
               readOnly={saving}
               value={value}
@@ -436,7 +417,6 @@ const groups: {
     check: (checks) => answerText(checks?.sleepGood ?? null, questions[0].yes, questions[0].no),
   },
   { title: 'Alcohol-free', items: ['sober_days'] },
-  { title: 'Eating time', items: ['last_meal'] },
 ];
 
 function Verdict({ day }: { day: GoalDayItem }) {

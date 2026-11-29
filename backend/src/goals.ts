@@ -8,12 +8,8 @@ import { type Db, inTransaction, snapshotRead } from './db.js';
 import { optionalNumber } from './numbers.js';
 import { HttpError } from './standard/http.js';
 
-const goalItems = ['calories', 'protein', 'sober_days', 'last_meal'] as const;
+const goalItems = ['calories', 'protein', 'sober_days'] as const;
 type GoalItem = (typeof goalItems)[number];
-
-/** Minutes from midnight as "HH:MM": 1260 is "21:00". */
-export const clockText = (minutes: number) =>
-  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 // The same ranges as the database's goals_target_range. `units` is the plural when it differs.
 const ranges: Record<
@@ -30,8 +26,6 @@ const ranges: Record<
   calories: { label: 'Calorie goal', min: 100, max: 10_000, unit: 'kcal' },
   protein: { label: 'Protein goal', min: 1, max: 1000, unit: 'g' },
   sober_days: { label: 'Alcohol-free goal', min: 1, max: 7, unit: 'day', units: 'days' },
-  // Minutes from midnight, said as a clock time: 1260 is 21:00.
-  last_meal: { label: 'Last meal time goal', min: 1, max: 1439, unit: 'min', show: clockText },
 };
 
 /** "1 day", "7 days", "100 kcal" (#207). */
@@ -96,19 +90,6 @@ export const judgeSoberWeek = (target: number, { recordedDays, soberDays }: Week
   return drinkingDays > 7 - target ? 'missed' : 'unknown';
 };
 
-type Slot = { meal: string; time: number | null };
-
-/**
- * "No eating after" the limit, from the time of each meal slot that has an entry. A slot timed
- * after the limit is a miss whatever else is missing. Otherwise a slot with no time could still
- * have been late, so the day is undetermined. Eating exactly at the limit is allowed.
- */
-export const judgeLastMeal = (limit: number, slots: Slot[]): Status => {
-  if (slots.length === 0) return 'none';
-  if (slots.some(({ time }) => time !== null && time > limit)) return 'missed';
-  return slots.some(({ time }) => time === null) ? 'unknown' : 'met';
-};
-
 type Goal = { item: GoalItem; from: string; target: number | null };
 
 /** The goal in force on `date` for each item, off ones included so callers can tell them apart. */
@@ -169,8 +150,6 @@ const readDay = async (db: Db, date: string) => {
       [date],
     )
   ).rows[0];
-  // Meals have no time of day any more (#375), so no slot can be judged until the goal goes (#374).
-  const slots: Slot[] = [];
   // A sober day is one checked "no alcohol"; an unchecked day is neither sober nor a drinking day (#372).
   const habits = (
     await db.query<Week>(
@@ -216,12 +195,6 @@ const readDay = async (db: Db, date: string) => {
         goal: goals.sober_days,
         status: judged(goals.sober_days, (target) => judgeSoberWeek(target, sober)),
         actual: sober,
-      },
-      {
-        item: 'last_meal',
-        goal: goals.last_meal,
-        status: judged(goals.last_meal, (target) => judgeLastMeal(target, slots)),
-        actual: { slots },
       },
     ],
     // The day's own checks (#37), shown beside the automatic verdicts. null: not checked.

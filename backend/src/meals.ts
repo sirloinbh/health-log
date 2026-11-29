@@ -14,8 +14,8 @@ import { charCount } from './text.js';
 
 const nutrients = ['calories', 'carbs', 'protein', 'fat', 'sugars', 'sodium'] as const;
 
-/** How many servings: the same rule for a meal entry and a combo item. */
-export const servingsInput = z
+/** How many servings of a food item. */
+const servingsInput = z
   .number({ error: 'The quantity must be a number' })
   .positive('The quantity must be greater than 0')
   .max(999, 'The quantity is too large')

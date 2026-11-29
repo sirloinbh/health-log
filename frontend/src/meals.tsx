@@ -3,7 +3,6 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { calorieText, kcalText } from './calorie-text';
-import { fullName } from './combo-text';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
@@ -15,6 +14,7 @@ import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Spinner } from './components/ui/spinner';
+import { fullName } from './food-name';
 import { spanText } from './habit-text';
 import { JunkBadge } from './junk-badge';
 import { type JunkPeriod, junkText } from './junk-text';

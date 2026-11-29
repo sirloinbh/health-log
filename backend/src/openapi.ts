@@ -5,7 +5,6 @@ import { z } from 'zod/v4';
 
 import { bodyInput } from './body.js';
 import { checkInput } from './checks.js';
-import { comboInput } from './combos.js';
 import { contentSearchQuery } from './content-search.js';
 import { exportQuery } from './export.js';
 import { foodInput, searchQuery } from './foods.js';
@@ -13,7 +12,6 @@ import { intakeInput } from './intake.js';
 import { labInput, labListQuery, trendQuery } from './labs.js';
 import { entryInput, nutrientsInput } from './meals.js';
 import { dayQuery, medicationInput } from './medications.js';
-import { mfdsQuery } from './mfds.js';
 import { doneInput } from './reminders.js';
 import { reportQuery } from './report.js';
 import { requestKeyHeader, requestKeySchema } from './request-keys.js';
@@ -47,12 +45,6 @@ export const operations: Record<string, Operation> = {
   'GET /api/foods/recent': {
     summary: 'List stored foods by when they were last recorded',
     status: [200],
-  },
-  'GET /api/foods/mfds': {
-    summary:
-      "Look a food up in the MFDS food nutrition database (read-only, nothing is saved). The answer is { state: 'ok', total, results } with a food draft per match converted to the total content, { state: 'off' } when no key is set, or { state: 'unavailable' } when the portal cannot answer",
-    query: mfdsQuery,
-    status: [200, 400],
   },
   'POST /api/foods': {
     summary: 'Add a food',
@@ -92,19 +84,6 @@ export const operations: Record<string, Operation> = {
     summary: 'Delete a food item of a day',
     status: [204, 400, 404],
   },
-
-  'GET /api/combos': { summary: 'List meal combos', status: [200] },
-  'POST /api/combos': {
-    summary: 'Create a meal combo',
-    body: ['Combo', comboInput],
-    status: [201, 400, 409],
-  },
-  'PUT /api/combos/:id': {
-    summary: 'Replace the name and foods of a combo',
-    body: ['Combo', comboInput],
-    status: [200, 400, 404, 409],
-  },
-  'DELETE /api/combos/:id': { summary: 'Delete a combo', status: [204, 400, 404] },
 
   'GET /api/sleep/:date': {
     params: { date: z.iso.date() },
@@ -229,7 +208,7 @@ export const operations: Record<string, Operation> = {
 
   'GET /api/search': {
     summary:
-      'Search foods, combos, clinic visits, medications, lab results (names and notes only) and day notes for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+      'Search clinic visits, medications, lab results (names and notes only) and day notes for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
     query: contentSearchQuery,
     status: [200, 400],
   },

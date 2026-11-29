@@ -2,24 +2,20 @@ import { type QueryClient, QueryClientProvider, useQuery } from '@tanstack/react
 import {
   CalendarDays,
   FlaskConical,
-  Layers,
   LayoutDashboard,
   Pill,
   Settings2,
   Stethoscope,
-  Utensils,
   Zap,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 
-import { CombosPage } from './combos';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { EmptyState } from './components/ui/empty-state';
 import { Toaster } from './components/ui/sonner';
 import { DailyPage, TodayRedirect } from './daily';
 import { ExportCard } from './export';
-import { FoodsPage } from './foods';
 import { goalSettingsPath } from './goal-text';
 import { GoalsSettings } from './goals';
 import { type Health, healthText } from './health';
@@ -42,8 +38,6 @@ const pages = {
   quick: '/quick',
   daily: '/daily',
   dashboard: '/dashboard',
-  foods: '/foods',
-  combos: '/combos',
   visits: visitsPagePath,
   medications: medicationsPagePath,
   labs: labsPagePath,
@@ -56,8 +50,6 @@ const pages = {
 const nav: NavItem[] = [
   { to: pages.daily, label: 'Daily record', icon: CalendarDays },
   { to: pages.quick, label: 'Quick entry', icon: Zap },
-  { to: pages.foods, label: 'Foods', icon: Utensils },
-  { to: pages.combos, label: 'Combos', icon: Layers },
   { to: pages.visits, label: 'Clinic', icon: Stethoscope },
   { to: pages.medications, label: 'Medication', icon: Pill },
   { to: pages.labs, label: 'Lab results', icon: FlaskConical },
@@ -186,8 +178,6 @@ function Routed() {
               element={<Navigate to={`${pages.dashboard}?period=weeks12`} replace />}
             />
             <Route path={pages.dashboard} element={<ReportPage health={health} />} />
-            <Route path={pages.foods} element={<FoodsPage />} />
-            <Route path={pages.combos} element={<CombosPage />} />
             <Route path={pages.visits} element={<VisitsPage today={pageToday} />} />
             <Route path={pages.medications} element={<MedicationsPage />} />
             <Route path={pages.labs} element={<LabsPage />} />

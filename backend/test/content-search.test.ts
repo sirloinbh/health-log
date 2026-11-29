@@ -48,7 +48,7 @@ test('the search asks for the word patterns and answers { results } of content r
       asked.push({ text, params });
       return Promise.resolve({
         rows: [
-          { title: 'Oat milk', path: '/foods', snippet: 'Food · Acme' },
+          { title: 'Oat clinic', path: '/visits', snippet: 'Clinic · 2026-11-02' },
           { title: 'x'.repeat(100), path: '/daily/2026-11-10', snippet: 'Day note · 2026-11-10' },
         ],
       });
@@ -61,7 +61,7 @@ test('the search asks for the word patterns and answers { results } of content r
     assert.match(asked[0]?.text ?? '', /LIMIT 20/);
     assert.doesNotMatch(asked[0]?.text ?? '', /value|weight_kg|systolic/);
     assert.deepEqual(data.results, [
-      { title: 'Oat milk', href: '/foods', kind: 'content', snippet: 'Food · Acme' },
+      { title: 'Oat clinic', href: '/visits', kind: 'content', snippet: 'Clinic · 2026-11-02' },
       {
         title: `${'x'.repeat(79)}…`,
         href: '/daily/2026-11-10',

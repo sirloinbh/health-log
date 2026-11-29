@@ -34,8 +34,13 @@ const rejects = async (body: unknown, message: string) => {
 
 test('a check is yes, no or left out; nothing else stands for one', async () => {
   for (const value of ['true', 1, 0, 'yes']) {
-    await rejects({ dietKept: value }, 'Diet kept must be either yes or no');
     await rejects({ sleepGood: value }, 'Sleep good must be either yes or no');
+  }
+});
+
+test('the diet is kept, normal, overate or left out; nothing else stands for one', async () => {
+  for (const value of [true, false, 1, 'good', 'Kept', '']) {
+    await rejects({ dietLevel: value }, 'Diet must be kept, normal or overate');
   }
 });
 
@@ -55,7 +60,10 @@ test('the memo is text of at most 200 characters', async () => {
 
 test('a check needs something in it', async () => {
   await rejects({}, 'at least one check, score or note');
-  await rejects({ dietKept: null, sleepGood: null, mood: null, memo: '   ' }, 'at least one check');
+  await rejects(
+    { dietLevel: null, sleepGood: null, mood: null, memo: '   ' },
+    'at least one check',
+  );
   await rejects([], 'request body');
 });
 
@@ -67,7 +75,7 @@ test('a date that does not exist is rejected everywhere', async () => {
       ['PUT', '/api/checks/2026-13-01'],
       ['DELETE', '/api/checks/today'],
     ]) {
-      const body = method === 'PUT' ? { dietKept: true } : undefined;
+      const body = method === 'PUT' ? { dietLevel: 'kept' } : undefined;
       const { status, data } = await call(target, { method, body });
       assert.equal(status, 400, target);
       assert.equal(data.error, 'The date is not valid');

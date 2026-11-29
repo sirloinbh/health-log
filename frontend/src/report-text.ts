@@ -4,6 +4,7 @@ import { plural } from './lib/format';
 export type Period = 'week' | 'month' | 'weeks12';
 
 type Count = { days: number; yes: number };
+type DietCount = Count & { normal: number; overate: number };
 export type ReportSummary = {
   from: string;
   to: string;
@@ -11,7 +12,7 @@ export type ReportSummary = {
   calories: { days: number; incompleteDays: number; average: number | null };
   drinking: { days: number; drinkingDays: number };
   smoking: { days: number; cigarettes: number | null; averagePerDay: number | null };
-  diet: Count;
+  diet: DietCount;
   sleepGood: Count;
 };
 type ReportDay = {

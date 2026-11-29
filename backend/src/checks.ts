@@ -15,6 +15,12 @@ const check = (label: string) =>
     .nullable()
     .default(null);
 
+// null: not checked. Never read as a bad day.
+const dietLevel = z
+  .enum(['kept', 'normal', 'overate'], { error: 'Diet must be kept, normal or overate' })
+  .nullable()
+  .default(null);
+
 // null: not rated. 1 to 5 whole numbers only.
 const score = (label: string) =>
   z
@@ -28,7 +34,7 @@ const score = (label: string) =>
 export const checkInput = z
   .object(
     {
-      dietKept: check('Diet kept'),
+      dietLevel,
       sleepGood: check('Sleep good'),
       mood: score('Mood'),
       energy: score('Energy'),
@@ -53,7 +59,7 @@ export const checkInput = z
 
 type CheckRecord = {
   date: string;
-  dietKept: boolean | null;
+  dietLevel: 'kept' | 'normal' | 'overate' | null;
   sleepGood: boolean | null;
   mood: number | null;
   energy: number | null;
@@ -62,14 +68,23 @@ type CheckRecord = {
 };
 
 // count() is int8, which setInt8Parser already returns as a number.
-type Summary = { dietDays: number; dietKept: number; sleepDays: number; sleepGood: number };
+type Summary = {
+  dietDays: number;
+  dietKept: number;
+  dietNormal: number;
+  dietOverate: number;
+  sleepDays: number;
+  sleepGood: number;
+};
 
 const readSummary = async (db: Db, { from, to }: { from: string; to: string }) => {
   // Each check counts only the days it was answered, so an unchecked day lowers no rate.
   const { rows } = await db.query<Summary>(
     `SELECT
-       count(diet_kept) AS "dietDays",
-       count(*) FILTER (WHERE diet_kept) AS "dietKept",
+       count(diet_level) AS "dietDays",
+       count(*) FILTER (WHERE diet_level = 'kept') AS "dietKept",
+       count(*) FILTER (WHERE diet_level = 'normal') AS "dietNormal",
+       count(*) FILTER (WHERE diet_level = 'overate') AS "dietOverate",
        count(sleep_good) AS "sleepDays",
        count(*) FILTER (WHERE sleep_good) AS "sleepGood"
      FROM day_checks WHERE record_date BETWEEN $1 AND $2`,
@@ -79,7 +94,12 @@ const readSummary = async (db: Db, { from, to }: { from: string; to: string }) =
   return {
     from,
     to,
-    diet: { days: row.dietDays, yes: row.dietKept },
+    diet: {
+      days: row.dietDays,
+      yes: row.dietKept,
+      normal: row.dietNormal,
+      overate: row.dietOverate,
+    },
     sleep: { days: row.sleepDays, yes: row.sleepGood },
   };
 };
@@ -87,7 +107,7 @@ const readSummary = async (db: Db, { from, to }: { from: string; to: string }) =
 const readDay = async (db: Db, date: string) => {
   const { week, month } = periodsOf(date);
   const { rows } = await db.query<CheckRecord>(
-    `SELECT record_date AS date, diet_kept AS "dietKept", sleep_good AS "sleepGood",
+    `SELECT record_date AS date, diet_level AS "dietLevel", sleep_good AS "sleepGood",
             mood, energy, stress, memo
      FROM day_checks WHERE record_date = $1`,
     [date],
@@ -114,17 +134,25 @@ export function checksRouter(pool: Pool) {
     // The save and the rates it answers with succeed together.
     const day = await inTransaction(pool, async (client) => {
       await client.query(
-        `INSERT INTO day_checks (record_date, diet_kept, sleep_good, mood, energy, stress, memo)
+        `INSERT INTO day_checks (record_date, diet_level, sleep_good, mood, energy, stress, memo)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (record_date) DO UPDATE SET
-           diet_kept = EXCLUDED.diet_kept,
+           diet_level = EXCLUDED.diet_level,
            sleep_good = EXCLUDED.sleep_good,
            mood = EXCLUDED.mood,
            energy = EXCLUDED.energy,
            stress = EXCLUDED.stress,
            memo = EXCLUDED.memo,
            updated_at = now()`,
-        [date, input.dietKept, input.sleepGood, input.mood, input.energy, input.stress, input.memo],
+        [
+          date,
+          input.dietLevel,
+          input.sleepGood,
+          input.mood,
+          input.energy,
+          input.stress,
+          input.memo,
+        ],
       );
       return readDay(client, date);
     });

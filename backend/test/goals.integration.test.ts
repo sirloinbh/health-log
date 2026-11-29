@@ -43,7 +43,7 @@ type Item = { item: string; goal: Goal; status: string | null; actual: Record<st
 type Day = {
   date: string;
   items: Item[];
-  checks: { dietKept: boolean | null; sleepGood: boolean | null } | null;
+  checks: { dietLevel: string | null; sleepGood: boolean | null } | null;
 };
 type Goals = {
   today: string;
@@ -235,9 +235,12 @@ test('the day answers with its own checks beside the verdicts', { skip }, async 
   t.after(clean);
   await withApi(pool, async (call) => {
     await pool.query(
-      "INSERT INTO day_checks (record_date, diet_kept, sleep_good) VALUES ('1981-08-03', false, NULL)",
+      "INSERT INTO day_checks (record_date, diet_level, sleep_good) VALUES ('1981-08-03', 'overate', NULL)",
     );
-    assert.deepEqual((await day(call, '1981-08-03')).checks, { dietKept: false, sleepGood: null });
+    assert.deepEqual((await day(call, '1981-08-03')).checks, {
+      dietLevel: 'overate',
+      sleepGood: null,
+    });
   });
 });
 

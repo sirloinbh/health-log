@@ -74,6 +74,21 @@ test('a tap records one serving of a recent item, with no meal chosen', async ()
   expect(add.headers.get('Idempotency-Key')).toBeTruthy();
 });
 
+test('a typed item is added with one serving and the field clears', async () => {
+  const success = vi.spyOn(toast, 'success').mockImplementation(() => '');
+  const sent = serve();
+  renderPage();
+  const field = await screen.findByLabelText('What did you eat?');
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  expect(await screen.findByText('Enter what you ate')).toBeInTheDocument();
+  fireEvent.change(field, { target: { value: '  Oat latte ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(success).toHaveBeenCalledWith('Recorded'));
+  const add = sent.find(({ method, url }) => method === 'POST' && url === `/api/meals/${today}`)!;
+  expect(add.body).toEqual({ servings: 1, name: 'Oat latte' });
+  await waitFor(() => expect(field).toHaveValue(''));
+});
+
 test('a failed add says why next to the items', async () => {
   serve({ failMeal: true });
   renderPage();

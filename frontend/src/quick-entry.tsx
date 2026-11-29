@@ -1,11 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
+import { Input } from './components/ui/input';
+import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
@@ -24,20 +26,34 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
   const recent = useApiQuery<{ items: { name: string }[] }>(recentKey, '/api/meals/recent');
   const [waiting, setWaiting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
 
+  /** Adds one serving; resolves to whether it was recorded, so the field can clear. */
   const addItem = async (name: string) => {
-    if (adding) return;
+    if (adding) return false;
     setError(null);
     setWaiting(name);
     try {
-      if (await add({ servings: 1, name })) {
-        await client.invalidateQueries({ queryKey: recentKey, exact: true });
-      }
+      const added = await add({ servings: 1, name });
+      if (added) await client.invalidateQueries({ queryKey: recentKey, exact: true });
+      return added;
     } catch (cause) {
       setError(errorText(cause));
+      return false;
     } finally {
       setWaiting(null);
     }
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = typed.trim();
+    if (!name) {
+      setError('Enter what you ate');
+      return;
+    }
+    // Anything typed while waiting is the next item, not this one.
+    if (await addItem(name)) setTyped((current) => (current === typed ? '' : current));
   };
 
   const items = recent.data?.items;
@@ -47,6 +63,21 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
         <CardTitle asHeading="h2">What I ate</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-2">
+          <Label htmlFor="quick-item">What did you eat?</Label>
+          <div className="flex gap-2">
+            <Input
+              id="quick-item"
+              value={typed}
+              maxLength={100}
+              autoComplete="off"
+              onChange={(event) => setTyped(event.target.value)}
+            />
+            <BusyButton type="submit" size="lg" busy={adding}>
+              Add
+            </BusyButton>
+          </div>
+        </form>
         {recent.isError && !items ? (
           <>
             <Notice
@@ -72,8 +103,8 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
         ) : null}
         {items && items.length === 0 ? (
           <p className="text-body-sm break-keep text-muted-foreground">
-            Nothing eaten yet. Add an item on the{' '}
-            <Link to={`${dailyPath}/${date}`}>daily record</Link> and it shows here.
+            Nothing eaten yet. Type an item above, or add one on the{' '}
+            <Link to={`${dailyPath}/${date}`}>daily record</Link>; it shows here afterwards.
           </p>
         ) : null}
         {items?.length ? (

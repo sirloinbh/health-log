@@ -12,11 +12,12 @@ Requirements are registered as GitHub issues. Choose later work with the selecti
 
 ## User actions
 
-| Order | Action                                                                                                                                                         | Issue |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| 1     | Check that a typed food with no stored match gets an estimate after the #408 deploy; if not, the server role cannot read `/sirloinbh/shared/anthropic-api-key` | #408  |
-| 2     | Optional: remove `FOOD_NTR_SERVICE_KEY` from the server `.env` or SSM; nothing reads it since #376                                                             | #376  |
-| 3     | Optional: delete the split GitHub sub-repos. They are already archived, and the project docs no longer mention them                                            | #310  |
+| Order | Action                                                                                                                                                         | Issue      |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1     | Check that a typed food with no stored match gets an estimate after the #408 deploy; if not, the server role cannot read `/sirloinbh/shared/anthropic-api-key` | #408       |
+| 2     | Check the new cards at 390x844 and 1440x900 (What I ate, Symptoms, the Daily check levels, the merged Clinic page); memory stopped every local attempt         | #375, #380 |
+| 3     | Optional: remove `FOOD_NTR_SERVICE_KEY` from the server `.env` or SSM; nothing reads it since #376                                                             | #376       |
+| 4     | Optional: delete the split GitHub sub-repos. They are already archived, and the project docs no longer mention them                                            | #310       |
 
 Backups:
 

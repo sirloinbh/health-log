@@ -4,7 +4,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { healthText, useHealth } from './health';
 
-const answer = (status: number, body: string) => () => Promise.resolve(new Response(body, { status }));
+const answer = (status: number, body: string) => () =>
+  Promise.resolve(new Response(body, { status }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -33,7 +34,10 @@ test('non-JSON error: a proxy error page shows the request message, not a parse 
 });
 
 test('network error: an unreachable server shows the fixed message', async () => {
-  vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+  );
   const { result } = renderHook(() => useHealth());
   await vi.waitFor(() =>
     expect(result.current).toEqual({ state: 'error', message: 'Cannot reach the server' }),

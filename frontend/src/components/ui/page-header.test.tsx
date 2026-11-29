@@ -9,10 +9,18 @@ import { PageHeader } from './page-header';
 test('it shows the eyebrow, the h1, the description and the actions', () => {
   render(
     <main>
-      <PageHeader eyebrow="Your progress" title="Workout log" description="See how your training flows." actions={<button>Log workout</button>} />
+      <PageHeader
+        eyebrow="Your progress"
+        title="Workout log"
+        description="See how your training flows."
+        actions={<button>Log workout</button>}
+      />
     </main>,
   );
-  expect(screen.getByRole('heading', { level: 1, name: 'Workout log' })).toHaveAttribute('id', 'page-title');
+  expect(screen.getByRole('heading', { level: 1, name: 'Workout log' })).toHaveAttribute(
+    'id',
+    'page-title',
+  );
   expect(screen.getByText('Your progress')).toBeInTheDocument();
   expect(screen.getByText('See how your training flows.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Log workout' })).toBeInTheDocument();
@@ -51,5 +59,7 @@ test('backTo adds a link to the parent page above the title, and nothing is adde
   expect(link).toHaveClass('min-h-11', 'pointer-coarse:min-h-12', 'cursor-pointer');
   expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   // The link comes before the h1 in reading order.
-  expect(container.querySelector('[data-slot="page-header-back"]')?.nextElementSibling).toBe(screen.getByRole('heading', { level: 1 }));
+  expect(container.querySelector('[data-slot="page-header-back"]')?.nextElementSibling).toBe(
+    screen.getByRole('heading', { level: 1 }),
+  );
 });

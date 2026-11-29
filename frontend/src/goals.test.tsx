@@ -383,17 +383,17 @@ test('only saves that can change this day read again', async () => {
     expected.push(path);
     await write(path, Promise.resolve({}));
   };
-  // Another day's meals and sleep, drinks outside this Monday-to-Sunday week, and a food edit.
+  // Another day's meals and sleep, checks outside this Monday-to-Sunday week, and a food edit.
   await save('/api/meals/2026-11-05');
   await save('/api/sleep/2026-11-03');
-  await save('/api/habits/2026-11-09');
-  await save('/api/habits/2026-11-01');
+  await save('/api/checks/2026-11-09');
+  await save('/api/checks/2026-11-01');
   await save('/api/foods/12');
-  // Any day of this week's drinks counts toward sober days; so do this day's checks and the goals.
+  // Any day of this week's alcohol checks count toward sober days; so do this day's checks and the goals.
   // Each read is waited for before the next save, so a read that nothing should start shows up out
   // of place in the log. The last save checks that no earlier one reads again later.
   for (const path of [
-    '/api/habits/2026-11-08',
+    '/api/checks/2026-11-08',
     '/api/checks/2026-11-04',
     '/api/goals',
     '/api/goals',

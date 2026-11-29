@@ -54,7 +54,9 @@ test('a 400 validation answer exposes its fields; a plain error has none (#674)'
       ],
     }),
   );
-  const error = await requestJson('/api/items', { method: 'POST', body: {} }).catch((e: unknown) => e);
+  const error = await requestJson('/api/items', { method: 'POST', body: {} }).catch(
+    (e: unknown) => e,
+  );
   expect(error).toBeInstanceOf(RequestError);
   expect(error).toMatchObject({
     message: 'Enter a name, Enter a number',
@@ -158,7 +160,10 @@ test('a 401 calls the unauthorized handler (#669) and still rejects with the ser
   const handler = vi.fn();
   const off = onUnauthorized(handler);
   vi.stubGlobal('fetch', reply(401, { error: 'Sign in' }));
-  await expect(requestJson('/api/items')).rejects.toMatchObject({ status: 401, message: 'Sign in' });
+  await expect(requestJson('/api/items')).rejects.toMatchObject({
+    status: 401,
+    message: 'Sign in',
+  });
   await expect(requestForm('/api/upload', new FormData())).rejects.toBeInstanceOf(RequestError);
   expect(handler).toHaveBeenCalledTimes(2);
   vi.stubGlobal('fetch', reply(403, { error: 'No' }));

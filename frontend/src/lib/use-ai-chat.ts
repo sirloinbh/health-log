@@ -93,7 +93,8 @@ export function useAiChat(origin: string, context: ChatContext) {
           signal: controller.signal,
           onEvent: (event) => {
             // `start` comes first: a confirmation is answered while the stream is open, before `done`.
-            if (event.type === 'start' || event.type === 'done') conversationId.current = event.conversationId;
+            if (event.type === 'start' || event.type === 'done')
+              conversationId.current = event.conversationId;
             else if (event.type === 'limit') setLimit(event.message);
             else if (event.type === 'error') setError(event.message);
             else updateLast((last) => applyEvent(last, event));
@@ -121,7 +122,10 @@ export function useAiChat(origin: string, context: ChatContext) {
       }
       const patch = (status: ToolCallStatus) =>
         setMessages((all) =>
-          all.map((m) => ({ ...m, calls: m.calls.map((c) => (c.id === callId ? { ...c, status } : c)) })),
+          all.map((m) => ({
+            ...m,
+            calls: m.calls.map((c) => (c.id === callId ? { ...c, status } : c)),
+          })),
         );
       patch(approve ? 'running' : 'refused');
       try {

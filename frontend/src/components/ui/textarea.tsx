@@ -14,7 +14,16 @@ type TextareaProps = Omit<React.ComponentProps<'textarea'>, 'maxLength'> & {
   limit?: number;
 };
 
-function Textarea({ className, limit, value, defaultValue, onChange, 'aria-describedby': describedBy, 'aria-invalid': invalid, ...props }: TextareaProps) {
+function Textarea({
+  className,
+  limit,
+  value,
+  defaultValue,
+  onChange,
+  'aria-describedby': describedBy,
+  'aria-invalid': invalid,
+  ...props
+}: TextareaProps) {
   const counterId = React.useId();
   const [typed, setTyped] = React.useState(String(defaultValue ?? '').length);
   const length = value === undefined ? typed : String(value).length;
@@ -23,7 +32,11 @@ function Textarea({ className, limit, value, defaultValue, onChange, 'aria-descr
   const field = (
     <textarea
       data-slot="textarea"
-      className={cn('flex min-h-20 py-2 field-sizing-content pointer-coarse:min-h-24', fieldClasses, className)}
+      className={cn(
+        'flex field-sizing-content min-h-20 py-2 pointer-coarse:min-h-24',
+        fieldClasses,
+        className,
+      )}
       value={value}
       defaultValue={defaultValue}
       onChange={(event) => {
@@ -31,7 +44,9 @@ function Textarea({ className, limit, value, defaultValue, onChange, 'aria-descr
         onChange?.(event);
       }}
       aria-invalid={over || invalid ? true : undefined}
-      aria-describedby={limit === undefined ? describedBy : [describedBy, counterId].filter(Boolean).join(' ')}
+      aria-describedby={
+        limit === undefined ? describedBy : [describedBy, counterId].filter(Boolean).join(' ')
+      }
       {...props}
     />
   );
@@ -39,7 +54,12 @@ function Textarea({ className, limit, value, defaultValue, onChange, 'aria-descr
   return (
     <div data-slot="textarea-field" className="grid gap-1.5">
       {field}
-      <p id={counterId} data-slot="textarea-counter" data-over={over || undefined} className={cn('text-caption text-muted-foreground', over && 'font-medium text-destructive')}>
+      <p
+        id={counterId}
+        data-slot="textarea-counter"
+        data-over={over || undefined}
+        className={cn('text-caption text-muted-foreground', over && 'font-medium text-destructive')}
+      >
         {length}/{limit}
         {over ? ` · ${length - limit} over the limit` : null}
       </p>

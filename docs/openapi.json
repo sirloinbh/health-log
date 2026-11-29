@@ -600,188 +600,6 @@
         }
       }
     },
-    "/api/habits/{date}": {
-      "delete": {
-        "summary": "Delete the alcohol and tobacco record of a day",
-        "parameters": [
-          {
-            "name": "date",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Success, no content"
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sign-in required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "summary": "Get the alcohol and tobacco record of a day with period totals",
-        "parameters": [
-          {
-            "name": "date",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sign-in required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "summary": "Save the alcohol and tobacco record of a day",
-        "parameters": [
-          {
-            "name": "date",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date",
-              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Habit"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sign-in required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Request too large",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/intake/{date}/{kind}": {
       "delete": {
         "summary": "Remove the newest drink of a kind from a day; a count at 0 stays 0",
@@ -1668,7 +1486,6 @@
                 "meals",
                 "sleep",
                 "body",
-                "habits",
                 "checks",
                 "intake",
                 "visits",
@@ -3835,6 +3652,27 @@
               }
             ]
           },
+          "smoked": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "drank": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "muchSugar": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "sleepGood": {
             "default": null,
             "type": [
@@ -3886,70 +3724,6 @@
             "type": [
               "string",
               "null"
-            ]
-          }
-        }
-      },
-      "Habit": {
-        "type": "object",
-        "properties": {
-          "cigarettes": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 200
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "drinks": {
-            "default": null,
-            "anyOf": [
-              {
-                "maxItems": 20,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "soju",
-                        "beer",
-                        "wine",
-                        "makgeolli",
-                        "whisky",
-                        "other"
-                      ]
-                    },
-                    "unit": {
-                      "type": "string",
-                      "enum": [
-                        "glass",
-                        "bottle",
-                        "can"
-                      ]
-                    },
-                    "amount": {
-                      "type": "number",
-                      "exclusiveMinimum": 0,
-                      "maximum": 99
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "unit",
-                    "amount"
-                  ]
-                }
-              },
-              {
-                "type": "null"
-              }
             ]
           }
         }

@@ -19,7 +19,6 @@ const clean = async () => {
   await pool.query('DELETE FROM goals WHERE effective_from BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM meal_entries WHERE entry_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM sleep_records WHERE sleep_date BETWEEN $1 AND $2', [first, last]);
-  await pool.query('DELETE FROM habit_days WHERE record_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM day_checks WHERE record_date BETWEEN $1 AND $2', [first, last]);
 };
 
@@ -93,16 +92,11 @@ const sleep = (date: string, minutes: number) => {
 };
 
 const drinks = async (date: string, drank: boolean) => {
-  await pool.query('INSERT INTO habit_days (record_date, drinks_recorded) VALUES ($1, true)', [
-    date,
-  ]);
-  if (drank) {
-    await pool.query(
-      `INSERT INTO habit_drinks (record_date, position, kind, unit, amount)
-       VALUES ($1, 0, 'soju', 'glass', 2)`,
-      [date],
-    );
-  }
+  await pool.query(
+    `INSERT INTO day_checks (record_date, drank) VALUES ($1, $2)
+     ON CONFLICT (record_date) DO UPDATE SET drank = EXCLUDED.drank`,
+    [date, drank],
+  );
 };
 
 test('a changed goal leaves past days judged by the goal they had', { skip }, async (t) => {
@@ -224,8 +218,8 @@ test('sober days count over the Monday-to-Sunday week', { skip }, async (t) => {
     await drinks('1981-03-05', true);
     // Three drinking days out of seven leave at most four sober.
     assert.equal(itemOf(await day(call, '1981-03-08'), 'sober_days').status, 'missed');
-    // A day whose drinking was not recorded is not sober.
-    await pool.query("INSERT INTO habit_days (record_date, cigarettes) VALUES ('1981-03-10', 0)");
+    // A day whose drinking was not checked is not sober.
+    await pool.query("INSERT INTO day_checks (record_date, smoked) VALUES ('1981-03-10', false)");
     const next = itemOf(await day(call, '1981-03-10'), 'sober_days');
     assert.deepEqual([next.actual.recordedDays, next.actual.soberDays], [1, 0]);
   });

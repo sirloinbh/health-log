@@ -16,7 +16,12 @@ const comparisons = [
     no: '6 h or more of sleep',
   },
   { key: 'drinking', title: 'Drinking', yes: 'After drinking', no: 'After no drinking' },
-  { key: 'junkFood', title: 'Junk food', yes: 'After junk food', no: 'After no junk food' },
+  {
+    key: 'muchSugar',
+    title: 'Sugar',
+    yes: 'After a lot of sugar',
+    no: 'After a day without much sugar',
+  },
 ] as const;
 
 const columns = [

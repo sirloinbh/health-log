@@ -3,7 +3,16 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, expect, test } from 'vitest';
 
 import { Button } from './button';
-import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle, DrawerTrigger } from './drawer';
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from './drawer';
 
 // jsdom has no matchMedia, which vaul reads.
 beforeAll(() => {
@@ -90,5 +99,8 @@ test('the close button is 44px square on touch screens (#1103)', () => {
       </DrawerContent>
     </Drawer>,
   );
-  expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('size-8', 'pointer-coarse:size-11');
+  expect(screen.getByRole('button', { name: 'Close' })).toHaveClass(
+    'size-8',
+    'pointer-coarse:size-11',
+  );
 });

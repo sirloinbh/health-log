@@ -12,7 +12,15 @@ const GROUPS: ComboboxGroup[] = [
   { label: 'Frequently used', options: ['Deadlift', 'Bench dip'] },
 ];
 
-function Exercise({ options = GROUPS, onSubmit = () => {}, emptyMessage }: { options?: readonly string[] | readonly ComboboxGroup[]; onSubmit?: () => void; emptyMessage?: string }) {
+function Exercise({
+  options = GROUPS,
+  onSubmit = () => {},
+  emptyMessage,
+}: {
+  options?: readonly string[] | readonly ComboboxGroup[];
+  onSubmit?: () => void;
+  emptyMessage?: string;
+}) {
   const [value, setValue] = useState('');
   return (
     <form
@@ -22,7 +30,14 @@ function Exercise({ options = GROUPS, onSubmit = () => {}, emptyMessage }: { opt
       }}
     >
       <Label htmlFor="exercise">Exercise</Label>
-      <Combobox id="exercise" value={value} onValueChange={setValue} options={options} listLabel="Suggestions" emptyMessage={emptyMessage} />
+      <Combobox
+        id="exercise"
+        value={value}
+        onValueChange={setValue}
+        options={options}
+        listLabel="Suggestions"
+        emptyMessage={emptyMessage}
+      />
     </form>
   );
 }
@@ -41,9 +56,17 @@ test('typing filters the options, ignoring spaces and letter case, under their g
   fireEvent.change(field(), { target: { value: 'BENCH' } });
   expect(field()).toHaveAttribute('aria-expanded', 'true');
   const list = screen.getByRole('listbox', { name: 'Suggestions' });
-  expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Bench press', 'Bench dip']);
-  expect(within(list).getByRole('group', { name: 'Recently used' })).toContainElement(screen.getByRole('option', { name: 'Bench press' }));
-  expect(within(list).getByRole('group', { name: 'Frequently used' })).toContainElement(screen.getByRole('option', { name: 'Bench dip' }));
+  expect(
+    within(list)
+      .getAllByRole('option')
+      .map((o) => o.textContent),
+  ).toEqual(['Bench press', 'Bench dip']);
+  expect(within(list).getByRole('group', { name: 'Recently used' })).toContainElement(
+    screen.getByRole('option', { name: 'Bench press' }),
+  );
+  expect(within(list).getByRole('group', { name: 'Frequently used' })).toContainElement(
+    screen.getByRole('option', { name: 'Bench dip' }),
+  );
 });
 
 test('arrow keys move across groups, Enter picks without submitting the form', () => {
@@ -102,21 +125,46 @@ test('options are 44px tall on touch screens', () => {
 });
 
 test('filterComboboxGroups caps the total, drops empty groups, and hides the exact value', () => {
-  const many = [{ label: 'A', options: ['a1', 'a2', 'a3'] }, { label: 'B', options: ['b1', 'b2'] }, { label: 'C', options: ['c1'] }];
-  expect(filterComboboxGroups(many, '', 4)).toEqual([{ label: 'A', options: ['a1', 'a2', 'a3'] }, { label: 'B', options: ['b1'] }]);
+  const many = [
+    { label: 'A', options: ['a1', 'a2', 'a3'] },
+    { label: 'B', options: ['b1', 'b2'] },
+    { label: 'C', options: ['c1'] },
+  ];
+  expect(filterComboboxGroups(many, '', 4)).toEqual([
+    { label: 'A', options: ['a1', 'a2', 'a3'] },
+    { label: 'B', options: ['b1'] },
+  ]);
   expect(filterComboboxGroups(GROUPS, 'Squat')).toEqual([]);
-  expect(filterComboboxGroups(GROUPS, 'dead lift')).toEqual([{ label: 'Frequently used', options: ['Deadlift'] }]);
+  expect(filterComboboxGroups(GROUPS, 'dead lift')).toEqual([
+    { label: 'Frequently used', options: ['Deadlift'] },
+  ]);
 });
 
 test('Enter never picks an option that vanished when the list shrank under the highlight', () => {
   const onValueChange = vi.fn();
-  const { rerender } = render(<Combobox value="" onValueChange={onValueChange} options={['Bench press', 'Squat', 'Deadlift']} listLabel="Suggestions" aria-label="Exercise" />);
+  const { rerender } = render(
+    <Combobox
+      value=""
+      onValueChange={onValueChange}
+      options={['Bench press', 'Squat', 'Deadlift']}
+      listLabel="Suggestions"
+      aria-label="Exercise"
+    />,
+  );
   const input = screen.getByRole('combobox', { name: 'Exercise' });
   fireEvent.keyDown(input, { key: 'ArrowDown' });
   fireEvent.keyDown(input, { key: 'ArrowDown' });
   fireEvent.keyDown(input, { key: 'ArrowDown' });
   expect(input).toHaveAttribute('aria-activedescendant', expect.stringMatching(/-2$/));
-  rerender(<Combobox value="" onValueChange={onValueChange} options={['Bench press']} listLabel="Suggestions" aria-label="Exercise" />);
+  rerender(
+    <Combobox
+      value=""
+      onValueChange={onValueChange}
+      options={['Bench press']}
+      listLabel="Suggestions"
+      aria-label="Exercise"
+    />,
+  );
   expect(input).not.toHaveAttribute('aria-activedescendant');
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(onValueChange).not.toHaveBeenCalled();

@@ -92,7 +92,8 @@ function Month({
       focusDay(step[event.key]);
     }
   };
-  const outside = (day: string) => (min !== undefined && day < min) || (max !== undefined && day > max);
+  const outside = (day: string) =>
+    (min !== undefined && day < min) || (max !== undefined && day > max);
   const month = focused.slice(0, 7);
   return (
     <div>
@@ -123,7 +124,12 @@ function Month({
         <thead>
           <tr>
             {heads.map((name) => (
-              <th key={name} scope="col" abbr={name} className="text-caption font-medium text-muted-foreground">
+              <th
+                key={name}
+                scope="col"
+                abbr={name}
+                className="text-caption font-medium text-muted-foreground"
+              >
                 {name.slice(0, 2)}
               </th>
             ))}
@@ -133,7 +139,12 @@ function Month({
           {weeks.map((week) => (
             <tr key={week[0]}>
               {week.map((day) => (
-                <td key={day} role="gridcell" aria-selected={day === value} className="group p-0 text-center">
+                <td
+                  key={day}
+                  role="gridcell"
+                  aria-selected={day === value}
+                  className="group p-0 text-center"
+                >
                   <button
                     type="button"
                     data-day={day}
@@ -338,7 +349,10 @@ export function TimeField({
                   type="button"
                   aria-label={`Hour ${hour}`}
                   aria-pressed={parts?.hour === hour}
-                  className={cn(cell, 'aria-pressed:bg-primary aria-pressed:text-primary-foreground')}
+                  className={cn(
+                    cell,
+                    'aria-pressed:bg-primary aria-pressed:text-primary-foreground',
+                  )}
                   onClick={() => pick(hour, parts?.minute ?? 0)}
                 >
                   {String(hour).padStart(2, '0')}
@@ -355,7 +369,10 @@ export function TimeField({
                   type="button"
                   aria-label={`Minute ${minute}`}
                   aria-pressed={parts?.minute === minute}
-                  className={cn(cell, 'aria-pressed:bg-primary aria-pressed:text-primary-foreground')}
+                  className={cn(
+                    cell,
+                    'aria-pressed:bg-primary aria-pressed:text-primary-foreground',
+                  )}
                   onClick={() => {
                     pick(parts?.hour ?? 0, minute);
                     close();

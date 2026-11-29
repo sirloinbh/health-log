@@ -13,7 +13,14 @@ test('the sign-in origin replaces the app name with auth', () => {
 });
 
 test('local and IP addresses have no sign-in', () => {
-  for (const hostname of ['localhost', 'app.localhost', '127.0.0.1', '3.38.114.136', '[::1]', 'api'])
+  for (const hostname of [
+    'localhost',
+    'app.localhost',
+    '127.0.0.1',
+    '3.38.114.136',
+    '[::1]',
+    'api',
+  ])
     expect(at(hostname, 'http:')).toBeNull();
 });
 

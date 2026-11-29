@@ -6,7 +6,6 @@ import { BodyCard } from './body';
 import { ChecksCard } from './checks';
 import { BusyButton } from './components/busy-button/busy-button';
 import { GoalsSettings } from './goals';
-import { HabitsCard } from './habits';
 import { MealCard } from './meals';
 import { SleepCard } from './sleep';
 import { findLive, queryLive } from './test/live';
@@ -75,28 +74,28 @@ const cases: {
     },
   },
   {
-    name: 'Alcohol and tobacco',
-    ui: <HabitsCard date={date} />,
-    empty: () => {
-      const period = {
-        smoking: { days: 0, cigarettes: null },
-        drinking: { days: 0, drinkingDays: 0, totals: [] },
-      };
-      return { record: null, week: { ...week, ...period }, month: { ...month, ...period } };
-    },
-    fill: async () => {
-      await screen.findByLabelText('Cigarettes');
-      change('Cigarettes', '2');
-      return screen.getByRole('button', { name: 'Save' });
-    },
-  },
-  {
     name: 'Daily check',
     ui: <ChecksCard date={date} />,
     empty: () => ({
       record: null,
-      week: { ...week, diet: noRate, water: noRate, sleep: noRate },
-      month: { ...month, diet: noRate, water: noRate, sleep: noRate },
+      week: {
+        ...week,
+        diet: noRate,
+        water: noRate,
+        smoked: noRate,
+        drank: noRate,
+        sugar: noRate,
+        sleep: noRate,
+      },
+      month: {
+        ...month,
+        diet: noRate,
+        water: noRate,
+        smoked: noRate,
+        drank: noRate,
+        sugar: noRate,
+        sleep: noRate,
+      },
     }),
     fill: async () => {
       await screen.findByLabelText('Note');

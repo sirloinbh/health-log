@@ -10,7 +10,14 @@
 //   );
 //
 // Errors are RequestError (lib/api), so `error.message` is the server's text and `error.fields` the per-field messages.
-import { QueryClient, type QueryClientConfig, type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  QueryClient,
+  type QueryClientConfig,
+  type QueryKey,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { RequestError, requestJson } from './api';
 
@@ -32,7 +39,12 @@ export function createQueryClient(config: QueryClientConfig = {}) {
     ...config,
     defaultOptions: {
       ...config.defaultOptions,
-      queries: { staleTime: 30_000, retry: shouldRetry, refetchOnWindowFocus: true, ...config.defaultOptions?.queries },
+      queries: {
+        staleTime: 30_000,
+        retry: shouldRetry,
+        refetchOnWindowFocus: true,
+        ...config.defaultOptions?.queries,
+      },
       mutations: { retry: false, ...config.defaultOptions?.mutations },
     },
   });
@@ -43,12 +55,19 @@ export function createQueryClient(config: QueryClientConfig = {}) {
  * `['/api/goals', 7]`. Invalidating `apiKey('/api/goals')` also refreshes every key that starts with it, so one list key
  * covers the list and each record under it.
  */
-export function apiKey(path: string, ...parts: readonly (string | number | boolean | null | undefined)[]): QueryKey {
+export function apiKey(
+  path: string,
+  ...parts: readonly (string | number | boolean | null | undefined)[]
+): QueryKey {
   return [path, ...parts];
 }
 
 /** GET a JSON path. The query's abort signal goes to requestJson, so a screen that unmounts cancels its request. */
-export function useApiQuery<T>(key: QueryKey, path: string, options: { enabled?: boolean; staleTime?: number } = {}) {
+export function useApiQuery<T>(
+  key: QueryKey,
+  path: string,
+  options: { enabled?: boolean; staleTime?: number } = {},
+) {
   return useQuery<T, RequestError>({
     queryKey: key,
     queryFn: ({ signal }) => requestJson<T>(path, { signal }),
@@ -57,7 +76,12 @@ export function useApiQuery<T>(key: QueryKey, path: string, options: { enabled?:
 }
 
 /** One write: `method` defaults to POST, `body` is sent as JSON, and `headers` go with the request (an `Idempotency-Key`, say). */
-export type ApiRequest = { path: string; method?: string; body?: unknown; headers?: Record<string, string> };
+export type ApiRequest = {
+  path: string;
+  method?: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+};
 
 /**
  * A write. `request` turns the variables into the call. After it succeeds the `invalidate` keys are refetched, and the
@@ -66,7 +90,11 @@ export type ApiRequest = { path: string; method?: string; body?: unknown; header
  */
 export function useApiMutation<TData = unknown, TVariables = void>(
   request: (variables: TVariables) => ApiRequest,
-  options: { invalidate?: readonly QueryKey[]; onSuccess?: (data: TData, variables: TVariables) => void; onError?: (error: RequestError) => void } = {},
+  options: {
+    invalidate?: readonly QueryKey[];
+    onSuccess?: (data: TData, variables: TVariables) => void;
+    onError?: (error: RequestError) => void;
+  } = {},
 ) {
   const client = useQueryClient();
   return useMutation<TData, RequestError, TVariables>({

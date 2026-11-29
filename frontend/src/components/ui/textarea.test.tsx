@@ -35,7 +35,9 @@ test('the counter is linked to the field and follows an uncontrolled value', () 
 });
 
 test('past the limit the counter says so in words and the field is invalid', () => {
-  const { rerender } = render(<Textarea aria-label="Memo" limit={5} value="12345" onChange={() => {}} />);
+  const { rerender } = render(
+    <Textarea aria-label="Memo" limit={5} value="12345" onChange={() => {}} />,
+  );
   const field = screen.getByRole('textbox', { name: 'Memo' });
   expect(field).not.toBeInvalid();
   rerender(<Textarea aria-label="Memo" limit={5} value="12345678" onChange={() => {}} />);

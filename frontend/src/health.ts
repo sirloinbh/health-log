@@ -4,13 +4,12 @@ import { useEffect, useState } from 'react';
 import { requestJson } from './lib/api';
 
 export type Health =
-  | { state: 'loading' }
-  | { state: 'ok'; today: string }
-  | { state: 'error'; message: string };
+  { state: 'loading' } | { state: 'ok'; today: string } | { state: 'error'; message: string };
 
 export function healthText(health: Health) {
   if (health.state === 'loading') return 'Checking server…';
-  if (health.state === 'ok') return health.today ? `Server connected · ${health.today}` : 'Server connected';
+  if (health.state === 'ok')
+    return health.today ? `Server connected · ${health.today}` : 'Server connected';
   return health.message;
 }
 
@@ -41,7 +40,10 @@ export function useHealth(retryMs = HEALTH_RETRY_MS): Health {
         },
         (error: unknown) => {
           if (stopped || own.signal.aborted) return;
-          setHealth({ state: 'error', message: error instanceof Error ? error.message : 'Cannot reach the server' });
+          setHealth({
+            state: 'error',
+            message: error instanceof Error ? error.message : 'Cannot reach the server',
+          });
           timer = setTimeout(check, retryMs);
         },
       );

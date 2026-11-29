@@ -71,6 +71,8 @@ function Stats({
   const sleepGood = shareOf(current.sleepGood);
   const points = (value: number) => `${value}%p`;
   const drinking = shareOf({ days: current.drinking.days, yes: current.drinking.drinkingDays });
+  const smoking = shareOf({ days: current.smoking.days, yes: current.smoking.smokingDays });
+  const previousSmoking = { days: previous.smoking.days, yes: previous.smoking.smokingDays };
   const previousDrinking = { days: previous.drinking.days, yes: previous.drinking.drinkingDays };
   return (
     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -127,25 +129,14 @@ function Stats({
         )}
       />
       <Stat
-        label="Average daily smoking"
+        label="Days with smoking"
         value={
-          current.smoking.averagePerDay === null
+          smoking === null
             ? 'No records'
-            : plural(current.smoking.averagePerDay, 'cigarette')
+            : `${plural(current.smoking.smokingDays, 'day')} (${smoking}%)`
         }
-        sample={
-          daysText(current.smoking.days) +
-          (current.smoking.cigarettes === null
-            ? ''
-            : ` · total ${plural(current.smoking.cigarettes, 'cigarette')}`)
-        }
-        change={changeText(
-          current.smoking.averagePerDay,
-          previous.smoking.averagePerDay,
-          previous.smoking.days,
-          words,
-          (value) => plural(Number(value.toFixed(1)), 'cigarette'),
-        )}
+        sample={daysText(current.smoking.days)}
+        change={changeText(smoking, shareOf(previousSmoking), previous.smoking.days, words, points)}
       />
       <Stat
         label="Diet kept"

@@ -9,7 +9,8 @@ export function useKeyboardInset(active = true): number {
   useEffect(() => {
     const viewport = typeof window === 'undefined' ? undefined : window.visualViewport;
     if (!active || !viewport) return;
-    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
+    const update = () =>
+      setInset(Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
     update();
     viewport.addEventListener('resize', update);
     viewport.addEventListener('scroll', update);

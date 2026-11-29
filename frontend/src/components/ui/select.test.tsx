@@ -53,10 +53,16 @@ test('the keyboard opens the list and picks an option', async () => {
 
 test('the trigger is 40px tall and 48px on touch screens (#1125)', () => {
   render(<Period />);
-  expect(screen.getByRole('combobox', { name: 'Period' })).toHaveClass('data-[size=default]:h-10', 'pointer-coarse:min-h-12');
+  expect(screen.getByRole('combobox', { name: 'Period' })).toHaveClass(
+    'data-[size=default]:h-10',
+    'pointer-coarse:min-h-12',
+  );
 });
 
 test('the trigger shows a pointer cursor (#1126)', () => {
   render(<Period />);
-  expect(screen.getByRole('combobox', { name: 'Period' })).toHaveClass('cursor-pointer', 'disabled:cursor-not-allowed');
+  expect(screen.getByRole('combobox', { name: 'Period' })).toHaveClass(
+    'cursor-pointer',
+    'disabled:cursor-not-allowed',
+  );
 });

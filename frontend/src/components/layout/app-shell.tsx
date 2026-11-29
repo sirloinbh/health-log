@@ -6,11 +6,18 @@ import { Link, NavLink } from 'react-router';
 
 import { DARK_ONLY } from '../../lib/theme-config';
 import { cn } from '../../lib/utils';
-import { type SearchContent,SearchDialog } from '../search/search-dialog';
+import { type SearchContent, SearchDialog } from '../search/search-dialog';
 import type { SearchPage } from '../search/search-match';
 import { useSearchShortcut } from '../search/use-search-shortcut';
 import { Button } from '../ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '../ui/sheet';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '../ui/sheet';
 import { AiShell } from './ai-shell';
 import { AppSwitcher } from './app-switcher';
 import { ThemeToggle } from './theme-toggle';
@@ -33,7 +40,7 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => v
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex min-h-9 items-center gap-3 rounded-md px-3 text-body-sm outline-none pointer-coarse:min-h-11 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50',
+                'flex min-h-9 items-center gap-3 rounded-md px-3 text-body-sm outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/50 pointer-coarse:min-h-11',
                 isActive && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
               )
             }
@@ -73,7 +80,8 @@ function AppShell({
   // The search has no trigger of its own (it also opens by keyboard), so it hands focus back to whatever opened it.
   const openSearch = useCallback(() => {
     const active = document.activeElement;
-    searchOpener.current = active instanceof HTMLElement && active !== document.body ? active : searchButton.current;
+    searchOpener.current =
+      active instanceof HTMLElement && active !== document.body ? active : searchButton.current;
     setSearchOpen(true);
   }, []);
   useSearchShortcut(openSearch);
@@ -110,8 +118,14 @@ function AppShell({
             {appName}
           </Link>
           <div className="ml-auto flex items-center gap-1">
-            <Button variant="ghost" size="icon" ref={searchButton}
-              aria-label="Search this app" aria-keyshortcuts="Control+K Meta+K /" onClick={openSearch}>
+            <Button
+              variant="ghost"
+              size="icon"
+              ref={searchButton}
+              aria-label="Search this app"
+              aria-keyshortcuts="Control+K Meta+K /"
+              onClick={openSearch}
+            >
               <SearchIcon aria-hidden />
             </Button>
             {actions}
@@ -122,7 +136,12 @@ function AppShell({
           </div>
         </div>
       </header>
-      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} nav={nav} pages={pages} searchContent={searchContent}
+      <SearchDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        nav={nav}
+        pages={pages}
+        searchContent={searchContent}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           searchOpener.current?.focus();

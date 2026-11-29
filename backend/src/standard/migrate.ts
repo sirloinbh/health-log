@@ -32,7 +32,8 @@ try {
   if (flags.includes('--status')) {
     const status = await migrationStatus(client, files);
     const done = new Set(status.applied.map((row) => row.name));
-    for (const file of files) console.log(`${done.has(file.name) ? 'applied' : 'pending'}  ${file.name}`);
+    for (const file of files)
+      console.log(`${done.has(file.name) ? 'applied' : 'pending'}  ${file.name}`);
     for (const error of status.errors) console.error(`error  ${error}`);
     process.exitCode = status.errors.length ? 1 : 0;
   } else {
@@ -43,7 +44,9 @@ try {
   const { message, cause } = e as Error;
   // The cause carries the PostgreSQL detail (for example the file's error); keep it on the same line.
   const detail = cause instanceof Error ? cause.message : cause;
-  console.error(detail && !message.includes(String(detail)) ? `${message} (${String(detail)})` : message);
+  console.error(
+    detail && !message.includes(String(detail)) ? `${message} (${String(detail)})` : message,
+  );
   process.exitCode = 1;
 } finally {
   // Never connected: end() has nothing to close, and its own error must not hide the real one.

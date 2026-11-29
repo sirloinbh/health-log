@@ -2,7 +2,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test } from 'vitest';
 
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './sheet';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from './sheet';
 
 test('a sheet opens from its side, is named, and Escape closes it', async () => {
   render(
@@ -57,5 +64,8 @@ test('the close button is 44px square on touch screens (#1103)', () => {
       </SheetContent>
     </Sheet>,
   );
-  expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('size-8', 'pointer-coarse:size-11');
+  expect(screen.getByRole('button', { name: 'Close' })).toHaveClass(
+    'size-8',
+    'pointer-coarse:size-11',
+  );
 });

@@ -1,21 +1,23 @@
 # Next steps
 
-Last updated: **2026-11-27 (Asia/Seoul)**.
+Last updated: **2026-11-29 (Asia/Seoul)**.
 
-Requirements are registered as GitHub issues. Choose later work with the selection rules of std-backlog. What happened on 2026-11-27 is in the [daily log](../daily/2026-11-27.md), and on 2026-11-22 in [that day's log](../daily/2026-11-22.md).
+Requirements are registered as GitHub issues. Choose later work with the selection rules of std-backlog. What happened on 2026-11-29 is in the [daily log](../daily/2026-11-29.md), and from 2026-11-23 to 2026-11-27 in [that log](../daily/2026-11-27.md).
 
 ## In progress
 
-- **Lanes:** none assigned now. Nothing is in progress: every issue is closed except #28, #47 and #118.
-- **Deploy:** health-log deploys itself from `main` (`health-autodeploy.timer`), so a merge to `main` reaches the server. Migrations up to 027 are in `main`. The after-deploy check of 2026-11-22 is in the [#74 change record](../changes/74-proxy-access.md#after-deploy-check-2026-11-22).
-- **Recently finished (2026-11-23 to 2026-11-27):** about 30 PRs from two Orca lanes, listed issue by issue in the [daily log](../daily/2026-11-27.md#what-was-done). Epics #320, #321, #322, #88, #349 and #303 are closed. The two area reviews of 2026-11-27 (daily log and report, platform) found nothing to file.
+- **Lanes:** none. Every issue is closed; the three lanes of 2026-11-29 were removed.
+- **Deploy:** health-log deploys itself from `main` (`health-autodeploy.timer`), so a merge to `main` reaches the server. Migrations up to 036 are in `main`. The after-deploy check of 2026-11-22 is in the [#74 change record](../changes/74-proxy-access.md#after-deploy-check-2026-11-22).
+- **Recently finished (2026-11-29):** 12 cards from three Orca lanes (simple day judgments, a daily food list with estimated calories, short hospital and symptom records) and #408 (the Claude key reaches the API), listed in the [daily log](../daily/2026-11-29.md#what-was-done). Epics #367, #368, #369 and #82 are closed.
 
 ## User actions
 
-| Order | Action                                                                                                              | Issue          |
-| ----- | ------------------------------------------------------------------------------------------------------------------- | -------------- |
-| 1     | Optional: delete the split GitHub sub-repos. They are already archived, and the project docs no longer mention them | #310           |
-| 2     | Keys for Garmin, photo recognition and the MFDS database: on hold by the user                                       | #28, #47, #118 |
+| Order | Action                                                                                                                                                         | Issue      |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1     | Check that a typed food with no stored match gets an estimate after the #408 deploy; if not, the server role cannot read `/sirloinbh/shared/anthropic-api-key` | #408       |
+| 2     | Check the new cards at 390x844 and 1440x900 (What I ate, Symptoms, the Daily check levels, the merged Clinic page); memory stopped every local attempt         | #375, #380 |
+| 3     | Optional: remove `FOOD_NTR_SERVICE_KEY` from the server `.env` or SSM; nothing reads it since #376                                                             | #376       |
+| 4     | Optional: delete the split GitHub sub-repos. They are already archived, and the project docs no longer mention them                                            | #310       |
 
 Backups:
 
@@ -45,20 +47,15 @@ Closed:
 
 ## Issues that need the user
 
-| Issue | What is needed                                                                                 |
-| ----- | ---------------------------------------------------------------------------------------------- |
-| #28   | Garmin sleep import: a key from Garmin Connect and agreeing to the terms (on hold by the user) |
-| #47   | Food drafts from label photos (on hold by the user)                                            |
-| #118  | MFDS processed-food values: an auth key (on hold by the user)                                  |
+None. #28 (Garmin) was closed as not planned on 2026-11-29; #47 and #118 are closed.
 
 ## Open epics
 
-| Epic                          | Open sub-issues | Waiting for                         |
-| ----------------------------- | --------------- | ----------------------------------- |
-| #83 Build food nutrition data | #47, #118       | keys on hold by the user            |
-| #82 Record sleep              | #28             | the Garmin key, on hold by the user |
+None.
 
 ## User decisions
+
+- **Recorded on 2026-11-29:** three lanes; #382 may install `@anthropic-ai/sdk`; old data is converted where possible and then dropped (#367, #369, #373); #373 drops old sleep hours without conversion; #28 and #82 closed as not planned. Details are in the [2026-11-29 daily log](../daily/2026-11-29.md#decisions-and-open-questions).
 
 - **Recorded on 2026-11-26 and 2026-11-27:** #329 (keep access limited to the allowed IPs and build quick entry; the meal follows the time of day), #350 (option B: the day log is the first menu item and the start page, Quick entry follows it, the installed app opens on the day log; the menu order and the start screen are user decisions), #351 (option A+: seeded foods renamed to English, Korean kept as a hidden search alias), #115 (go ahead). Details are in the [2026-11-27 daily log](../daily/2026-11-27.md#decisions-and-open-questions).
 

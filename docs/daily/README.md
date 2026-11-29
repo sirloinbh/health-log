@@ -4,6 +4,7 @@ For each work day in Asia/Seoul, create a new `YYYY-MM-DD.md`, and put extra wor
 
 ## Summary by date
 
+- [2026-11-29](2026-11-29.md)
 - [2026-11-27](2026-11-27.md)
 - [2026-11-22](2026-11-22.md)
 - [2026-11-02](2026-11-02.md)

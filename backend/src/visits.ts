@@ -3,15 +3,12 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { isRealDate } from './dates.js';
-import { inTransaction } from './db.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount, likePattern } from './text.js';
 
-// Clinic visits and their procedures (#39). Medical details are sensitive, so no message here ever
+// Clinic visits: date, clinic, reason, treatment (#39, #378). Medical details are sensitive, so no message here ever
 // repeats what was entered, and nothing in this file logs a request.
 
-const maxProcedures = 10;
-const maxCost = 100_000_000;
 const visitPageSize = 20;
 
 // Blank means no value; the database refuses empty text, so it is stored as null.
@@ -34,15 +31,6 @@ const requiredText = (label: string, max: number) =>
     .refine((value) => value.length >= 1, `Enter ${label.toLowerCase()}`)
     .refine((value) => charCount(value) <= max, `${label} must be ${max} characters or fewer`);
 
-const cost = (label: string) =>
-  z
-    .number({ error: `${label} must be a number` })
-    .int(`${label} must be a whole number of won`)
-    .min(0, `${label} must be 0 won or more`)
-    .max(maxCost, `${label} must be 100 million won or less`)
-    .nullable()
-    .default(null);
-
 export const visitInput = z
   .object(
     {
@@ -50,30 +38,13 @@ export const visitInput = z
         .string({ error: 'Choose a visit date' })
         .refine(isRealDate, 'The visit date is not valid'),
       clinic: requiredText('Clinic name', 100),
-      department: optionalText('Department', 50),
-      note: optionalText('Symptoms and diagnosis note', 1000),
-      cost: cost('Visit cost'),
+      reason: optionalText('Reason', 300),
+      treatment: optionalText('Treatment', 300),
       nextVisitOn: z
         .string({ error: 'The next appointment date is not valid' })
         .refine(isRealDate, 'The next appointment date is not valid')
         .nullable()
         .default(null),
-      procedures: z
-        .array(
-          z.object(
-            {
-              name: requiredText('Procedure name', 100),
-              area: optionalText('Procedure area', 50),
-              amount: optionalText('Dose or count', 50),
-              cost: cost('Procedure cost'),
-              note: optionalText('Procedure note', 500),
-            },
-            { error: 'The procedure is not valid' },
-          ),
-          { error: 'The procedure list is not valid' },
-        )
-        .max(maxProcedures, `You can record up to ${maxProcedures} procedures per visit`)
-        .default([]),
     },
     { error: 'The request body is not valid' },
   )
@@ -100,41 +71,21 @@ export const listQuery = z.object({
     .default(0),
 });
 
-type Procedure = {
-  name: string;
-  area: string | null;
-  amount: string | null;
-  cost: number | null;
-  note: string | null;
-};
-
 type Visit = {
   id: number;
   date: string;
   clinic: string;
-  department: string | null;
-  note: string | null;
-  cost: number | null;
+  reason: string | null;
+  treatment: string | null;
   nextVisitOn: string | null;
-  procedures: Procedure[];
 };
 
-// One row per visit with its procedures in order; the newest visit first.
+// The newest visit first.
 const visitSql = (where: string, page = '') => `
-  SELECT v.id, v.visit_date AS date, v.clinic, v.department, v.note, v.cost,
-    v.next_visit_on AS "nextVisitOn",
-    COALESCE(
-      json_agg(
-        json_build_object('name', p.name, 'area', p.area, 'amount', p.amount, 'cost', p.cost,
-          'note', p.note)
-        ORDER BY p.position
-      ) FILTER (WHERE p.visit_id IS NOT NULL),
-      '[]'
-    ) AS procedures
+  SELECT v.id, v.visit_date AS date, v.clinic, v.reason, v.treatment,
+    v.next_visit_on AS "nextVisitOn"
   FROM clinic_visits v
-  LEFT JOIN clinic_procedures p ON p.visit_id = v.id
   ${where}
-  GROUP BY v.id
   ORDER BY v.visit_date DESC, v.id DESC
   ${page}`;
 
@@ -146,32 +97,16 @@ export function visitsRouter(pool: Pool) {
     return rows[0];
   };
 
-  // One statement per procedure keeps the order explicit; the transaction undoes them all on failure.
-  const putProcedures = async (
-    client: PoolClient,
-    visitId: number,
-    list: VisitInput['procedures'],
-  ) => {
-    for (const [index, item] of list.entries()) {
-      await client.query(
-        `INSERT INTO clinic_procedures (visit_id, position, name, area, amount, cost, note)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [visitId, index + 1, item.name, item.area, item.amount, item.cost, item.note],
-      );
-    }
-  };
-
   const values = (visit: VisitInput) => [
     visit.date,
     visit.clinic,
-    visit.department,
-    visit.note,
-    visit.cost,
+    visit.reason,
+    visit.treatment,
     visit.nextVisitOn,
   ];
 
   // A day's visits (for the daily page), or a page of every visit, optionally searched by the
-  // clinic's name or a procedure's name.
+  // clinic, reason or treatment.
   router.get('/', async (req, res) => {
     const { q, date, offset } = listQuery.parse(req.query);
     if (date) {
@@ -181,8 +116,7 @@ export function visitsRouter(pool: Pool) {
     }
     const { rows } = await pool.query<Visit>(
       visitSql(
-        `WHERE $1 = '' OR v.clinic ILIKE $2 OR EXISTS (
-           SELECT 1 FROM clinic_procedures s WHERE s.visit_id = v.id AND s.name ILIKE $2)`,
+        `WHERE $1 = '' OR v.clinic ILIKE $2 OR v.reason ILIKE $2 OR v.treatment ILIKE $2`,
         'LIMIT $3 OFFSET $4',
       ),
       [q, likePattern(q), visitPageSize + 1, offset],
@@ -193,39 +127,27 @@ export function visitsRouter(pool: Pool) {
 
   router.post('/', async (req, res) => {
     const visit = visitInput.parse(req.body);
-    const created = await inTransaction(pool, async (client) => {
-      const { rows } = await client.query<{ id: number }>(
-        `INSERT INTO clinic_visits (visit_date, clinic, department, note, cost, next_visit_on)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        values(visit),
-      );
-      const id = rows[0].id;
-      await putProcedures(client, id, visit.procedures);
-      return read(client, id);
-    });
-    res.status(201).json(created);
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO clinic_visits (visit_date, clinic, reason, treatment, next_visit_on)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      values(visit),
+    );
+    res.status(201).json(await read(pool, rows[0].id));
   });
 
-  // Replaces the visit and its whole list of procedures.
   router.put('/:id', async (req, res) => {
     const id = parseId(req.params.id, 'clinic visit');
     const visit = visitInput.parse(req.body);
-    const updated = await inTransaction(pool, async (client) => {
-      const { rowCount } = await client.query(
-        `UPDATE clinic_visits SET visit_date = $1, clinic = $2, department = $3, note = $4,
-           cost = $5, next_visit_on = $6, updated_at = now()
-         WHERE id = $7`,
-        [...values(visit), id],
-      );
-      if (!rowCount) throw new HttpError(404, 'Clinic visit record not found');
-      await client.query('DELETE FROM clinic_procedures WHERE visit_id = $1', [id]);
-      await putProcedures(client, id, visit.procedures);
-      return read(client, id);
-    });
-    res.json(updated);
+    const { rowCount } = await pool.query(
+      `UPDATE clinic_visits SET visit_date = $1, clinic = $2, reason = $3, treatment = $4,
+         next_visit_on = $5, updated_at = now()
+       WHERE id = $6`,
+      [...values(visit), id],
+    );
+    if (!rowCount) throw new HttpError(404, 'Clinic visit record not found');
+    res.json(await read(pool, id));
   });
 
-  // The procedures go with it (ON DELETE CASCADE).
   router.delete('/:id', async (req, res) => {
     const id = parseId(req.params.id, 'clinic visit');
     const { rowCount } = await pool.query('DELETE FROM clinic_visits WHERE id = $1', [id]);

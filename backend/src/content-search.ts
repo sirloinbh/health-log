@@ -50,7 +50,7 @@ const BRANCHES = `
     FROM meal_combos
   UNION ALL
   SELECT updated_at, 'v' || id, clinic, '/visits', 'Clinic · ' || visit_date,
-         concat_ws(' ', clinic, department, note)
+         concat_ws(' ', clinic, reason, treatment)
     FROM clinic_visits
   UNION ALL
   SELECT updated_at, 'm' || id, name, '/medications', 'Medication',

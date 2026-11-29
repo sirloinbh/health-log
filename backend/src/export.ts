@@ -84,15 +84,8 @@ export const kinds = {
   },
   visits: {
     file: 'visits',
-    sql: `SELECT id, visit_date AS date, clinic, department, note, cost, next_visit_on
+    sql: `SELECT id, visit_date AS date, clinic, reason, treatment, next_visit_on
       FROM clinic_visits WHERE visit_date BETWEEN $1 AND $2 ORDER BY visit_date, id`,
-  },
-  procedures: {
-    file: 'visit-procedures',
-    sql: `SELECT v.id AS visit_id, v.visit_date AS date, v.clinic, p.position, p.name, p.area,
-        p.amount, p.cost, p.note
-      FROM clinic_procedures p JOIN clinic_visits v ON v.id = p.visit_id
-      WHERE v.visit_date BETWEEN $1 AND $2 ORDER BY v.visit_date, v.id, p.position`,
   },
   medications: {
     file: 'medications',

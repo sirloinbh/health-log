@@ -37,11 +37,9 @@ const visit: Visit = {
   id: 7,
   date: '2026-03-10',
   clinic: '가상내과',
-  department: null,
-  note: null,
-  cost: null,
+  reason: null,
+  treatment: null,
   nextVisitOn: null,
-  procedures: [],
 };
 
 const lists = (overrides: Partial<MedicationLists> = {}): MedicationLists => ({

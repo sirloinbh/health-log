@@ -15,6 +15,7 @@ export const exportKinds = [
     detail: 'Diet, water, smoking, alcohol, sugar, sleep, mood, energy, stress and notes',
   },
   { key: 'intake', label: 'Caffeine', detail: 'Each drink with its time' },
+  { key: 'symptoms', label: 'Symptoms', detail: 'Notes on pains and symptoms' },
   { key: 'visits', label: 'Clinic visits', detail: 'Visits with reason and treatment' },
   { key: 'medications', label: 'Medications', detail: 'Medicines taken in the range' },
   { key: 'labs', label: 'Lab results', detail: 'Checkup and blood test values' },

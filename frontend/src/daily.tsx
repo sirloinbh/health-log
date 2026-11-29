@@ -22,6 +22,7 @@ import { IntakeCard } from './intake';
 import { MealCard } from './meals';
 import { RemindersCard } from './reminders';
 import { SleepCard } from './sleep';
+import { SymptomsCard } from './symptoms';
 import { VisitsCard } from './visit-card';
 import { WorkoutsCard } from './workouts';
 
@@ -207,6 +208,7 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
         <IntakeCard key={`intake-${date}`} date={date} />
         <ChecksCard key={`checks-${date}`} date={date} />
         <GoalsCard key={`goals-${date}`} date={date} />
+        <SymptomsCard key={`symptoms-${date}`} date={date} />
         <VisitsCard key={`visits-${date}`} date={date} />
         <WorkoutsCard key={`workouts-${date}`} date={date} />
       </div>

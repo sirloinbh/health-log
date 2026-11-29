@@ -150,7 +150,7 @@ function Stats({
       <Stat
         label="Diet kept"
         value={diet === null ? 'No records' : `${diet}%`}
-        sample={`${plural(current.diet.days, 'day')} checked`}
+        sample={`${plural(current.diet.days, 'day')} checked · ${current.diet.normal} normal · ${current.diet.overate} overate`}
         change={changeText(diet, shareOf(previous.diet), previous.diet.days, words, points)}
       />
       <Stat

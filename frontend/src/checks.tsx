@@ -7,6 +7,10 @@ import {
   type CheckDay,
   type CheckSummary,
   type DayCheck,
+  dietChoices,
+  type DietLevel,
+  dietSummaryText,
+  dietText,
   notRated,
   questions,
   rateText,
@@ -36,7 +40,7 @@ const keyOf = (date: string) => apiKey(pathOf(date));
 const maxMemo = 200;
 
 type Form = {
-  dietKept: boolean | null;
+  dietLevel: DietLevel | null;
   sleepGood: boolean | null;
   mood: number | null;
   energy: number | null;
@@ -56,7 +60,7 @@ function CheckForm({
   onCancel?: () => void;
 }) {
   const [form, setForm] = useState<Form>(() => ({
-    dietKept: record?.dietKept ?? null,
+    dietLevel: record?.dietLevel ?? null,
     sleepGood: record?.sleepGood ?? null,
     mood: record?.mood ?? null,
     energy: record?.energy ?? null,
@@ -84,9 +88,9 @@ function CheckForm({
     // The save button stays pressable while saving (#126), and Enter in a field submits too.
     if (saving) return;
     const memo = form.memo.trim() || null;
-    const { dietKept, sleepGood, mood, energy, stress } = form;
+    const { dietLevel, sleepGood, mood, energy, stress } = form;
     if (
-      [dietKept, sleepGood, mood, energy, stress].every((value) => value === null) &&
+      [dietLevel, sleepGood, mood, energy, stress].every((value) => value === null) &&
       memo === null
     ) {
       error('Enter at least one check, score or note');
@@ -103,7 +107,7 @@ function CheckForm({
         await save.mutateAsync({
           path: pathOf(date),
           method: 'PUT',
-          body: { dietKept, sleepGood, mood, energy, stress, memo },
+          body: { dietLevel, sleepGood, mood, energy, stress, memo },
         }),
       );
     } catch (cause) {
@@ -118,6 +122,26 @@ function CheckForm({
 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <p id="check-dietLevel" className="text-body-sm font-medium">
+          How was your diet?
+        </p>
+        <div role="group" aria-labelledby="check-dietLevel" className="flex flex-wrap gap-2">
+          {[{ value: null, label: unchecked }, ...dietChoices].map(({ value, label }) => (
+            <Button
+              key={label}
+              type="button"
+              size="sm"
+              variant={form.dietLevel === value ? 'default' : 'outline'}
+              aria-pressed={form.dietLevel === value}
+              disabled={saving}
+              onClick={() => setForm((current) => ({ ...current, dietLevel: value }))}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </div>
       {questions.map(({ key, question, yes, no }) => (
         <div key={key} className="flex flex-col gap-2">
           <p id={`check-${key}`} className="text-body-sm font-medium">
@@ -215,6 +239,10 @@ function CheckView({
   return (
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-1 gap-4 text-body-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-muted-foreground">Diet</dt>
+          <dd>{dietText(record.dietLevel)}</dd>
+        </div>
         {questions.map(({ key, title, yes, no }) => (
           <div key={key}>
             <dt className="text-muted-foreground">{title}</dt>
@@ -259,7 +287,7 @@ function PeriodRates({ title, summary }: { title: string; summary: CheckSummary 
       <p className="font-medium">
         {title} <span className="font-normal text-muted-foreground">{spanText(summary)}</span>
       </p>
-      <p className="break-keep">Diet: {rateText(summary.diet, 'Kept')}</p>
+      <p className="break-keep">Diet: {dietSummaryText(summary.diet)}</p>
       <p className="break-keep">Sleep: {rateText(summary.sleep, 'Slept well')}</p>
     </section>
   );

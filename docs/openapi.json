@@ -4123,11 +4123,20 @@
       "Check": {
         "type": "object",
         "properties": {
-          "dietKept": {
+          "dietLevel": {
             "default": null,
-            "type": [
-              "boolean",
-              "null"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "kept",
+                  "normal",
+                  "overate"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "sleepGood": {

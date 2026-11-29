@@ -76,10 +76,14 @@ const intake = async (date: string, kind: string, ...amounts: number[]) => {
   }
 };
 
-const check = (date: string, dietKept: boolean | null, sleepGood: boolean | null) =>
-  pool.query('INSERT INTO day_checks (record_date, diet_kept, sleep_good) VALUES ($1, $2, $3)', [
+const check = (
+  date: string,
+  dietLevel: 'kept' | 'normal' | 'overate' | null,
+  sleepGood: boolean | null,
+) =>
+  pool.query('INSERT INTO day_checks (record_date, diet_level, sleep_good) VALUES ($1, $2, $3)', [
     date,
-    dietKept,
+    dietLevel,
     sleepGood,
   ]);
 
@@ -90,7 +94,7 @@ type Summary = {
   calories: { days: number; incompleteDays: number; average: number | null };
   drinking: { days: number; drinkingDays: number };
   smoking: { days: number; cigarettes: number | null; averagePerDay: number | null };
-  diet: { days: number; yes: number };
+  diet: { days: number; yes: number; normal: number; overate: number };
   sleepGood: { days: number; yes: number };
 };
 type Score = { days: number; average: number | null };
@@ -156,8 +160,8 @@ test('averages are over the days with a record, not over the whole period', { sk
   await habit('1979-04-02', 10, 1);
   await habit('1979-04-03', 0, 0);
   await habit('1979-04-05', null, 2);
-  await check('1979-04-02', true, null);
-  await check('1979-04-03', false, true);
+  await check('1979-04-02', 'kept', null);
+  await check('1979-04-03', 'overate', true);
   // A memo alone answers neither check.
   await pool.query("INSERT INTO day_checks (record_date, memo) VALUES ('1979-04-04', 'x')");
 
@@ -167,7 +171,7 @@ test('averages are over the days with a record, not over the whole period', { sk
     assert.deepEqual(week.calories, { days: 2, incompleteDays: 1, average: 1250 });
     assert.deepEqual(week.drinking, { days: 3, drinkingDays: 2 });
     assert.deepEqual(week.smoking, { days: 2, cigarettes: 10, averagePerDay: 5 });
-    assert.deepEqual(week.diet, { days: 2, yes: 1 });
+    assert.deepEqual(week.diet, { days: 2, yes: 1, normal: 0, overate: 1 });
     assert.deepEqual(week.sleepGood, { days: 1, yes: 1 });
 
     const { days } = await report(call, 'week', '1979-04-05');
@@ -288,8 +292,8 @@ test('the previous period is summed the same way as the current one', { skip }, 
   await meal('1979-03-29', null);
   await habit('1979-03-27', 4, 1);
   await habit('1979-03-28', 2, 0);
-  await check('1979-03-27', true, false);
-  await check('1979-03-28', false, null);
+  await check('1979-03-27', 'kept', false);
+  await check('1979-03-28', 'normal', null);
 
   await withApi(pool, async (call) => {
     const { previous } = await report(call, 'week', '1979-04-04');
@@ -297,7 +301,7 @@ test('the previous period is summed the same way as the current one', { skip }, 
     assert.deepEqual(previous.calories, { days: 2, incompleteDays: 1, average: 1000 });
     assert.deepEqual(previous.drinking, { days: 2, drinkingDays: 1 });
     assert.deepEqual(previous.smoking, { days: 2, cigarettes: 6, averagePerDay: 3 });
-    assert.deepEqual(previous.diet, { days: 2, yes: 1 });
+    assert.deepEqual(previous.diet, { days: 2, yes: 1, normal: 1, overate: 0 });
     assert.deepEqual(previous.sleepGood, { days: 1, yes: 0 });
   });
 });
@@ -369,7 +373,7 @@ test(
          ('1979-04-04', 'lunch', 'plain', 1, 400, false)`,
     );
     // A day with only a diet check carries no score and is not counted.
-    await check('1979-04-05', true, null);
+    await check('1979-04-05', 'kept', null);
 
     await withApi(pool, async (call) => {
       const { conditionAfter } = await report(call, 'week', '1979-04-04');

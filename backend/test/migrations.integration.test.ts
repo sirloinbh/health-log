@@ -96,8 +96,8 @@ test(
       });
 
       await client.query(
-        `INSERT INTO day_checks (record_date, diet_kept, sleep_good, memo)
-       VALUES ('1990-06-01', true, NULL, U&'\\BA54\\BAA8')`,
+        `INSERT INTO day_checks (record_date, diet_level, sleep_good, memo)
+       VALUES ('1990-06-01', 'kept', NULL, U&'\\BA54\\BAA8')`,
       );
       const before = await snapshot(client, schema);
       assert.ok((before.foods?.length ?? 0) > 0, 'seeded foods are part of the snapshot');
@@ -149,6 +149,40 @@ test(
     });
   },
 );
+
+// Old rows are mapped, and the legacy column stays so every file can run again (#370).
+test('migration 028 maps old diet_kept rows to diet levels', { skip }, async () => {
+  const files = await readMigrations(dir);
+  await withEmptySchema('diet_level', async (client) => {
+    await migrate(
+      client,
+      files.filter((candidate) => candidate.name < '028_'),
+    );
+    await client.query(
+      `INSERT INTO day_checks (record_date, diet_kept, sleep_good, memo) VALUES
+       ('1990-07-01', true, NULL, NULL), ('1990-07-02', false, NULL, NULL),
+       ('1990-07-03', NULL, true, NULL), ('1990-07-04', NULL, NULL, 'note')`,
+    );
+    assert.deepEqual(await migrate(client, files), ['028_diet_level.sql']);
+    const { rows } = await client.query<{ date: string; level: string | null }>(
+      `SELECT to_char(record_date, 'YYYY-MM-DD') AS date, diet_level AS level
+       FROM day_checks ORDER BY record_date`,
+    );
+    assert.deepEqual(rows, [
+      { date: '1990-07-01', level: 'kept' },
+      { date: '1990-07-02', level: 'overate' },
+      { date: '1990-07-03', level: null },
+      { date: '1990-07-04', level: null },
+    ]);
+    await assert.rejects(
+      client.query(`INSERT INTO day_checks (record_date, diet_level) VALUES ('1990-07-05', 'bad')`),
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO day_checks (record_date) VALUES ('1990-07-06')`),
+      'an empty row is still refused',
+    );
+  });
+});
 
 // The command a deploy runs (node dist/migrate.js is the build of this file).
 test('the migrate command applies, then reports nothing to apply', { skip }, async () => {

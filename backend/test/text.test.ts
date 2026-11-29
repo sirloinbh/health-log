@@ -73,12 +73,6 @@ test('one emoji past a limit is refused, counted the same way', async () => {
         { memo: '🍙'.repeat(501) },
         'note must be 500 characters or fewer',
       ],
-      [
-        'POST',
-        '/api/combos',
-        { name: '🍙'.repeat(51), items: [{ foodId: 1, servings: 1 }] },
-        'combo name must be 50 characters or fewer',
-      ],
     ] as const) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path}`);

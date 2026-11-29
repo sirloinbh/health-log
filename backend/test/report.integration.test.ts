@@ -46,8 +46,8 @@ const sleep = (date: string, minutes: number) =>
 
 const meal = (date: string, calories: number | null, servings = 1) =>
   pool.query(
-    `INSERT INTO meal_entries (entry_date, meal, name, servings, calories)
-     VALUES ($1, 'lunch', 'integration-meal', $2, $3)`,
+    `INSERT INTO meal_entries (entry_date, name, servings, calories)
+     VALUES ($1, 'integration-meal', $2, $3)`,
     [date, servings, calories],
   );
 
@@ -368,9 +368,9 @@ test(
     await habit('1979-04-04', null, 2);
     // Junk food on 04-02 only; 04-03 and 04-04 have meals without it.
     await pool.query(
-      `INSERT INTO meal_entries (entry_date, meal, name, servings, calories, is_junk)
-       VALUES ('1979-04-02', 'lunch', 'junk', 1, 500, true), ('1979-04-03', 'lunch', 'plain', 1, 400, false),
-         ('1979-04-04', 'lunch', 'plain', 1, 400, false)`,
+      `INSERT INTO meal_entries (entry_date, name, servings, calories, is_junk)
+       VALUES ('1979-04-02', 'junk', 1, 500, true), ('1979-04-03', 'plain', 1, 400, false),
+         ('1979-04-04', 'plain', 1, 400, false)`,
     );
     // A day with only a diet check carries no score and is not counted.
     await check('1979-04-05', 'kept', null);

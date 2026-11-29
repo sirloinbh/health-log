@@ -173,16 +173,8 @@ const readDay = async (db: Db, date: string) => {
       [date],
     )
   ).rows[0];
-  // Only slots that have an entry count; each with its recorded time in minutes, or null.
-  const slots = (
-    await db.query<{ meal: string; time: number | null }>(
-      `SELECT e.meal, extract(hour FROM t.eaten_time)::int * 60 + extract(minute FROM t.eaten_time)::int AS "time"
-       FROM (SELECT DISTINCT meal FROM meal_entries WHERE entry_date = $1) e
-       LEFT JOIN meal_times t ON t.entry_date = $1 AND t.meal = e.meal
-       ORDER BY e.meal`,
-      [date],
-    )
-  ).rows;
+  // Meals have no time of day any more (#375), so no slot can be judged until the goal goes (#374).
+  const slots: Slot[] = [];
   const sleep = await db.query<{ minutes: number }>(
     'SELECT duration_minutes AS minutes FROM sleep_records WHERE sleep_date = $1',
     [date],

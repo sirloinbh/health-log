@@ -163,7 +163,14 @@ test('migration 028 maps old diet_kept rows to diet levels', { skip }, async () 
        ('1990-07-01', true, NULL, NULL), ('1990-07-02', false, NULL, NULL),
        ('1990-07-03', NULL, true, NULL), ('1990-07-04', NULL, NULL, 'note')`,
     );
-    assert.deepEqual(await migrate(client, files), ['028_diet_level.sql']);
+    // Later files (029 drops the meal slot) are applied by their own tests.
+    assert.deepEqual(
+      await migrate(
+        client,
+        files.filter((candidate) => candidate.name < '029_'),
+      ),
+      ['028_diet_level.sql'],
+    );
     const { rows } = await client.query<{ date: string; level: string | null }>(
       `SELECT to_char(record_date, 'YYYY-MM-DD') AS date, diet_level AS level
        FROM day_checks ORDER BY record_date`,

@@ -29,7 +29,7 @@ test(
   async () => {
     await inSnapshot(pool, async (db) => {
       await withApi(db, async (call) => {
-        const typed = { meal: 'snack', servings: 1, name: 'snapshot-test', calories: 10 };
+        const typed = { servings: 1, name: 'snapshot-test', calories: 10 };
         const read = async (entries: number) => {
           const answer = await call(`/api/meals/${day}`);
           assert.equal(answer.status, 200);
@@ -44,7 +44,7 @@ test(
         );
         const missing = await call(`/api/meals/${day}`, {
           method: 'POST',
-          body: { meal: 'snack', servings: 1, foodId: 2147483647 },
+          body: { servings: 1, foodId: 2147483647 },
         });
         assert.equal(missing.status, 404);
         // The snapshot is still usable after all of them.

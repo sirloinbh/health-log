@@ -12,7 +12,7 @@ import { foodInput, searchQuery } from './foods.js';
 import { habitInput } from './habits.js';
 import { intakeInput } from './intake.js';
 import { labInput, labListQuery, trendQuery } from './labs.js';
-import { comboUse, entryInput, mealCopy, mealTimeInput } from './meals.js';
+import { entryInput } from './meals.js';
 import { dayQuery, medicationInput } from './medications.js';
 import { mfdsQuery } from './mfds.js';
 import { doneInput } from './reminders.js';
@@ -66,41 +66,25 @@ export const operations: Record<string, Operation> = {
     status: [200, 400, 404],
   },
 
+  'GET /api/meals/recent': {
+    summary: 'Get the last few different food items eaten on any day, newest first',
+    status: [200],
+  },
   'GET /api/meals/:date': {
     params: { date: z.iso.date() },
-    summary: 'Get the meal entries, totals, and junk-food counts of a day',
+    summary: 'Get the food items eaten on a day, totals, and junk-food counts of a day',
     status: [200, 400],
   },
   'POST /api/meals/:date': {
     params: { date: z.iso.date() },
-    summary: 'Add a meal entry from a stored food or typed in',
+    summary: 'Add a food item to a day, from a stored food or typed in',
     body: ['MealEntry', entryInput],
     headers: retryKey,
     status: [201, 400, 404, 409],
   },
-  'POST /api/meals/:date/combos/:id': {
-    params: { date: z.iso.date() },
-    summary: 'Add every food of a combo to a meal',
-    body: ['ComboUse', comboUse],
-    headers: retryKey,
-    status: [201, 400, 404, 409],
-  },
-  'POST /api/meals/:date/copy': {
-    params: { date: z.iso.date() },
-    summary: 'Copy one meal of another day to this day',
-    body: ['MealCopy', mealCopy],
-    headers: retryKey,
-    status: [201, 400, 404, 409],
-  },
-  'PUT /api/meals/:date/times/:meal': {
-    params: { date: z.iso.date(), meal: z.enum(['breakfast', 'lunch', 'dinner', 'snack']) },
-    summary: 'Set or clear the time of day a meal slot was eaten',
-    body: ['MealTime', mealTimeInput],
-    status: [200, 400],
-  },
   'DELETE /api/meals/:date/entries/:id': {
     params: { date: z.iso.date() },
-    summary: 'Delete a meal entry',
+    summary: 'Delete a food item of a day',
     status: [204, 400, 404],
   },
 

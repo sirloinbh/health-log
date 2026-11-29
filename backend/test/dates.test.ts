@@ -63,12 +63,6 @@ test('the other places that take a date use the same ends', async () => {
         },
         'The verified date is not valid',
       ],
-      [
-        'POST',
-        '/api/meals/2026-03-15/copy',
-        { from: '0001-01-01', meal: 'lunch' },
-        'The date to copy from is not valid',
-      ],
     ] as const) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, path);

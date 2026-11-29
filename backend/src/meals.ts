@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { maxAmount, periodsOf } from './contract.js';
-import { isRealDate, parseDate } from './dates.js';
+import { parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
 import { hasTwoDecimalsAtMost, optionalNumber } from './numbers.js';
 import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
@@ -12,10 +12,6 @@ import { charCount } from './text.js';
 
 const nutrients = ['calories', 'carbs', 'protein', 'fat', 'sugars', 'sodium'] as const;
 
-const mealKey = z.enum(['breakfast', 'lunch', 'dinner', 'snack'], {
-  error: 'Choose a meal',
-});
-
 /** How many servings: the same rule for a meal entry and a combo item. */
 export const servingsInput = z
   .number({ error: 'The quantity must be a number' })
@@ -23,33 +19,9 @@ export const servingsInput = z
   .max(999, 'The quantity is too large')
   .refine(hasTwoDecimalsAtMost, 'The quantity can have at most 2 decimal places');
 
-/** A slot's time of day: "HH:MM" on a 24-hour clock (Asia/Seoul), or null to clear it. */
-export const mealTimeInput = z.object(
-  {
-    time: z
-      .string({ error: 'The time is not valid' })
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'The time must be HH:MM on a 24-hour clock')
-      .nullable(),
-  },
-  { error: 'The request body is not valid' },
-);
-
-export const comboUse = z.object({ meal: mealKey }, { error: 'The request body is not valid' });
-
-export const mealCopy = z.object(
-  {
-    from: z
-      .string({ error: 'Choose a date to copy from' })
-      .refine(isRealDate, 'The date to copy from is not valid'),
-    meal: mealKey,
-  },
-  { error: 'The request body is not valid' },
-);
-
 export const entryInput = z
   .object(
     {
-      meal: mealKey,
       servings: servingsInput,
       foodId: z
         .number({ error: 'The food is not valid' })
@@ -86,9 +58,6 @@ export const entryInput = z
     if (entry.name === undefined) {
       ctx.addIssue({ code: 'custom', message: 'Choose a food or enter a name' });
     }
-    if (entry.calories === undefined) {
-      ctx.addIssue({ code: 'custom', message: 'Calories are required for manual entry' });
-    }
   });
 
 type Nutrient = (typeof nutrients)[number];
@@ -97,7 +66,6 @@ type Nutrient = (typeof nutrients)[number];
 // NUMERIC columns are strings; ids and counts are int8, which setInt8Parser returns as numbers.
 type DayRow = {
   id: number;
-  meal: string;
   foodId: number | null;
   name: string;
   brand: string | null;
@@ -119,7 +87,7 @@ const totals = nutrients
 // One statement sees one snapshot, and the totals add up the rounded rows, so a day's list and its
 // totals always agree.
 const daySql = `WITH eaten AS (
-    SELECT id, meal, food_id AS "foodId", name, brand, servings, serving_size AS "servingSize",
+    SELECT id, food_id AS "foodId", name, brand, servings, serving_size AS "servingSize",
       serving_unit AS "servingUnit", is_junk AS "isJunk", ${eaten}
     FROM meal_entries WHERE entry_date = $1
   )
@@ -128,7 +96,6 @@ const daySql = `WITH eaten AS (
 // Picks the entry's own columns out of a row that also carries the day's totals.
 const toEntry = (row: DayRow) => ({
   id: row.id,
-  meal: row.meal,
   foodId: row.foodId,
   name: row.name,
   brand: row.brand,
@@ -176,25 +143,31 @@ const junkOf = async (db: Db, period: { from: string; to: string }) => {
 // may show in the periods before the list, until the next read. The AI tool list_meals calls it too (#711).
 export const mealsOfDay = async (db: Db, date: string) => {
   const { rows } = await db.query<DayRow>(daySql, [date]);
-  const timed = await db.query<{ meal: string; time: string }>(
-    `SELECT meal, to_char(eaten_time, 'HH24:MI') AS "time" FROM meal_times WHERE entry_date = $1`,
-    [date],
-  );
-  // Every slot is listed; null: no time recorded for it.
-  const times = Object.fromEntries(
-    mealKey.options.map((key) => [key, timed.rows.find((row) => row.meal === key)?.time ?? null]),
-  );
   const { week, month } = periodsOf(date);
   return {
     entries: rows.map(toEntry),
-    times,
     totals: toTotals(rows[0]),
     junk: { week: await junkOf(db, week), month: await junkOf(db, month) },
   };
 };
 
+/** How many recent items the day list offers as suggestions. */
+const recentItemLimit = 8;
+
 export function mealsRouter(pool: Pool) {
   const router = Router();
+
+  // The last few different items eaten on any day, newest first, for one-tap suggestions. Names
+  // match without regard to case; the newest spelling is the one shown. Before '/:date' so that
+  // "recent" is not read as a date.
+  router.get('/recent', async (_req, res) => {
+    const { rows } = await pool.query<{ name: string }>(
+      `SELECT name FROM (
+         SELECT DISTINCT ON (lower(name)) id, name FROM meal_entries ORDER BY lower(name), id DESC
+       ) latest ORDER BY id DESC LIMIT ${recentItemLimit}`,
+    );
+    res.json({ items: rows.map(({ name }) => ({ name })) });
+  });
 
   router.get('/:date', async (req, res) => {
     const date = parseDate(req.params.date);
@@ -205,7 +178,7 @@ export function mealsRouter(pool: Pool) {
 
   // Each change answers with the whole day, so the screen needs no second request. A change and the
   // answer about it succeed together in one transaction. Otherwise a saved entry could be reported
-  // as failed, and trying again would count the food twice. The three adding routes also take an
+  // as failed, and trying again would count the food twice. The adding route also takes an
   // Idempotency-Key (#196): a retry whose answer was lost gets the first answer, not a second copy.
   router.post('/:date', async (req, res) => {
     const date = parseDate(req.params.date);
@@ -215,109 +188,25 @@ export function mealsRouter(pool: Pool) {
       oncePerKey(client, key, fingerprintOf(req, entry), async () => {
         if (entry.foodId !== undefined) {
           const { rowCount } = await client.query(
-            `INSERT INTO meal_entries (entry_date, meal, servings, food_id, name, brand, serving_size,
+            `INSERT INTO meal_entries (entry_date, servings, food_id, name, brand, serving_size,
              serving_unit, calories, carbs, protein, fat, sugars, sodium, is_junk)
-           SELECT $1, $2, $3, id, name, brand, serving_size, serving_unit, calories, carbs, protein,
+           SELECT $1, $2, id, name, brand, serving_size, serving_unit, calories, carbs, protein,
              fat, sugars, sodium, is_junk
-           FROM foods WHERE id = $4`,
-            [date, entry.meal, entry.servings, entry.foodId],
+           FROM foods WHERE id = $3`,
+            [date, entry.servings, entry.foodId],
           );
           if (!rowCount) throw new HttpError(404, 'Food not found');
         } else {
           await client.query(
-            `INSERT INTO meal_entries (entry_date, meal, servings, name, calories, is_junk)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-            [date, entry.meal, entry.servings, entry.name, entry.calories, entry.isJunk ?? false],
+            `INSERT INTO meal_entries (entry_date, servings, name, calories, is_junk)
+           VALUES ($1, $2, $3, $4, $5)`,
+            [date, entry.servings, entry.name, entry.calories ?? null, entry.isJunk ?? false],
           );
         }
         return mealsOfDay(client, date);
       }),
     );
     res.status(201).json(answer);
-  });
-
-  // Every food of the combo goes in with one statement, so either all of them are recorded or none.
-  router.post('/:date/combos/:id', async (req, res) => {
-    const date = parseDate(req.params.date);
-    const comboId = parseId(req.params.id, 'combo');
-    const { meal } = comboUse.parse(req.body);
-    const key = requestKeyOf(req);
-    const answer = await inTransaction(pool, (client) =>
-      oncePerKey(client, key, fingerprintOf(req, { meal }), async () => {
-        const { rowCount } = await client.query(
-          `INSERT INTO meal_entries (entry_date, meal, servings, food_id, name, brand, serving_size,
-           serving_unit, calories, carbs, protein, fat, sugars, sodium, is_junk)
-         SELECT $1, $2, i.servings, f.id, f.name, f.brand, f.serving_size, f.serving_unit,
-           f.calories, f.carbs, f.protein, f.fat, f.sugars, f.sodium, f.is_junk
-         FROM meal_combo_items i JOIN foods f ON f.id = i.food_id
-         WHERE i.combo_id = $3
-         ORDER BY i.position`,
-          [date, meal, comboId],
-        );
-        if (!rowCount) {
-          const { rowCount: found } = await client.query(
-            'SELECT 1 FROM meal_combos WHERE id = $1',
-            [comboId],
-          );
-          throw found
-            ? new HttpError(400, 'The combo has no foods')
-            : new HttpError(404, 'Combo not found');
-        }
-        return mealsOfDay(client, date);
-      }),
-    );
-    res.status(201).json(answer);
-  });
-
-  // Another day's meal is copied as it was recorded, not read again from the food store, so the
-  // copy carries the same values. One statement: either every entry is copied or none.
-  router.post('/:date/copy', async (req, res) => {
-    const date = parseDate(req.params.date);
-    const { from, meal } = mealCopy.parse(req.body);
-    if (from === date) throw new HttpError(400, 'Choose a different date');
-    const key = requestKeyOf(req);
-    const answer = await inTransaction(pool, (client) =>
-      oncePerKey(client, key, fingerprintOf(req, { from, meal }), async () => {
-        const { rowCount } = await client.query(
-          `INSERT INTO meal_entries (entry_date, meal, servings, food_id, name, brand, serving_size,
-           serving_unit, calories, carbs, protein, fat, sugars, sodium, is_junk)
-         SELECT $1, meal, servings, food_id, name, brand, serving_size, serving_unit, calories,
-           carbs, protein, fat, sugars, sodium, is_junk
-         FROM meal_entries
-         WHERE entry_date = $2 AND meal = $3
-         ORDER BY id`,
-          [date, from, meal],
-        );
-        if (!rowCount) throw new HttpError(404, 'There are no records to copy');
-        return mealsOfDay(client, date);
-      }),
-    );
-    res.status(201).json(answer);
-  });
-
-  // One time per meal slot per day; null clears it. Setting the same time again changes nothing.
-  router.put('/:date/times/:meal', async (req, res) => {
-    const date = parseDate(req.params.date);
-    const meal = mealKey.safeParse(req.params.meal);
-    if (!meal.success) throw new HttpError(400, 'Choose a meal');
-    const { time } = mealTimeInput.parse(req.body);
-    const answer = await inTransaction(pool, async (client) => {
-      if (time === null) {
-        await client.query('DELETE FROM meal_times WHERE entry_date = $1 AND meal = $2', [
-          date,
-          meal.data,
-        ]);
-      } else {
-        await client.query(
-          `INSERT INTO meal_times (entry_date, meal, eaten_time) VALUES ($1, $2, $3)
-           ON CONFLICT (entry_date, meal) DO UPDATE SET
-             eaten_time = EXCLUDED.eaten_time, updated_at = now()`,
-          [date, meal.data, time],
-        );
-      }
-      return mealsOfDay(client, date);
-    });
-    res.json(answer);
   });
 
   router.delete('/:date/entries/:id', async (req, res) => {

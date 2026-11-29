@@ -93,23 +93,25 @@ const noReminders = { today: '2026-03-15', until: '2026-03-22', leadDays: 7, rem
 const dayCard = (url: string) =>
   url.startsWith('/api/sleep')
     ? noSleep()
-    : url.startsWith('/api/meals')
-      ? noMeals()
-      : url.startsWith('/api/habits')
-        ? noHabits()
-        : url.startsWith('/api/workout-memo')
-          ? new Response(JSON.stringify({ state: 'ok', workouts: [] }))
-          : url.startsWith('/api/intake')
-            ? noIntake(url)
-            : url.startsWith('/api/checks')
-              ? noChecks()
-              : url.startsWith('/api/goals/days/')
-                ? noGoals(url)
-                : url === '/api/foods/recent'
-                  ? new Response(JSON.stringify({ foods: [] }))
-                  : url === '/api/reminders'
-                    ? new Response(JSON.stringify(noReminders))
-                    : null;
+    : url === '/api/meals/recent'
+      ? new Response(JSON.stringify({ items: [] }))
+      : url.startsWith('/api/meals')
+        ? noMeals()
+        : url.startsWith('/api/habits')
+          ? noHabits()
+          : url.startsWith('/api/workout-memo')
+            ? new Response(JSON.stringify({ state: 'ok', workouts: [] }))
+            : url.startsWith('/api/intake')
+              ? noIntake(url)
+              : url.startsWith('/api/checks')
+                ? noChecks()
+                : url.startsWith('/api/goals/days/')
+                  ? noGoals(url)
+                  : url === '/api/foods/recent'
+                    ? new Response(JSON.stringify({ foods: [] }))
+                    : url === '/api/reminders'
+                      ? new Response(JSON.stringify(noReminders))
+                      : null;
 
 const health = (body: object, status = 200) =>
   vi.stubGlobal(
@@ -389,7 +391,7 @@ test('a slow meal reply for the day just left does not fill in the new day', asy
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) =>
-      url.startsWith('/api/meals')
+      url.startsWith('/api/meals') && url !== '/api/meals/recent'
         ? new Promise((resolve) => replies.set(url, resolve))
         : Promise.resolve(dayCard(url) ?? new Response(JSON.stringify({ today: '2026-03-15' }))),
     ),
@@ -401,10 +403,9 @@ test('a slow meal reply for the day just left does not fill in the new day', asy
   await waitFor(() => expect(replies.has('/api/meals/2026-03-16')).toBe(true));
 
   replies.get('/api/meals/2026-03-16')?.(noMeals());
-  await screen.findByText('No meals recorded yet.');
+  await screen.findByText('Nothing recorded yet.');
   const eaten = {
     id: 1,
-    meal: 'lunch',
     name: '어제의 김밥',
     brand: null,
     servings: 1,
@@ -426,7 +427,7 @@ test('a day shows a place for each record kind', () => {
   open('/daily/2026-03-15');
   for (const name of [
     'Sleep',
-    'Diet',
+    'What I ate',
     'Body',
     'Alcohol and tobacco',
     'Daily check',

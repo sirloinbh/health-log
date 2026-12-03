@@ -5,7 +5,9 @@ import { z } from 'zod/v4';
 import { isRealDate } from './dates.js';
 import type { Db } from './db.js';
 import { mealsOfDay } from './meals.js';
+import { serviceDate } from './standard/http.js';
 import { defineTool } from './standard/tools.js';
+import { todaySummary } from './today-summary.js';
 
 // One day per call, so a tool cannot return the whole history.
 const listMealsInput = z.object({
@@ -15,6 +17,18 @@ const listMealsInput = z.object({
 });
 
 export const tools = [
+  defineTool({
+    name: 'today_summary',
+    description:
+      "Today's figures of this app for the home screen: a headline, up to 4 label/value pairs, whether anything was recorded, and the app path to open. Counts only; no food names or notes.",
+    input: z.object({ date: z.iso.date().optional() }),
+    access: 'read',
+    action: 'read',
+    entity: 'summary',
+    run: async ({ date }, { db }: { db: Db }) => ({
+      result: await todaySummary(db, date ?? serviceDate()),
+    }),
+  }),
   defineTool({
     name: 'list_meals',
     description:

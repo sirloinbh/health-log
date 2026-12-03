@@ -1,42 +1,59 @@
-# Meal, sleep, and health log
+# Diet, Sleep and Health Log
 
-A personal service for recording meals, sleep, and health status by date and for seeing how they change. There is one user, and it runs locally with no login.
+A personal service for recording diet, sleep and health by date and seeing how they change. There is one user (me); in production every API route sits behind the shared owner-only sign-in.
 
-## Development baseline
+## What and why
 
-Node.js **24.21.0**, npm **11.19.0**. Install with `npm ci --ignore-scripts` (after the user confirms), format with `npm run format`, and run all checks with `npm run check`. The full baseline is in the [development setup document](docs/project-setup.md) and [AGENTS.md](AGENTS.md).
+Health advice is easy to read and hard to check against my own life. This app keeps one record per day (meals, sleep, water, mood, caffeine, medicines, symptoms) plus the occasional clinic visit and lab result, and then shows how they relate: how I sleep after a night of drinking or a lot of caffeine, how a lab value moves over time, how a goal is going. Medical details are sensitive, so nothing is shown to anyone else and reminders never repeat what was entered.
 
-Changes go in this order: **GitHub issue → branch named with the issue number → implementation, tests, and docs record → `npm run check` → PR → automated code review (at most 2 rounds; follow-up commits, and large changes go to a new issue) → the agent merges after CI passes**.
+## Screenshots
+
+Screenshots arrive with the screenshot work in [project-standards#1304](https://github.com/sirloinbh/project-standards/issues/1304).
+
+## Demo
+
+The app runs at `health-log.<root domain>` behind the shared owner-only sign-in, so there is no public demo. To try it, follow [Run](#run).
+
+## Features
+
+- **Daily record**: meals with calories and nutrients, daily checks (diet, water, sleep, smoking, alcohol, sugar), mood, energy and stress scores, caffeine, body measurements, and the day's workouts read from workout-memo.
+- **Quick entry**: add a meal or a drink in a couple of taps, including pasted text.
+- **Foods**: a food list with nutrition per serving and a source for each value; a missing food is estimated with an AI model and marked as an estimate.
+- **Clinic and medicines**: clinic visits, medicines with start and end dates, symptoms, and in-app reminders for the next visit and the last day of a medicine.
+- **Lab results**: values with reference ranges and a trend per test.
+- **Goals and dashboard**: daily and weekly goals (for example, sober days), and a report by week, month or 12 weeks.
+- **Export** of every record, and read tools for shared-ai.
+
+## Architecture
+
+```text
+ React app (daily record, quick entry, clinic, labs, dashboard)
+          |
+          v
+ Express 5 API ---> PostgreSQL
+     |   |
+     |   +--> shared-auth (owner-only sign-in)
+     +------> shared-ai (read tools)
+     +------> workout-memo (the day's workouts)
+     +------> Claude API (food estimates)
+```
+
+- `frontend/`: React 19, Vite, TanStack Query and Tailwind, with the shared design system.
+- `backend/`: Express 5 API with Zod validation; the model key stays on the server.
+- `database/`: plain SQL migrations. This repository is the only deploy repository (project-standards ADR-0022).
+- Sign-in comes from [shared-auth](https://github.com/sirloinbh/shared-auth); the AWS infrastructure lives in [shared-aws-infrastructure](https://github.com/sirloinbh/shared-aws-infrastructure).
+
+## Technical highlights
+
+- **Not checked is not bad.** A daily check that was never filled in is stored as NULL and never read as a bad day or a bad night, so reports compare only what was recorded.
+- **Nutrition you can verify.** Values are per serving, each with a source type and a checked date, an unknown value is NULL rather than 0, and an estimate is never labeled official ([docs/food-data.md](docs/food-data.md)).
+- **Layered access.** The server opens only to named IPs and every API path except the health check needs the shared sign-in ([docs/access-protection.md](docs/access-protection.md)).
 
 ## Run
 
 ```powershell
-Copy-Item .env.example .env
+Copy-Item .env.example .env   # change the password, then run
 docker compose up --build -d
 ```
 
-Open http://localhost:8103 . Change the password in `.env` before you run it. Data is stored in the `health-log-data` volume, and `docker compose down -v` deletes it.
-
-Development run:
-
-```powershell
-docker compose up -d db
-npm run dev
-```
-
-Vite http://localhost:5203, API http://localhost:3103/api/health, host DB port 15403.
-
-## Verification
-
-- `npm run check`: format, lint, types, tests, the skill sync check, and the build.
-- The database integration tests need `TEST_DATABASE_URL`, pointing to a dedicated test database with the migrations applied. They are skipped without it.
-- GitHub Actions runs all checks with a PostgreSQL service and builds the Docker image.
-
-## Repository layout
-
-This repository is an umbrella monorepo that holds all the source, and it is the only deploy repository: the server deploys from it (project-standards ADR-0022). The split deploy repositories `health-log-frontend`, `health-log-backend`, and `health-log-db` are retired and archived, and nothing syncs to them. The AWS infrastructure is managed in the shared repository `shared-aws-infrastructure`.
-
-## Docs
-
-- [AI instructions](AGENTS.md) · [Claude instructions](CLAUDE.md) · [DB](database/README.md)
-- [Change records](docs/changes/README.md) · [Daily logs](docs/daily/README.md) · [Next steps](docs/next-steps/README.md)
+Open http://localhost:8103 . Data is stored in the `health-log-data` volume; `docker compose down -v` deletes it. Food estimates need `ANTHROPIC_API_KEY` in `.env` and are unavailable without it. Node versions, the command table, ports and the repo layout are in [CONTRIBUTING.md](CONTRIBUTING.md).

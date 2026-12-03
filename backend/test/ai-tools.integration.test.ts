@@ -58,7 +58,10 @@ test('AI tools: list_meals with scopes, signatures and audit rows', { skip }, as
     };
     assert.deepEqual(
       tools.map((t) => [t.name, t.annotations.readOnlyHint]),
-      [['list_meals', true]],
+      [
+        ['today_summary', true],
+        ['list_meals', true],
+      ],
     );
 
     assert.equal((await call('list_meals', null, { date })).status, 401);

@@ -98,7 +98,8 @@ const json = (body: object, status = 200) => new Response(JSON.stringify(body), 
 const reportCalls = (fetchMock: ReturnType<typeof serve>) =>
   fetchMock.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/report'));
 
-const stat = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement!;
+const stat = (label: string) =>
+  screen.getByText(label, { selector: '[data-slot="stat"] div' }).closest('[data-slot="stat"]')!;
 
 test('the dashboard asks for this week from the server date and shows each average with its days', async () => {
   const fetchMock = serve(() => json(reportOf()));

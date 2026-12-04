@@ -1,4 +1,6 @@
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BedDouble, Cigarette, Flame, Utensils, Wine } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -8,11 +10,13 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
+import { StatCard } from './components/ui/stat-card';
 import { DailyBars } from './daily-bars';
 import { dailyRangeText, earliestDate, inDailyRange, isValidDate, latestDate } from './daily-date';
 import { type Health, healthText } from './health';
 import { type RequestError, requestJson } from './lib/api';
 import { plural } from './lib/format';
+import { ICON_SIZE } from './lib/icons';
 import { NextIcon, PreviousIcon } from './lib/icons';
 import { apiKey } from './lib/query';
 import { errorText, type NoticeValue } from './lib/use-notice';
@@ -39,21 +43,22 @@ function Stat({
   value,
   change,
   sample,
+  icon,
 }: {
   label: string;
   value: string;
   change: string | null;
   sample: string;
+  icon: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border p-4">
-      <dt className="text-body-sm text-muted-foreground">{label}</dt>
-      <dd className="text-stat">{value}</dd>
-      <dd className="text-caption break-keep text-muted-foreground">
-        {sample}
-        {change ? ` · ${change}` : ''}
-      </dd>
-    </div>
+    <StatCard
+      label={label}
+      value={value}
+      unit=""
+      icon={icon}
+      foot={`${sample}${change ? ` · ${change}` : ''}`}
+    />
   );
 }
 
@@ -75,8 +80,9 @@ function Stats({
   const previousSmoking = { days: previous.smoking.days, yes: previous.smoking.smokingDays };
   const previousDrinking = { days: previous.drinking.days, yes: previous.drinking.drinkingDays };
   return (
-    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <Stat
+        icon={<Flame className={ICON_SIZE.inline} aria-hidden />}
         label="Average daily calories"
         value={
           current.calories.average === null ? 'No records' : kcalText(current.calories.average)
@@ -96,6 +102,7 @@ function Stats({
         )}
       />
       <Stat
+        icon={<Wine className={ICON_SIZE.inline} aria-hidden />}
         label="Days with drinking"
         value={
           drinking === null
@@ -113,6 +120,7 @@ function Stats({
         )}
       />
       <Stat
+        icon={<Cigarette className={ICON_SIZE.inline} aria-hidden />}
         label="Days with smoking"
         value={
           smoking === null
@@ -123,12 +131,14 @@ function Stats({
         change={changeText(smoking, shareOf(previousSmoking), previous.smoking.days, words, points)}
       />
       <Stat
+        icon={<Utensils className={ICON_SIZE.inline} aria-hidden />}
         label="Diet kept"
         value={diet === null ? 'No records' : `${diet}%`}
         sample={`${plural(current.diet.days, 'day')} checked · ${current.diet.normal} normal · ${current.diet.overate} overate`}
         change={changeText(diet, shareOf(previous.diet), previous.diet.days, words, points)}
       />
       <Stat
+        icon={<BedDouble className={ICON_SIZE.inline} aria-hidden />}
         label="Slept well"
         value={sleepGood === null ? 'No records' : `${sleepGood}%`}
         sample={`${plural(current.sleepGood.days, 'day')} checked · ${current.sleepGood.normal} normal · ${current.sleepGood.short} slept little`}
@@ -140,7 +150,7 @@ function Stats({
           points,
         )}
       />
-    </dl>
+    </div>
   );
 }
 

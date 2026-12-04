@@ -1,3 +1,12 @@
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { plural } from './lib/format';
 import {
@@ -32,16 +41,16 @@ const columns = [
 
 function GroupRow({ label, group }: { label: string; group: ConditionGroup }) {
   return (
-    <tr className="border-t">
-      <th scope="row" className="py-1 pr-2 text-left font-normal">
+    <TableRow>
+      <TableHead scope="row">
         {label} <span className="text-muted-foreground">({plural(group.days, 'day')})</span>
-      </th>
+      </TableHead>
       {columns.map(({ key }) => (
-        <td key={key} className="py-1 text-right tabular-nums">
+        <TableCell key={key} numeric>
           {scoreAverageText(group[key].average)}
-        </td>
+        </TableCell>
       ))}
-    </tr>
+    </TableRow>
   );
 }
 
@@ -66,25 +75,23 @@ function Comparison({
           on each side; there are {split.with.days} and {split.without.days} so far.
         </p>
       ) : (
-        <table className="w-full">
-          <caption className="sr-only">{`Average condition by ${title.toLowerCase()}`}</caption>
-          <thead>
-            <tr>
-              <th scope="col" className="text-left font-normal text-muted-foreground">
-                Group
-              </th>
+        <Table label={`Average condition by ${title.toLowerCase()}`}>
+          <TableCaption className="sr-only">{`Average condition by ${title.toLowerCase()}`}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Group</TableHead>
               {columns.map(({ key, title: column }) => (
-                <th key={key} scope="col" className="text-right font-normal text-muted-foreground">
+                <TableHead key={key} scope="col" numeric>
                   {column}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <GroupRow label={yes} group={split.with} />
             <GroupRow label={no} group={split.without} />
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       )}
     </section>
   );

@@ -1,5 +1,14 @@
 import { useState } from 'react';
 
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
@@ -90,43 +99,35 @@ function TrendView({ trend }: { trend: Trend }) {
           The shaded band is the latest result&apos;s range. {range}.
         </p>
       ) : null}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-body-sm">
-          <caption className="sr-only">Results of {trend.name} over time</caption>
-          <thead className="text-muted-foreground">
-            <tr>
-              <th scope="col" className="py-1 pr-2 font-normal">
-                Date
-              </th>
-              <th scope="col" className="px-2 py-1 font-normal">
-                Result
-              </th>
-              <th scope="col" className="px-2 py-1 font-normal">
-                Change
-              </th>
-              <th scope="col" className="px-2 py-1 font-normal">
-                Range
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+      <div>
+        <Table label={`Results of ${trend.name} over time`}>
+          <TableCaption className="sr-only">Results of {trend.name} over time</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Date</TableHead>
+              <TableHead scope="col">Result</TableHead>
+              <TableHead scope="col">Change</TableHead>
+              <TableHead scope="col">Range</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((row) => (
-              <tr key={row.id}>
-                <th scope="row" className="py-1 pr-2 font-normal whitespace-nowrap">
+              <TableRow key={row.id}>
+                <TableHead scope="row" className="whitespace-nowrap">
                   {row.date}
-                </th>
-                <td className="px-2 py-1 whitespace-nowrap">
+                </TableHead>
+                <TableCell className="whitespace-nowrap">
                   {row.value}
                   {row.unit ? ` ${row.unit}` : ''}
-                </td>
-                <td className="px-2 py-1 whitespace-nowrap">{row.change ?? '—'}</td>
-                <td className="px-2 py-1 whitespace-nowrap">
+                </TableCell>
+                <TableCell className="whitespace-nowrap">{row.change ?? '—'}</TableCell>
+                <TableCell className="whitespace-nowrap">
                   {row.status ? statusWord[row.status] : '—'}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   );

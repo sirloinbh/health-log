@@ -11,6 +11,15 @@ import {
 import { charCount } from './check-text';
 import { BusyButton } from './components/busy-button/busy-button';
 import { addDays } from './components/period-nav/periods';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
@@ -290,31 +299,27 @@ function BodyChanges({ date, records }: { date: string; records: BodyRecord[] })
   const rows = changeRows.filter(({ key }) => records.some((record) => record[key] !== null));
   if (rows.length === 0) return null;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-body-sm">
-        <caption className="pb-2 text-left font-medium">Change over time</caption>
-        <thead className="text-muted-foreground">
-          <tr>
-            <th scope="col" className="py-1 pr-2 font-normal">
-              Measurement
-            </th>
+    <div>
+      <Table label="Change over time">
+        <TableCaption>Change over time</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Measurement</TableHead>
             {changeWindows.map((days) => (
-              <th key={days} scope="col" className="px-2 py-1 font-normal">
+              <TableHead key={days} scope="col">
                 {days} days
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map(({ key, label, unit }) => (
-            <tr key={key}>
-              <th scope="row" className="py-1 pr-2 font-normal">
-                {label}
-              </th>
+            <TableRow key={key}>
+              <TableHead scope="row">{label}</TableHead>
               {changeWindows.map((days) => {
                 const change = changeOver(records, key, date, days);
                 return (
-                  <td key={days} className="px-2 py-1 align-top whitespace-nowrap">
+                  <TableCell key={days} className="whitespace-nowrap">
                     {change ? (
                       <>
                         {formatChange(change, unit)}
@@ -326,13 +331,13 @@ function BodyChanges({ date, records }: { date: string; records: BodyRecord[] })
                     ) : (
                       'Not enough records'
                     )}
-                  </td>
+                  </TableCell>
                 );
               })}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

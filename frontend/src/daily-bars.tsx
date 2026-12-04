@@ -1,5 +1,14 @@
 import { useState } from 'react';
 
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table/table';
 import { plural } from './lib/format';
 
 type Bar = { date: string; value: number | null };
@@ -137,28 +146,23 @@ export function DailyBars({
       </div>
       <details className="text-body-sm">
         <summary className="cursor-pointer text-muted-foreground">View {title} as a table</summary>
-        <table className="mt-2 w-full text-left">
-          <thead className="text-muted-foreground">
-            <tr>
-              <th scope="col" className="py-1 pr-4 font-normal">
-                Date
-              </th>
-              <th scope="col" className="py-1 font-normal">
-                {title}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table label={`${title} by day`}>
+          <TableCaption className="sr-only">{`${title} by day`}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Date</TableHead>
+              <TableHead scope="col">{title}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {bars.map((bar) => (
-              <tr key={bar.date}>
-                <th scope="row" className="py-1 pr-4 font-normal">
-                  {dayLabel(bar.date)}
-                </th>
-                <td className="py-1">{bar.value === null ? 'No record' : format(bar.value)}</td>
-              </tr>
+              <TableRow key={bar.date}>
+                <TableHead scope="row">{dayLabel(bar.date)}</TableHead>
+                <TableCell>{bar.value === null ? 'No record' : format(bar.value)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </details>
     </figure>
   );

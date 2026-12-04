@@ -1,9 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { preloadPages } from './pages';
 import { findLive } from './test/live';
 import { unexpectedRequest } from './test/requests';
+
+// The pages are lazy chunks (#425); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 // The settings page loads the goals along with it.
 const noGoals = {

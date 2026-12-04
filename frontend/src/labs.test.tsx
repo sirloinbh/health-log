@@ -1,10 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import type { LabResult } from './lab-text';
+import { preloadPages } from './pages';
 import { testQueryClient } from './test/query';
 import type { Visit } from './visit-text';
+
+// The pages are lazy chunks (#425); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 // Made-up values only: no real result belongs in tests.
 const high: LabResult = {

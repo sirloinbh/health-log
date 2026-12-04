@@ -1,16 +1,22 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import { toast } from './components/ui/sonner';
 import type { Medication, MedicationLists } from './med-text';
 import { MedicationsPage } from './medications';
+import { preloadPages } from './pages';
 import { nextTask } from './test/answered';
 import { findLive, getLive, queryLive } from './test/live';
 import { renderWithQuery, testQueryClient, write } from './test/query';
 import { VisitsCard } from './visit-card';
 import type { Visit } from './visit-text';
+
+// The pages are lazy chunks (#425); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 // Made-up values only: no real prescription belongs in tests.
 const prescribed: Medication = {

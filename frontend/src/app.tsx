@@ -1,26 +1,30 @@
 import { type QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { FlaskConical, Milestone, Stethoscope, Zap } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 
-import { ClinicPage } from './clinic';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { EmptyState } from './components/ui/empty-state';
+import { Skeleton } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
 import { DailyPage, TodayRedirect } from './daily';
-import { ExportCard } from './export';
 import { goalSettingsPath } from './goal-text';
-import { GoalsSettings } from './goals';
 import { type Health, healthText } from './health';
 import { labsPagePath } from './lab-text';
-import { LabsPage } from './labs';
-import { LevelPage } from './level/level-page';
 import { requestJson } from './lib/api';
 import { DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { apiKey, createQueryClient } from './lib/query';
 import { medicationsPagePath } from './med-text';
-import { QuickEntryPage } from './quick-entry';
-import { ReportPage } from './report';
+import {
+  ClinicPage,
+  ExportCard,
+  GoalsSettings,
+  LabsPage,
+  LevelPage,
+  preloadPages,
+  QuickEntryPage,
+  ReportPage,
+} from './pages';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 import { visitsPagePath } from './visit-text';
@@ -146,6 +150,11 @@ export function App({ queryClient: given }: { queryClient?: QueryClient } = {}) 
 
 function Routed() {
   const health = useServerHealth();
+  // Fetch the other pages' chunks once the first screen has settled (#425).
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 2000));
+    idle(() => void preloadPages());
+  }, []);
   // Pages that start a record on today: undefined while asking, null when the server cannot say.
   const pageToday =
     health.state === 'ok' ? health.today : health.state === 'loading' ? undefined : null;
@@ -158,44 +167,52 @@ function Routed() {
           actions={<AccountActions />}
           searchContent={searchContent}
         >
-          <Routes>
-            <Route
-              path={pages.quick}
-              element={<QuickEntryPage health={health} dailyPath={pages.daily} />}
-            />
-            <Route path={pages.start} element={<Start health={health} />} />
-            <Route
-              path={pages.daily}
-              element={<TodayRedirect basePath={pages.daily} health={health} />}
-            />
-            <Route
-              path={`${pages.daily}/:date`}
-              element={<DailyPage basePath={pages.daily} health={health} />}
-            />
-            <Route
-              path="/week"
-              element={<Navigate to={`${pages.dashboard}?period=week`} replace />}
-            />
-            <Route
-              path="/weeks"
-              element={<Navigate to={`${pages.dashboard}?period=weeks12`} replace />}
-            />
-            <Route path={pages.dashboard} element={<ReportPage health={health} />} />
-            <Route path={pages.visits} element={<ClinicPage today={pageToday} />} />
-            <Route path={medicationsPagePath} element={<MedicationsRedirect />} />
-            <Route path={pages.labs} element={<LabsPage />} />
-            <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
-            <Route
-              path={pages.settings}
-              element={
-                <Page title="Settings" health={health}>
-                  <GoalsSettings />
-                  <ExportCard />
-                </Page>
-              }
-            />
-            <Route path="*" element={<Navigate to={pages.start} replace />} />
-          </Routes>
+          <Suspense
+            fallback={
+              <div role="status" aria-label="Loading the page">
+                <Skeleton className="h-40 w-full" />
+              </div>
+            }
+          >
+            <Routes>
+              <Route
+                path={pages.quick}
+                element={<QuickEntryPage health={health} dailyPath={pages.daily} />}
+              />
+              <Route path={pages.start} element={<Start health={health} />} />
+              <Route
+                path={pages.daily}
+                element={<TodayRedirect basePath={pages.daily} health={health} />}
+              />
+              <Route
+                path={`${pages.daily}/:date`}
+                element={<DailyPage basePath={pages.daily} health={health} />}
+              />
+              <Route
+                path="/week"
+                element={<Navigate to={`${pages.dashboard}?period=week`} replace />}
+              />
+              <Route
+                path="/weeks"
+                element={<Navigate to={`${pages.dashboard}?period=weeks12`} replace />}
+              />
+              <Route path={pages.dashboard} element={<ReportPage health={health} />} />
+              <Route path={pages.visits} element={<ClinicPage today={pageToday} />} />
+              <Route path={medicationsPagePath} element={<MedicationsRedirect />} />
+              <Route path={pages.labs} element={<LabsPage />} />
+              <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
+              <Route
+                path={pages.settings}
+                element={
+                  <Page title="Settings" health={health}>
+                    <GoalsSettings />
+                    <ExportCard />
+                  </Page>
+                }
+              />
+              <Route path="*" element={<Navigate to={pages.start} replace />} />
+            </Routes>
+          </Suspense>
         </AppShell>
         <Toaster />
       </SignInGate>

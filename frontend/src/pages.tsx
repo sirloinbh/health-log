@@ -7,7 +7,9 @@ export const LabsPage = lazyPage(() => import('./labs').then((m) => m.LabsPage))
 export const ReportPage = lazyPage(() => import('./report').then((m) => m.ReportPage));
 export const LevelPage = lazyPage(() => import('./level/level-page').then((m) => m.LevelPage));
 export const QuickEntryPage = lazyPage(() => import('./quick-entry').then((m) => m.QuickEntryPage));
-export const GoalsSettings = lazyPage(() => import('./goals').then((m) => m.GoalsSettings));
+export const GoalsSettings = lazyPage(() =>
+  import('./goals-settings').then((m) => m.GoalsSettings),
+);
 export const ExportCard = lazyPage(() => import('./export').then((m) => m.ExportCard));
 
 const all = [

@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { BodyCard } from './body';
 import { ChecksCard } from './checks';
 import { BusyButton } from './components/busy-button/busy-button';
-import { GoalsSettings } from './goals';
+import { GoalsSettings } from './goals-settings';
 import { MealCard } from './meals';
 import { findLive, queryLive } from './test/live';
 import { renderWithQuery } from './test/query';

@@ -31,6 +31,9 @@ import { workoutMemoRouter } from './workout-memo.js';
 types.setTypeParser(1082, (value) => value);
 // BIGINT ids come back as numbers, and a value above 2^53 throws instead of rounding (ADR-0025).
 setInt8Parser(types);
+// NUMERIC columns (grams, kilograms, kcal, lab values) come back as numbers: the SQL already names each column as
+// the API does, so no row needs a mapper (#424). Every NUMERIC column here has at most 8 digits, far inside a double.
+types.setTypeParser(1700, (value) => Number(value));
 
 export function createApp(
   pool: Pool,

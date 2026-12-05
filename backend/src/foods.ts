@@ -4,7 +4,7 @@ import { z } from 'zod/v4';
 
 import { maxAmount } from './contract.js';
 import { isRealDate } from './dates.js';
-import { hasTwoDecimalsAtMost, withNumbers } from './numbers.js';
+import { hasTwoDecimalsAtMost } from './numbers.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount, likePattern } from './text.js';
 
@@ -127,20 +127,20 @@ export const searchQuery = z.object({
 /** How many foods one list or search request returns; the response says where the next page starts. */
 const foodPageSize = 100;
 
-// The columns come back under their API names; only the NUMERIC ones still need converting.
-type FoodRow = {
+// The columns come back under their API names and NUMERIC as numbers (the pool's type parser, app.ts).
+type Food = {
   id: number;
   name: string;
   brand: string | null;
   category: string | null;
-  servingSize: string;
+  servingSize: number;
   servingUnit: string;
-  calories: string | null;
-  carbs: string | null;
-  protein: string | null;
-  fat: string | null;
-  sugars: string | null;
-  sodium: string | null;
+  calories: number | null;
+  carbs: number | null;
+  protein: number | null;
+  fat: number | null;
+  sugars: number | null;
+  sodium: number | null;
   sourceType: string;
   sourceUrl: string | null;
   checkedOn: string | null;
@@ -151,10 +151,6 @@ const columns = `id, name, brand, category, serving_size AS "servingSize",
   serving_unit AS "servingUnit", calories, carbs, protein, fat, sugars, sodium,
   source_type AS "sourceType", source_url AS "sourceUrl", checked_on AS "checkedOn",
   is_junk AS "isJunk"`;
-
-const numeric = ['servingSize', 'calories', 'carbs', 'protein', 'fat', 'sugars', 'sodium'] as const;
-
-const toFood = (row: FoodRow) => withNumbers(row, numeric);
 
 const inputValues = (food: z.infer<typeof foodInput>) => [
   food.name,
@@ -197,7 +193,7 @@ export function foodsRouter(pool: Pool, today: () => string) {
     // finds the name alone or the brand alone, and concat_ws drops a missing brand. search_alias holds
     // the Korean text a seeded food had before it was renamed to English (#351): it is searched but
     // never returned, so a Korean search still finds the food.
-    const { rows } = await pool.query<FoodRow>(
+    const { rows } = await pool.query<Food>(
       `SELECT ${columns} FROM foods
        WHERE $1 = '' OR concat_ws(' ', brand, name, search_alias) ILIKE $2
        ORDER BY name, brand NULLS FIRST, id
@@ -206,7 +202,7 @@ export function foodsRouter(pool: Pool, today: () => string) {
     );
     const more = rows.length > foodPageSize;
     res.json({
-      foods: rows.slice(0, foodPageSize).map(toFood),
+      foods: rows.slice(0, foodPageSize),
       nextOffset: more ? offset + foodPageSize : null,
     });
   });
@@ -214,7 +210,7 @@ export function foodsRouter(pool: Pool, today: () => string) {
   // Stored foods by when they were last recorded, each once. Typed-in entries have no food, and an
   // entry whose food was removed has lost its link, so neither can show up.
   router.get('/recent', async (_req, res) => {
-    const { rows } = await pool.query<FoodRow>(
+    const { rows } = await pool.query<Food>(
       `SELECT ${columns} FROM foods
        JOIN (
          SELECT food_id, max(id) AS last_entry FROM meal_entries
@@ -225,25 +221,25 @@ export function foodsRouter(pool: Pool, today: () => string) {
        ) recent ON recent.food_id = foods.id
        ORDER BY recent.last_entry DESC`,
     );
-    res.json({ foods: rows.map(toFood) });
+    res.json({ foods: rows });
   });
 
   router.post('/', async (req, res) => {
     const food = parseFood(req.body);
-    const { rows } = await pool.query<FoodRow>(
+    const { rows } = await pool.query<Food>(
       `INSERT INTO foods (name, brand, category, serving_size, serving_unit, calories, carbs, protein,
          fat, sugars, sodium, source_type, source_url, checked_on, is_junk)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING ${columns}`,
       [...inputValues(food), food.isJunk ?? false],
     );
-    res.status(201).json(toFood(rows[0]));
+    res.status(201).json(rows[0]);
   });
 
   router.put('/:id', async (req, res) => {
     const id = parseId(req.params.id, 'food');
     const food = parseFood(req.body);
-    const { rows } = await pool.query<FoodRow>(
+    const { rows } = await pool.query<Food>(
       `UPDATE foods SET name = $1, brand = $2, category = $3, serving_size = $4, serving_unit = $5,
          calories = $6, carbs = $7, protein = $8, fat = $9, sugars = $10, sodium = $11,
          source_type = $12, source_url = $13, checked_on = $14,
@@ -253,7 +249,7 @@ export function foodsRouter(pool: Pool, today: () => string) {
       [...inputValues(food), food.isJunk ?? null, id],
     );
     if (!rows[0]) throw new HttpError(404, 'Food not found');
-    res.json(toFood(rows[0]));
+    res.json(rows[0]);
   });
 
   return router;

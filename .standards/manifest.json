@@ -1,5 +1,5 @@
 {
-  "centralSha": "cbbd142430819687de2ecfa169694eb82d847c3b",
+  "centralSha": "b2acf3ffe739d5be61a497ca515225b06b8365a3",
   "profile": "app",
   "project": "health-log",
   "files": {
@@ -600,7 +600,7 @@
     "frontend/public/sw.js": {
       "mode": "full",
       "sha256": "2f1fcd4cc1ff75fe95619ae5a9a86c2a91a4970119a41b4c56b2d8a30477fec7",
-      "source": "templates/app/frontend/public/sw.js"
+      "source": "templates/app/frontend/public/sw.js.tmpl"
     },
     "frontend/public/theme-init.js": {
       "mode": "full",

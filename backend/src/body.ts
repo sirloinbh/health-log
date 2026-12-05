@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { daysBetween, parseDate } from './dates.js';
-import { hasTwoDecimalsAtMost, withNumbers } from './numbers.js';
+import { hasTwoDecimalsAtMost } from './numbers.js';
 import { HttpError } from './standard/http.js';
 import { charCount } from './text.js';
 
@@ -61,12 +61,12 @@ export const bodyInput = z
     }
   });
 
-// The columns come back under their API names; only the NUMERIC ones still need converting.
+// The columns come back under their API names and NUMERIC as numbers (the pool's type parser, app.ts).
 type BodyRow = {
   date: string;
-  weightKg: string | null;
-  bodyFatPercent: string | null;
-  waistCm: string | null;
+  weightKg: number | null;
+  bodyFatPercent: number | null;
+  waistCm: number | null;
   systolicMmhg: number | null;
   diastolicMmhg: number | null;
   memo: string | null;
@@ -74,8 +74,6 @@ type BodyRow = {
 
 const columns = `record_date AS date, weight_kg AS "weightKg", body_fat_percent AS "bodyFatPercent",
   waist_cm AS "waistCm", systolic_mmhg AS "systolicMmhg", diastolic_mmhg AS "diastolicMmhg", memo`;
-
-const toRecord = (row: BodyRow) => withNumbers(row, ['weightKg', 'bodyFatPercent', 'waistCm']);
 
 export function bodyRouter(pool: Pool) {
   const router = Router();
@@ -91,7 +89,7 @@ export function bodyRouter(pool: Pool) {
       `SELECT ${columns} FROM body_records WHERE record_date BETWEEN $1 AND $2 ORDER BY record_date`,
       [from, to],
     );
-    res.json({ records: rows.map(toRecord) });
+    res.json({ records: rows });
   });
 
   router.get('/:date', async (req, res) => {
@@ -100,7 +98,7 @@ export function bodyRouter(pool: Pool) {
       `SELECT ${columns} FROM body_records WHERE record_date = $1`,
       [date],
     );
-    res.json({ record: rows[0] ? toRecord(rows[0]) : null });
+    res.json({ record: rows[0] ?? null });
   });
 
   router.put('/:date', async (req, res) => {
@@ -128,7 +126,7 @@ export function bodyRouter(pool: Pool) {
         input.memo,
       ],
     );
-    res.json(toRecord(rows[0]));
+    res.json(rows[0]);
   });
 
   router.delete('/:date', async (req, res) => {

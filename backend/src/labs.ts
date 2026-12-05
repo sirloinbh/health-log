@@ -3,7 +3,6 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { isRealDate } from './dates.js';
-import { withNumbers } from './numbers.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount, likePattern } from './text.js';
 
@@ -91,10 +90,10 @@ type LabRow = {
   id: number;
   date: string;
   name: string;
-  value: string;
+  value: number;
   unit: string | null;
-  refLow: string | null;
-  refHigh: string | null;
+  refLow: number | null;
+  refHigh: number | null;
   note: string | null;
   /** The visit it was taken at, named so the list can say where; null when unlinked or once gone. */
   visit: { id: number; date: string; clinic: string } | null;
@@ -115,8 +114,6 @@ const unknownVisit = (error: unknown) => {
   const { code, constraint } = (error ?? {}) as PgError;
   return code === '23503' && constraint === 'lab_results_visit_id_fkey';
 };
-
-const toResult = (row: LabRow) => withNumbers(row, ['value', 'refLow', 'refHigh']);
 
 export function labsRouter(pool: Pool) {
   const router = Router();
@@ -158,7 +155,7 @@ export function labsRouter(pool: Pool) {
        LIMIT $3 OFFSET $4`,
       [q, likePattern(q), pageSize + 1, offset],
     );
-    res.json({ results: rows.slice(0, pageSize).map(toResult), more: rows.length > pageSize });
+    res.json({ results: rows.slice(0, pageSize), more: rows.length > pageSize });
   });
 
   // Every test name recorded, with how many results it has and the latest date. Names that differ
@@ -183,7 +180,7 @@ export function labsRouter(pool: Pool) {
     );
     res.json({
       name,
-      points: rows.map((row) => withNumbers(row, ['value', 'refLow', 'refHigh'])),
+      points: rows,
     });
   });
 
@@ -197,7 +194,7 @@ export function labsRouter(pool: Pool) {
       );
       return rows[0].id;
     });
-    res.status(201).json(toResult(await read(id)));
+    res.status(201).json(await read(id));
   });
 
   router.put('/:id', async (req, res) => {
@@ -212,7 +209,7 @@ export function labsRouter(pool: Pool) {
       ),
     );
     if (!rowCount) throw new HttpError(404, 'Lab result not found');
-    res.json(toResult(await read(id)));
+    res.json(await read(id));
   });
 
   router.delete('/:id', async (req, res) => {

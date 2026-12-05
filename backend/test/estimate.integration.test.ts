@@ -104,7 +104,7 @@ test(
           'SELECT source_type, calories FROM foods WHERE name = $1',
           [`${prefix}noodles`],
         );
-        assert.deepEqual(rows, [{ source_type: 'estimate', calories: '500.00' }]);
+        assert.deepEqual(rows, [{ source_type: 'estimate', calories: 500 }]);
 
         // A different day, other spelling: matched from foods, with the numbers in the answer itself.
         const again = await add(call, days[2]!, `${prefix.toUpperCase()}Noodles`);

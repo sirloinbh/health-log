@@ -1,331 +1,24 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { charCount } from './check-text';
 import { Button } from './components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import { Combobox } from './components/ui/combobox';
-import { ConfirmDialog } from './components/ui/confirm-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from './components/ui/dialog';
-import { Input } from './components/ui/input';
-import { Label } from './components/ui/label';
-import { NativeSelect } from './components/ui/native-select';
-import { Notice } from './components/ui/notice';
 import { toast } from './components/ui/sonner';
-import { Textarea } from './components/ui/textarea';
-import { dailyRangeText, earliestDate, inDailyRange, isValidDate, latestDate } from './daily-date';
-import { RequestError } from './lib/api';
+import { inDailyRange, isValidDate } from './daily-date';
 import { serviceToday } from './lib/format';
-import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
-import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
-import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
+import { AddIcon } from './lib/icons';
+import { apiKey, useApiQuery } from './lib/query';
 import { usedValues } from './lib/used-values';
-import {
-  howText,
-  type Medication,
-  type MedicationLists,
-  medicationsPath,
-  periodText,
-} from './med-text';
+import { type Medication, type MedicationLists, medicationsPath } from './med-text';
+import { MedicationCard } from './medication-card';
+import { MedicationDialog, type Start } from './medication-dialog';
+import { RecordNotice } from './record-page';
 import { remindersPath } from './reminder-text';
-import { useReturnFocus } from './return-focus';
+import { useRecordPage } from './use-record-page';
 import { type Visit, visitsPath } from './visit-text';
-import { asRequest } from './writes';
 
 // Under `apiKey(medicationsPath)` and `apiKey(visitsPath)`, so a change refreshes them with the daily card's.
 const listsKey = apiKey(medicationsPath, 'lists');
 const recentVisitsKey = apiKey(visitsPath, 'recent');
-
-type Draft = {
-  name: string;
-  dose: string;
-  directions: string;
-  startOn: string;
-  endOn: string;
-  note: string;
-  /** '' for none. */
-  visitId: string;
-};
-
-const draftOf = (item: Medication | null, start: { date: string; visitId: string }): Draft => ({
-  name: item?.name ?? '',
-  dose: item?.dose ?? '',
-  directions: item?.directions ?? '',
-  startOn: item?.startOn ?? start.date,
-  endOn: item?.endOn ?? '',
-  note: item?.note ?? '',
-  visitId: item ? (item.visit ? String(item.visit.id) : '') : start.visitId,
-});
-
-/** The request body, or the first reason it cannot be sent. */
-function readDraft(draft: Draft) {
-  if (!draft.name.trim()) return 'Enter the medication name';
-  const long = (
-    [
-      ['Medication name', draft.name, 100],
-      ['Dose', draft.dose, 50],
-      ['Directions', draft.directions, 100],
-      ['Note', draft.note, 500],
-    ] as const
-  ).find(([, value, max]) => charCount(value.trim()) > max);
-  if (long) return `${long[0]} must be ${long[2]} characters or fewer`;
-  if (!isValidDate(draft.startOn)) return 'Choose a start date';
-  // The daily page opens only these days (#50).
-  if (!inDailyRange(draft.startOn)) return `Start date: ${dailyRangeText}`;
-  if (draft.endOn && !isValidDate(draft.endOn)) return 'The end date is not valid';
-  if (draft.endOn && !inDailyRange(draft.endOn)) return `End date: ${dailyRangeText}`;
-  if (draft.endOn && draft.endOn < draft.startOn)
-    return 'The end date cannot be before the start date';
-  return {
-    name: draft.name,
-    dose: draft.dose,
-    directions: draft.directions,
-    startOn: draft.startOn,
-    endOn: draft.endOn || null,
-    note: draft.note,
-    visitId: draft.visitId ? Number(draft.visitId) : null,
-  };
-}
-
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-    </div>
-  );
-}
-
-/** Where a new medicine starts. */
-type Start = { date: string; visitId: string; visitDate?: string };
-
-function MedicationDialog({
-  item,
-  start,
-  visits,
-  used,
-  onClose,
-  onSaved,
-}: {
-  item: Medication | null;
-  start: Start;
-  visits: Visit[];
-  /** Names, doses and directions already used, to pick from. */
-  used: { names: string[]; doses: string[]; directions: string[] };
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [draft, setDraft] = useState<Draft>(() => draftOf(item, start));
-  const [saving, setSaving] = useState(false);
-  const write = useApiMutation<unknown, ApiRequest>(asRequest);
-  const { notice, error, clear } = useNotice();
-  const set = (key: keyof Draft) => (event: { target: { value: string } }) =>
-    setDraft((current) => ({ ...current, [key]: event.target.value }));
-
-  // The linked visit may be older than the recent ones offered, or already deleted.
-  const linked = item?.visit ?? null;
-  const options = [
-    ...visits.map((visit) => ({ id: visit.id, date: visit.date, clinic: visit.clinic })),
-  ];
-  if (linked && !options.some((option) => option.id === linked.id)) options.unshift(linked);
-  if (draft.visitId && !options.some((option) => String(option.id) === draft.visitId)) {
-    // Its date is known only when the visit's own link gave it.
-    options.unshift({
-      id: Number(draft.visitId),
-      date: start.visitDate ?? '',
-      clinic: 'Selected visit',
-    });
-  }
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    // The button stays pressable while saving, and Enter in a field submits too (#98).
-    if (saving) return;
-    const body = readDraft(draft);
-    if (typeof body === 'string') {
-      error(body);
-      return;
-    }
-    // Cleared first, so the same failure twice is announced again.
-    clear();
-    setSaving(true);
-    try {
-      const path = item ? `${medicationsPath}/${item.id}` : medicationsPath;
-      await write.mutateAsync({ path, method: item ? 'PUT' : 'POST', body });
-      onSaved();
-    } catch (cause) {
-      error(cause);
-      setSaving(false);
-    }
-  };
-
-  return (
-    // Closing during a save would not cancel it, and its late reply would close whatever opened next.
-    <Dialog open onOpenChange={(open) => (open || saving ? undefined : onClose())}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{item ? 'Edit medication record' : 'Add medication'}</DialogTitle>
-          <DialogDescription>
-            Leave the end date blank to count it as a medication you still take. Leave unknown
-            values blank.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
-          <Field id="med-name" label="Medication name">
-            <Combobox
-              id="med-name"
-              autoComplete="off"
-              value={draft.name}
-              onValueChange={(name) => setDraft((current) => ({ ...current, name }))}
-              options={used.names}
-              listLabel="Medicines already recorded"
-            />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="med-dose" label="Dose">
-              <Combobox
-                id="med-dose"
-                autoComplete="off"
-                value={draft.dose}
-                onValueChange={(dose) => setDraft((current) => ({ ...current, dose }))}
-                options={used.doses}
-                listLabel="Doses already used"
-              />
-            </Field>
-            <Field id="med-directions" label="Directions">
-              <Combobox
-                id="med-directions"
-                autoComplete="off"
-                value={draft.directions}
-                onValueChange={(directions) => setDraft((current) => ({ ...current, directions }))}
-                options={used.directions}
-                listLabel="Directions already used"
-              />
-            </Field>
-            <Field id="med-start" label="Start date">
-              <Input
-                id="med-start"
-                type="date"
-                min={earliestDate}
-                max={latestDate}
-                value={draft.startOn}
-                onChange={set('startOn')}
-              />
-            </Field>
-            <Field id="med-end" label="End date">
-              <Input
-                id="med-end"
-                type="date"
-                min={draft.startOn || earliestDate}
-                max={latestDate}
-                value={draft.endOn}
-                onChange={set('endOn')}
-              />
-            </Field>
-          </div>
-          <Field id="med-visit" label="Prescribing clinic visit">
-            <NativeSelect id="med-visit" value={draft.visitId} onChange={set('visitId')}>
-              <option value="">Not linked (bought without a prescription)</option>
-              {options.map((option) => (
-                <option key={option.id} value={String(option.id)}>
-                  {[option.date, option.clinic].filter(Boolean).join(' ')}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <Field id="med-note" label="Note">
-            <Textarea id="med-note" value={draft.note} onChange={set('note')} />
-          </Field>
-          <Notice notice={notice} />
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              // Keeps focus while busy, like Save (#98).
-              aria-disabled={saving || undefined}
-              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-              onClick={() => {
-                if (!saving) onClose();
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              // aria-disabled, not disabled: a disabled button drops keyboard focus to the page (#98).
-              aria-disabled={saving || undefined}
-              aria-busy={saving || undefined}
-              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-            >
-              {saving ? 'Saving…' : 'Save'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function MedicationCard({
-  item,
-  onEdit,
-  onDelete,
-}: {
-  item: Medication;
-  onEdit: (opener: HTMLElement) => void;
-  onDelete: () => Promise<unknown>;
-}) {
-  const how = howText(item);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle asHeading="h3" className="wrap-anywhere">
-          {item.name}
-        </CardTitle>
-        <p className="text-body-sm text-muted-foreground">{periodText(item)}</p>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-body-sm">
-        {how ? <p className="wrap-anywhere">{how}</p> : null}
-        {item.visit ? (
-          <p className="wrap-anywhere text-muted-foreground">
-            {item.visit.date} {item.visit.clinic} prescription
-          </p>
-        ) : null}
-        {item.note ? <p className="wrap-anywhere whitespace-pre-line">{item.note}</p> : null}
-        <div className="flex flex-wrap justify-end gap-2">
-          <ConfirmDialog
-            title="Delete this medication record?"
-            description="This cannot be undone. The linked clinic visit stays."
-            onConfirm={onDelete}
-            trigger={
-              <Button variant="outline" size="sm" aria-label={`Delete ${item.name}`}>
-                <DeleteIcon aria-hidden />
-                Delete
-              </Button>
-            }
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Edit ${item.name}`}
-            onClick={(event) => onEdit(event.currentTarget)}
-          >
-            <EditIcon aria-hidden />
-            Edit
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 const sections = [
   { key: 'current', title: 'Taking now', empty: 'No medication is being taken now.' },
@@ -338,9 +31,7 @@ const sections = [
  * waits for the server (user decision on #204, #306). The date stays editable.
  */
 export function MedicationsPage() {
-  const remover = useApiMutation<unknown, ApiRequest>(asRequest);
   const [params, setParams] = useSearchParams();
-  const client = useQueryClient();
   const query = useApiQuery<MedicationLists>(listsKey, medicationsPath);
   // A failed read keeps the lists already shown.
   const lists = query.data ?? null;
@@ -350,31 +41,12 @@ export function MedicationsPage() {
   const visits = recent.data?.visits ?? [];
   // null: closed. Otherwise the medicine being edited (null for a new one) and where it starts.
   const [editing, setEditing] = useState<{ item: Medication | null; start: Start } | null>(null);
-  // The words about a read the person asked for. A failed read shows over them, hidden while
-  // reading again, so the same failure twice is announced again.
-  const { notice: said, status, clear } = useNotice();
-  const failed: NoticeValue | undefined =
-    query.isError && !query.isFetching
-      ? { kind: 'error', text: errorText(query.error) }
-      : undefined;
-  const notice = failed ?? said;
-  const heading = useRef<HTMLHeadingElement>(null);
-  const { remember, returnFocus } = useReturnFocus(heading);
-  const [moveFocus, setMoveFocus] = useState(0);
-
-  // A deleted medicine takes its buttons with it, and a closing dialog restores focus on a timer first.
-  useEffect(() => {
-    if (!moveFocus) return;
-    const timer = setTimeout(() => heading.current?.focus(), 0);
-    return () => clearTimeout(timer);
-  }, [moveFocus]);
-
-  /** After a save or a delete: the lists, the daily card and the upcoming list read again. */
-  const reload = () => {
-    clear();
-    void client.invalidateQueries({ queryKey: apiKey(medicationsPath) });
-    void client.invalidateQueries({ queryKey: apiKey(remindersPath) });
-  };
+  const { client, notice, status, clear, heading, remember, returnFocus, refocus, reload, remove } =
+    useRecordPage({
+      failure: query,
+      // The lists, the daily card and the upcoming list read again.
+      invalidate: [apiKey(medicationsPath), apiKey(remindersPath)],
+    });
 
   const retry = async () => {
     // A word in its place: a list already on screen does not look fixed while the new one is on
@@ -412,31 +84,20 @@ export function MedicationsPage() {
     returnFocus();
   };
 
-  const remove = async (item: Medication) => {
-    try {
-      await remover.mutateAsync({ path: `${medicationsPath}/${item.id}`, method: 'DELETE' });
-    } catch (cause) {
-      // Already gone counts as deleted; anything else keeps the dialog open with the reason.
-      if (!(cause instanceof RequestError && cause.status === 404)) {
-        toast.error(errorText(cause));
-        throw cause;
-      }
-    }
-    toast.success('Deleted');
-    // Dropped now, so its delete button is not what the closing dialog hands focus back to.
-    client.setQueryData<MedicationLists>(listsKey, (current) =>
-      current
-        ? {
-            ...current,
-            current: current.current.filter((other) => other.id !== item.id),
-            upcoming: current.upcoming.filter((other) => other.id !== item.id),
-            past: current.past.filter((other) => other.id !== item.id),
-          }
-        : current,
-    );
-    setMoveFocus((count) => count + 1);
-    reload();
-  };
+  const removeMedication = (item: Medication) =>
+    remove(`${medicationsPath}/${item.id}`, () => {
+      // Dropped now, so its delete button is not what the closing dialog hands focus back to.
+      client.setQueryData<MedicationLists>(listsKey, (current) =>
+        current
+          ? {
+              ...current,
+              current: current.current.filter((other) => other.id !== item.id),
+              upcoming: current.upcoming.filter((other) => other.id !== item.id),
+              past: current.past.filter((other) => other.id !== item.id),
+            }
+          : current,
+      );
+    });
 
   return (
     <section aria-labelledby="medications-title" className="flex flex-col gap-6">
@@ -454,20 +115,13 @@ export function MedicationsPage() {
           Add medication
         </Button>
       </div>
-      <Notice notice={notice} />
-      {notice?.kind === 'error' ? (
-        <Button
-          variant="outline"
-          className="self-start"
-          onClick={() => {
-            void retry();
-            // Trying again removes this button, which would drop keyboard focus to the page (#65, #127).
-            setMoveFocus((count) => count + 1);
-          }}
-        >
-          Try again
-        </Button>
-      ) : null}
+      <RecordNotice
+        notice={notice}
+        onRetry={() => {
+          void retry();
+        }}
+        refocus={refocus}
+      />
       {lists === null && !notice ? (
         <p role="status" className="text-body-sm text-muted-foreground">
           Loading…
@@ -489,7 +143,7 @@ export function MedicationsPage() {
                         key={item.id}
                         item={item}
                         onEdit={(opener) => openDialog(opener, item)}
-                        onDelete={() => remove(item)}
+                        onDelete={() => removeMedication(item)}
                       />
                     ))}
                   </div>

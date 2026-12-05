@@ -3,7 +3,8 @@ import { MemoryRouter } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import { ChecksCard } from './checks';
-import { GoalsCard, GoalsSettings } from './goals';
+import { GoalsCard } from './goals';
+import { GoalsSettings } from './goals-settings';
 import { answered, nextTask } from './test/answered';
 import { renderWithQuery, write } from './test/query';
 

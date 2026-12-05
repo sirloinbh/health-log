@@ -5,7 +5,7 @@ import { toast } from './components/ui/sonner';
 import { RequestError } from './lib/api';
 import { apiKey, type ApiRequest, useApiMutation } from './lib/query';
 import { errorText } from './lib/use-notice';
-import type { MealDay } from './meals';
+import type { MealDay } from './meal-parts';
 import { createRetryKeys } from './retry-key';
 import { asRequest, putAnswer } from './writes';
 

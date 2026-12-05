@@ -1,5 +1,5 @@
 {
-  "centralSha": "9c004348ffb4860436f795765ed55cd85fb25ed1",
+  "centralSha": "968e2968658f209d5720c996bbf01cc8cc30288d",
   "profile": "app",
   "project": "health-log",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "4ee7e7ee8b72c7c68c4b6b28103eb9e9772c5e8d9474035ef2e42418f493ba88",
+      "sha256": "74f902f0a1bc225002302bc2567336497b24d5563ce96d606b884a1f557d5cb3",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -1469,7 +1469,7 @@
     },
     "frontend/src/service-worker.test.tsx": {
       "mode": "full",
-      "sha256": "001906baa70c65f2bec7fb2b32882894817fd7f751e7a683cc4b0fd0452582b4",
+      "sha256": "81a91c52b93cff4946c2fe5b4acb018bb8ef29896de5ee68fc65b0f23eec72ea",
       "source": "templates/ui/frontend/src/service-worker.test.tsx"
     },
     "frontend/src/service-worker.ts": {

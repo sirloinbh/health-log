@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
+import { oneRow } from './rows.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount } from './text.js';
 
@@ -58,7 +59,7 @@ export function symptomsRouter(pool: Pool) {
         'SELECT count(*) AS count FROM symptom_notes WHERE note_date = $1',
         [date],
       );
-      if (rows[0].count >= maxPerDay) {
+      if (oneRow(rows).count >= maxPerDay) {
         throw new HttpError(409, `A day can hold at most ${maxPerDay} symptom notes`);
       }
       await client.query('INSERT INTO symptom_notes (note_date, note) VALUES ($1, $2)', [

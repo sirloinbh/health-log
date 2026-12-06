@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { isRealDate } from './dates.js';
+import { oneRow } from './rows.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount, likePattern } from './text.js';
 
@@ -132,7 +133,7 @@ export function visitsRouter(pool: Pool) {
        VALUES ($1, $2, $3, $4, $5) RETURNING id`,
       values(visit),
     );
-    res.status(201).json(await read(pool, rows[0].id));
+    res.status(201).json(await read(pool, oneRow(rows).id));
   });
 
   router.put('/:id', async (req, res) => {

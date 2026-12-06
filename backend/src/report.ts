@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 import { periodsOf } from './contract.js';
 import { isRealDate, shiftDay } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
+import { oneRow } from './rows.js';
 
 export const reportQuery = z.object({
   period: z.enum(['week', 'month', 'weeks12'], {
@@ -90,7 +91,7 @@ const summarySql = `
 
 const readSummary = async (db: Db, span: Span) => {
   const { rows } = await db.query<SummaryRow>(summarySql, [span.from, span.to]);
-  const row = rows[0];
+  const row = oneRow(rows);
   return {
     ...span,
     calories: {

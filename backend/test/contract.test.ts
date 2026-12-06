@@ -24,16 +24,16 @@ test('the 12 weeks end with the week that holds the date and span 84 days (#350)
 });
 
 test('the periods follow the calendar date, whatever the server time zone', () => {
-  const zone = process.env.TZ;
+  const zone = process.env['TZ'];
   try {
     for (const tz of ['Asia/Seoul', 'America/Los_Angeles', 'Pacific/Kiritimati', 'UTC']) {
-      process.env.TZ = tz;
+      process.env['TZ'] = tz;
       assert.deepEqual(periodsOf('2026-11-01').week, { from: '2026-10-26', to: '2026-11-01' }, tz);
       assert.deepEqual(periodsOf('2026-03-01').month, { from: '2026-03-01', to: '2026-03-31' }, tz);
     }
   } finally {
-    if (zone === undefined) delete process.env.TZ;
-    else process.env.TZ = zone;
+    if (zone === undefined) delete process.env['TZ'];
+    else process.env['TZ'] = zone;
   }
 });
 

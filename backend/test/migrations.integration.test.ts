@@ -19,7 +19,7 @@ const lockKey = 581_900;
 const migrate = (db: Parameters<typeof runMigrate>[0], files: Migration[]) =>
   runMigrate(db, files, lockKey);
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 const dir = fileURLToPath(new URL('../../database/migrations/', import.meta.url));
 const backend = fileURLToPath(new URL('../', import.meta.url));
@@ -100,7 +100,7 @@ test(
        VALUES ('1990-06-01', 'kept', NULL, U&'\\BA54\\BAA8')`,
       );
       const before = await snapshot(client, schema);
-      assert.ok((before.foods?.length ?? 0) > 0, 'seeded foods are part of the snapshot');
+      assert.ok((before['foods']?.length ?? 0) > 0, 'seeded foods are part of the snapshot');
 
       await t.test('running again applies nothing and keeps the data', async () => {
         assert.deepEqual(await migrate(client, files), []);

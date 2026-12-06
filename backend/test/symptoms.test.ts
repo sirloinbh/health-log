@@ -42,8 +42,8 @@ test('a bad date, id or body is refused before the database and never echoes the
     ] as const) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path}`);
-      assert.match(String(data.error), message);
-      assert.ok(!String(data.error).includes(secret), 'the message does not repeat the note');
+      assert.match(String(data['error']), message);
+      assert.ok(!String(data['error']).includes(secret), 'the message does not repeat the note');
     }
   });
   assert.equal(queries.length, 0);

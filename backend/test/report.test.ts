@@ -25,10 +25,10 @@ test('a report needs a known period and a real date', async () => {
       ['?period=week', 'The date is not valid'],
       ['?period=week&date=2026-02-30', 'The date is not valid'],
       ['?period=week&date=2026-11-05&date=2026-11-06', 'The date is not valid'],
-    ]) {
+    ] as const) {
       const { status, data } = await call(`/api/report${query}`);
       assert.equal(status, 400, query);
-      assert.match(String(data.error), new RegExp(message), query);
+      assert.match(String(data['error']), new RegExp(message), query);
     }
   });
 });

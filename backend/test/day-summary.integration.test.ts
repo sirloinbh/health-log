@@ -7,7 +7,7 @@ import { operations } from '../src/openapi.js';
 import { testDatabaseSkip, withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record.

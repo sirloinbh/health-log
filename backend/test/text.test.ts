@@ -51,7 +51,7 @@ test('a NUL character anywhere in a body or query is refused before the database
     ] as const) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path}`);
-      assert.equal(data.error, 'The text contains a character that is not allowed (NUL)');
+      assert.equal(data['error'], 'The text contains a character that is not allowed (NUL)');
     }
   });
   assert.equal(queries.length, 0);
@@ -76,7 +76,7 @@ test('one emoji past a limit is refused, counted the same way', async () => {
     ] as const) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path}`);
-      assert.match(String(data.error), new RegExp(message));
+      assert.match(String(data['error']), new RegExp(message));
     }
   });
   assert.equal(queries.length, 0);
@@ -154,7 +154,7 @@ test('food and meal text past its limit by one emoji is refused, counted in char
     ] as const) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path}`);
-      assert.match(String(data.error), new RegExp(message), `${method} ${path}`);
+      assert.match(String(data['error']), new RegExp(message), `${method} ${path}`);
     }
   });
   assert.equal(queries.length, 0);

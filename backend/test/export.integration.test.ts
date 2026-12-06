@@ -7,7 +7,7 @@ import { createApp } from '../src/app.js';
 import { kinds } from '../src/export.js';
 import { listenForFetch, testDatabaseSkip } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record; made-up values only. May 1991 is used by no other test file.

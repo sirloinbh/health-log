@@ -116,8 +116,9 @@ export async function withApi(
     await run(async (path, init) => {
       const response = await fetch(`http://127.0.0.1:${port}${path}`, {
         method: init?.method ?? 'GET',
-        headers: init?.body === undefined ? undefined : { 'content-type': 'application/json' },
-        body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+        ...(init?.body === undefined
+          ? {}
+          : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) }),
       });
       // A 204 has no body to read.
       const text = await response.text();
@@ -131,4 +132,11 @@ export async function withApi(
       server.close((error) => (error ? reject(error) : resolve())),
     );
   }
+}
+
+/** The item at `index` of a list a test expects to be long enough; fails the test with a clear message if it is not. */
+export function at<T>(list: readonly T[], index: number): T {
+  const item = list[index];
+  if (item === undefined) throw new Error(`Expected an item at index ${index}, the list has ${list.length}`);
+  return item;
 }

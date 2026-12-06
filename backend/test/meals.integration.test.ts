@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 const prefix = 'meal-test-';
@@ -53,7 +53,7 @@ const addFood = async (name: string, nutrients: Record<string, number> = {}, bra
       method: 'POST',
       body: { name: `${prefix}${name}`, brand, servingSize: 100, servingUnit: 'g', ...nutrients },
     });
-    id = Number(data.id);
+    id = Number(data['id']);
   });
   return id;
 };
@@ -64,7 +64,7 @@ test('a day with nothing eaten has no totals rather than zero', { skip }, async 
     const day = data as unknown as Day;
     assert.equal(status, 200);
     assert.deepEqual(day.entries, []);
-    assert.deepEqual(day.totals.calories, { value: null, missing: 0 });
+    assert.deepEqual(day.totals['calories'], { value: null, missing: 0 });
   });
 });
 
@@ -84,15 +84,15 @@ test('1.5 servings count exactly in calories and every nutrient', { skip }, asyn
     });
     const day = data as unknown as Day;
     assert.equal(status, 201);
-    assert.equal(day.entries[0]!.servings, 1.5);
-    assert.equal(day.entries[0]!.name, `${prefix}ratio`);
-    assert.equal(day.entries[0]!.calories, 185.18);
-    assert.deepEqual(day.totals.calories, { value: 185.18, missing: 0 });
-    assert.deepEqual(day.totals.carbs, { value: 15.15, missing: 0 });
-    assert.deepEqual(day.totals.protein, { value: 30, missing: 0 });
-    assert.deepEqual(day.totals.fat, { value: 0.5, missing: 0 });
-    assert.deepEqual(day.totals.sugars, { value: 1.65, missing: 0 });
-    assert.deepEqual(day.totals.sodium, { value: 750, missing: 0 });
+    assert.equal(day.entries[0]!['servings'], 1.5);
+    assert.equal(day.entries[0]!['name'], `${prefix}ratio`);
+    assert.equal(day.entries[0]!['calories'], 185.18);
+    assert.deepEqual(day.totals['calories'], { value: 185.18, missing: 0 });
+    assert.deepEqual(day.totals['carbs'], { value: 15.15, missing: 0 });
+    assert.deepEqual(day.totals['protein'], { value: 30, missing: 0 });
+    assert.deepEqual(day.totals['fat'], { value: 0.5, missing: 0 });
+    assert.deepEqual(day.totals['sugars'], { value: 1.65, missing: 0 });
+    assert.deepEqual(day.totals['sodium'], { value: 750, missing: 0 });
   });
 });
 
@@ -111,13 +111,13 @@ test('editing a food later leaves past days as they were', { skip }, async () =>
 
     const { data } = await call(`/api/meals/${days[2]}`);
     const day = data as unknown as Day;
-    assert.equal(day.entries[0]!.name, `${prefix}edited`);
-    assert.equal(day.entries[0]!.brand, 'snapshot-brand');
-    assert.equal(day.entries[0]!.foodId, foodId);
-    assert.equal(day.entries[0]!.servingSize, 100);
-    assert.equal(day.entries[0]!.servingUnit, 'g');
-    assert.deepEqual(day.totals.calories, { value: 400, missing: 0 });
-    assert.deepEqual(day.totals.protein, { value: 20, missing: 0 });
+    assert.equal(day.entries[0]!['name'], `${prefix}edited`);
+    assert.equal(day.entries[0]!['brand'], 'snapshot-brand');
+    assert.equal(day.entries[0]!['foodId'], foodId);
+    assert.equal(day.entries[0]!['servingSize'], 100);
+    assert.equal(day.entries[0]!['servingUnit'], 'g');
+    assert.deepEqual(day.totals['calories'], { value: 400, missing: 0 });
+    assert.deepEqual(day.totals['protein'], { value: 20, missing: 0 });
   });
 });
 
@@ -134,11 +134,11 @@ test('an unknown nutrient is counted as missing, and a known zero is not', { ski
     });
     const day = data as unknown as Day;
     assert.equal(day.entries.length, 2);
-    assert.equal(day.entries[1]!.foodId, null);
-    assert.equal(day.entries[1]!.calories, 960);
-    assert.deepEqual(day.totals.calories, { value: 1060, missing: 0 });
-    assert.deepEqual(day.totals.sodium, { value: 0, missing: 1 });
-    assert.deepEqual(day.totals.protein, { value: null, missing: 2 });
+    assert.equal(day.entries[1]!['foodId'], null);
+    assert.equal(day.entries[1]!['calories'], 960);
+    assert.deepEqual(day.totals['calories'], { value: 1060, missing: 0 });
+    assert.deepEqual(day.totals['sodium'], { value: 0, missing: 1 });
+    assert.deepEqual(day.totals['protein'], { value: null, missing: 2 });
   });
 });
 
@@ -154,14 +154,14 @@ test('the totals add up the rows as shown, in the order recorded', { skip }, asy
       day = data as unknown as Day;
     }
     assert.deepEqual(
-      day.entries.map((entry) => [entry.name, entry.calories]),
+      day.entries.map((entry) => [entry['name'], entry['calories']]),
       [
         ['첫째', 125],
         ['둘째', 125],
         ['셋째', 125],
       ],
     );
-    assert.deepEqual(day.totals.calories, { value: 375, missing: 0 });
+    assert.deepEqual(day.totals['calories'], { value: 375, missing: 0 });
   });
 });
 
@@ -172,9 +172,9 @@ test('removing a food keeps what was eaten', { skip }, async () => {
     await call(path, { method: 'POST', body: { servings: 1, foodId } });
     await pool.query('DELETE FROM foods WHERE id = $1', [foodId]);
     const day = (await call(path)).data as unknown as Day;
-    assert.equal(day.entries[0]!.foodId, null);
-    assert.equal(day.entries[0]!.name, `${prefix}removed`);
-    assert.deepEqual(day.totals.calories, { value: 100, missing: 0 });
+    assert.equal(day.entries[0]!['foodId'], null);
+    assert.equal(day.entries[0]!['name'], `${prefix}removed`);
+    assert.deepEqual(day.totals['calories'], { value: 100, missing: 0 });
   });
 });
 
@@ -185,7 +185,7 @@ test('a food that does not exist is a 404 and records nothing', { skip }, async 
       body: { servings: 1, foodId: 999_999_999 },
     });
     assert.equal(status, 404);
-    assert.equal(data.error, 'Food not found');
+    assert.equal(data['error'], 'Food not found');
     assert.deepEqual(((await call(`/api/meals/${days[4]}`)).data as unknown as Day).entries, []);
   });
 });
@@ -197,7 +197,7 @@ test('deleting removes an entry from the totals; only on its own day', { skip },
       method: 'POST',
       body: { servings: 1, name: '김밥', calories: 300 },
     });
-    const id = Number((added.data as unknown as Day).entries[0]!.id);
+    const id = Number((added.data as unknown as Day).entries[0]!['id']);
 
     const wrongDay = await call(`/api/meals/${days[0]}/entries/${id}`, { method: 'DELETE' });
     assert.equal(wrongDay.status, 404);
@@ -206,11 +206,11 @@ test('deleting removes an entry from the totals; only on its own day', { skip },
     const day = removed.data as unknown as Day;
     assert.equal(removed.status, 200);
     assert.deepEqual(day.entries, []);
-    assert.deepEqual(day.totals.calories, { value: null, missing: 0 });
+    assert.deepEqual(day.totals['calories'], { value: null, missing: 0 });
 
     const again = await call(`${path}/entries/${id}`, { method: 'DELETE' });
     assert.equal(again.status, 404);
-    assert.equal(again.data.error, 'Meal record not found');
+    assert.equal(again.data['error'], 'Meal record not found');
   });
 });
 
@@ -234,8 +234,8 @@ test(
       const added = await call(path, { method: 'POST', body: { servings: 1, name: '라면' } });
       assert.equal(added.status, 201);
       const entry = (added.data as unknown as Day).entries[0]!;
-      assert.equal(entry.name, '라면');
-      assert.equal(entry.calories, null);
+      assert.equal(entry['name'], '라면');
+      assert.equal(entry['calories'], null);
       assert.equal('meal' in entry, false);
       assert.equal('times' in added.data, false);
       const reloaded = (await call(path)).data as unknown as Day;

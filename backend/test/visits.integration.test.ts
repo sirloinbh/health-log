@@ -3,9 +3,9 @@ import { after, before, test } from 'node:test';
 
 import { Pool } from 'pg';
 
-import { testDatabaseSkip, withApi } from './helpers.js';
+import { at, testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record, and apart from the other 1985 tests (June). Made-up values only.
@@ -88,7 +88,7 @@ test('visits can be found by clinic, reason or treatment', { skip }, async (t) =
       reason: `${tag}충치`,
     });
     const found = async (q: string) =>
-      ((await call(`/api/visits?q=${encodeURIComponent(q)}`)).data.visits as Visit[]).map(
+      ((await call(`/api/visits?q=${encodeURIComponent(q)}`)).data['visits'] as Visit[]).map(
         (visit) => visit.id,
       );
     assert.deepEqual(await found(`${tag}맑은`), [derm.id]);
@@ -117,7 +117,7 @@ test(
       const firstPage = first.data as unknown as { visits: Visit[]; more: boolean };
       assert.equal(firstPage.visits.length, 20);
       assert.equal(firstPage.more, true);
-      assert.equal(firstPage.visits[0].date, '1985-08-25');
+      assert.equal(at(firstPage.visits, 0).date, '1985-08-25');
       const second = await call(`/api/visits?q=${encodeURIComponent(`${tag}쪽`)}&offset=20`);
       const secondPage = second.data as unknown as { visits: Visit[]; more: boolean };
       assert.deepEqual(
@@ -138,7 +138,7 @@ test(
       const underscore = await create(call, { date: '1985-07-20', clinic: `${tag}A_B의원` });
       await create(call, { date: '1985-07-21', clinic: `${tag}AXB의원` });
       const found = (await call(`/api/visits?q=${encodeURIComponent(`${tag}A_B`)}`)).data
-        .visits as Visit[];
+        ['visits'] as Visit[];
       assert.deepEqual(
         found.map((visit) => visit.id),
         [underscore.id],

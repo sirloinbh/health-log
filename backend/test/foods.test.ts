@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { withApi } from './helpers.js';
+import { at, withApi } from './helpers.js';
 
 const valid = { name: '치즈버거', servingSize: 120, servingUnit: 'g' };
 
@@ -19,7 +19,7 @@ const rejects = async (body: object, message: string) => {
   await withApi(pool, async (call) => {
     const { status, data } = await call('/api/foods', { method: 'POST', body });
     assert.equal(status, 400);
-    assert.match(String(data.error), new RegExp(message));
+    assert.match(String(data['error']), new RegExp(message));
   });
   assert.equal(queries.length, 0);
 };
@@ -80,7 +80,7 @@ test('the checked date cannot be after the service date', async () => {
         body: { ...valid, checkedOn: '2026-11-01' },
       });
       assert.equal(status, 400);
-      assert.equal(data.error, 'The verified date cannot be in the future');
+      assert.equal(data['error'], 'The verified date cannot be in the future');
       assert.equal(queries.length, 0);
     },
     { today: () => '2026-10-31' },
@@ -161,11 +161,11 @@ test('an invalid id and a missing food answer in Korean', async () => {
   await withApi(pool, async (call) => {
     const badId = await call('/api/foods/abc', { method: 'PUT', body: valid });
     assert.equal(badId.status, 400);
-    assert.equal(badId.data.error, 'Invalid food ID');
+    assert.equal(badId.data['error'], 'Invalid food ID');
 
     const missing = await call('/api/foods/9', { method: 'PUT', body: valid });
     assert.equal(missing.status, 404);
-    assert.equal(missing.data.error, 'Food not found');
+    assert.equal(missing.data['error'], 'Food not found');
   });
 });
 
@@ -174,7 +174,7 @@ test('a repeated search parameter is rejected instead of failing on the server',
   await withApi(pool, async (call) => {
     const { status, data } = await call('/api/foods?q=a&q=b');
     assert.equal(status, 400);
-    assert.equal(data.error, 'The search term is not valid');
+    assert.equal(data['error'], 'The search term is not valid');
   });
 });
 
@@ -186,7 +186,7 @@ test('a too-long brand answers only with its own message, not the source rules',
       body: { ...valid, brand: 'a'.repeat(51), sourceType: 'official' },
     });
     assert.equal(status, 400);
-    assert.equal(data.error, 'Brand must be 50 characters or fewer');
+    assert.equal(data['error'], 'Brand must be 50 characters or fewer');
   });
 });
 
@@ -244,7 +244,7 @@ test('a value that is not text answers with one message, even if it has a length
         body: { ...valid, ...change },
       });
       assert.equal(status, 400);
-      assert.equal(data.error, message);
+      assert.equal(data['error'], message);
     }
   });
 });
@@ -255,7 +255,7 @@ test('a list position that is not a plain whole number is rejected', async () =>
     for (const offset of ['-1', '1.5', 'abc', '', '1e3', '12345678']) {
       const { status, data } = await call(`/api/foods?offset=${offset}`);
       assert.equal(status, 400, offset);
-      assert.equal(data.error, 'The list offset is not valid');
+      assert.equal(data['error'], 'The list offset is not valid');
     }
     assert.equal((await call('/api/foods?offset=1&offset=2')).status, 400);
   });
@@ -274,14 +274,14 @@ test('a list asks for one food past the page to know whether another page exists
   } as unknown as Pool;
   await withApi(pool, async (call) => {
     const first = await call('/api/foods');
-    assert.equal((first.data.foods as unknown[]).length, 100);
-    assert.equal(first.data.nextOffset, 100);
-    assert.deepEqual((calls[0][1] as unknown[]).slice(2), [101, 0]);
+    assert.equal((first.data['foods'] as unknown[]).length, 100);
+    assert.equal(first.data['nextOffset'], 100);
+    assert.deepEqual((at(calls, 0)[1] as unknown[]).slice(2), [101, 0]);
 
     const last = await call('/api/foods?offset=100');
-    assert.equal((last.data.foods as unknown[]).length, 3);
-    assert.equal(last.data.nextOffset, null);
-    assert.deepEqual((calls[1][1] as unknown[]).slice(2), [101, 100]);
+    assert.equal((last.data['foods'] as unknown[]).length, 3);
+    assert.equal(last.data['nextOffset'], null);
+    assert.deepEqual((at(calls, 1)[1] as unknown[]).slice(2), [101, 100]);
   });
 });
 

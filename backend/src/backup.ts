@@ -11,13 +11,13 @@ import { HttpError, MAX_ISSUES } from './standard/http.js';
 // it is stored. Medical details are sensitive: nothing here logs a row, and the file is sent with no-store.
 
 /** The kind of file, checked on restore so another app's JSON is refused at once. */
-export const backupApp = 'health-log';
+const backupApp = 'health-log';
 
 /** Tables the migration runner owns: restoring them would break the next deploy's bookkeeping. */
 const skipped = ['schema_migrations'];
 
 /** A restore body can be larger than the 256 kb other routes take; the proxy in front sets its own limit. */
-export const restoreLimit = '8mb';
+const restoreLimit = '8mb';
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
@@ -138,7 +138,7 @@ export const restoreInput = z.object(
 export type RestoreInput = z.infer<typeof restoreInput>;
 
 /** Messages that name the table, row and column, so the person can find the fault in the file. */
-export function layoutProblems(input: RestoreInput, layout: Layout, version: string) {
+function layoutProblems(input: RestoreInput, layout: Layout, version: string) {
   const problems: string[] = [];
   if (input.schemaVersion !== version) {
     problems.push(
@@ -205,7 +205,7 @@ async function insertRows(client: PoolClient, table: string, columns: Column[], 
  * Replaces every table with the file's rows in one transaction: a file that fails anywhere changes nothing.
  * Returns how many rows each table now holds.
  */
-export async function restoreBackup(pool: Pool, input: RestoreInput) {
+async function restoreBackup(pool: Pool, input: RestoreInput) {
   return inTransaction(pool, async (client) => {
     const layout = await readLayout(client);
     const problems = layoutProblems(input, layout, await schemaVersion(client));

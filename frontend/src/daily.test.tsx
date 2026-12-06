@@ -152,12 +152,40 @@ test('the previous and next day links move across a month boundary', async () =>
   expect(window.location.pathname).toBe('/daily/2026-02-28');
 });
 
-test('the today link returns to the server date and hides once there', async () => {
+const chip = (name: string) =>
+  within(screen.getByRole('group', { name: 'Quick dates' })).getByRole('button', { name });
+
+test('the Today chip returns to the server date and is marked once there', async () => {
   health({ today: '2026-03-15' });
   open('/daily/2026-01-01');
-  fireEvent.click(await screen.findByRole('link', { name: 'Today' }));
+  await screen.findByText('Thursday, January 1, 2026');
+  // The chips wait for the server's today.
+  fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
   expect(await screen.findByText('Sunday, March 15, 2026')).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument();
+  expect(chip('Today')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the Yesterday chip opens the day before the server date', async () => {
+  health({ today: '2026-03-15' });
+  open('/daily/2026-03-15');
+  fireEvent.click(await screen.findByRole('button', { name: 'Yesterday' }));
+  expect(await screen.findByText('Saturday, March 14, 2026')).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/daily/2026-03-14');
+  // The day shown is not the older today, so the chip leads back to it.
+  fireEvent.click(chip('Today'));
+  expect(await screen.findByText('Sunday, March 15, 2026')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: 'Next day' }));
+  await screen.findByText('Monday, March 16, 2026');
+});
+
+test('the week strip opens a day of the week in one tap', async () => {
+  health({ today: '2026-03-15' });
+  open('/daily/2026-03-15');
+  const strip = screen.getByRole('navigation', { name: 'Days of this week' });
+  // 2026-03-15 is a Sunday, so its week runs from the 15th to the 21st.
+  expect(within(strip).getByRole('link', { current: 'date' })).toHaveTextContent('Sun15');
+  fireEvent.click(within(strip).getByRole('link', { name: /Wed18/ }));
+  expect(await screen.findByText('Wednesday, March 18, 2026')).toBeInTheDocument();
 });
 
 test('picking a date opens that day', async () => {
@@ -212,14 +240,15 @@ test('an app left open past midnight picks up the new today', async () => {
   open('/daily/2026-03-15');
   // Upcoming shows only on the server's today, so the page has today by now.
   await screen.findByRole('heading', { level: 2, name: 'Upcoming' });
-  expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument();
+  expect(chip('Today')).toHaveAttribute('aria-pressed', 'true');
 
   health({ today: '2026-03-16' });
   await act(async () => {
     vi.advanceTimersByTime(60_000);
     await Promise.resolve();
   });
-  fireEvent.click(await screen.findByRole('link', { name: 'Today' }));
+  await waitFor(() => expect(chip('Today')).toHaveAttribute('aria-pressed', 'false'));
+  fireEvent.click(chip('Today'));
   expect(await screen.findByText('Monday, March 16, 2026')).toBeInTheDocument();
 });
 
@@ -230,10 +259,9 @@ test('returning to the tab checks today again', async () => {
 
   health({ today: '2026-03-16' });
   fireEvent(document, new Event('visibilitychange', { bubbles: true }));
-  expect(await screen.findByRole('link', { name: 'Today' })).toHaveAttribute(
-    'href',
-    '/daily/2026-03-16',
-  );
+  await waitFor(() => expect(chip('Today')).toHaveAttribute('aria-pressed', 'false'));
+  fireEvent.click(chip('Today'));
+  expect(await screen.findByText('Monday, March 16, 2026')).toBeInTheDocument();
 });
 
 test('a slow older response does not overwrite a newer today', async () => {
@@ -256,17 +284,19 @@ test('a slow older response does not overwrite a newer today', async () => {
   checks[0](older);
   await answered(older);
   expect(checks).toHaveLength(1);
-  expect(await screen.findByRole('link', { name: 'Today' })).toHaveAttribute(
-    'href',
-    '/daily/2026-03-15',
-  );
+  await waitFor(() => expect(chip('Today')).toHaveAttribute('aria-pressed', 'false'));
+  // The day shown is not the older today, so the chip leads back to it.
+  fireEvent.click(chip('Today'));
+  expect(await screen.findByText('Sunday, March 15, 2026')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: 'Next day' }));
+  await screen.findByText('Monday, March 16, 2026');
 
   // The next check brings the newer today, and it is shown: Upcoming shows only on today.
   fireEvent(document, new Event('visibilitychange', { bubbles: true }));
   await waitFor(() => expect(checks).toHaveLength(2));
   checks[1](respond('2026-03-16'));
   expect(await screen.findByRole('heading', { level: 2, name: 'Upcoming' })).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument();
+  await waitFor(() => expect(chip('Today')).toHaveAttribute('aria-pressed', 'true'));
 });
 
 test('moving to another day is announced to screen readers', async () => {
@@ -301,13 +331,23 @@ test('going back ends a typed edit, so the field matches the page and history st
   await screen.findByText('Friday, March 20, 2026');
 });
 
-test('the date input offers the range the page opens', () => {
+test('the calendar offers only the range the page opens', async () => {
+  health({ today: '2026-03-15' });
+  open('/daily/2000-01-15');
+  fireEvent.click(screen.getByRole('button', { name: 'Pick choose date from a calendar' }));
+  const calendar = await screen.findByRole('dialog', { name: 'Calendar' });
+  expect(within(calendar).getByRole('button', { name: /January 1, 2000/ })).toBeEnabled();
+  fireEvent.click(within(calendar).getByRole('button', { name: /Previous month/ }));
+  expect(within(calendar).queryByRole('button', { name: /December 31, 1999/ })).not.toBeEnabled();
+});
+
+test('picking a day in the calendar opens it', async () => {
   health({ today: '2026-03-15' });
   open('/daily/2026-03-15');
-  const input = screen.getByLabelText('Choose date');
-  expect(input).toHaveAttribute('min', '2000-01-01');
-  // A max also keeps Chrome from taking a sixth digit into the year.
-  expect(input).toHaveAttribute('max', '2099-12-31');
+  fireEvent.click(screen.getByRole('button', { name: 'Pick choose date from a calendar' }));
+  const calendar = await screen.findByRole('dialog', { name: 'Calendar' });
+  fireEvent.click(within(calendar).getByRole('button', { name: /March 3, 2026/ }));
+  expect(await screen.findByText('Tuesday, March 3, 2026')).toBeInTheDocument();
 });
 
 test('typing the date already shown leaves no history entry', () => {
@@ -582,4 +622,26 @@ test("one failed check of the server keeps today's coming-up card (#48)", async 
     screen.getByText('No clinic appointments or medication end dates in the next 7 days.'),
   ).toBeInTheDocument();
   expect(screen.queryByLabelText('Loading upcoming items')).not.toBeInTheDocument();
+});
+
+test('swiping sideways on the cards moves to the day before or after', async () => {
+  health({ today: '2026-03-15' });
+  open('/daily/2026-03-15');
+  await screen.findByRole('heading', { level: 2, name: 'Upcoming' });
+  // The cards enter again on each day, so the element is looked up for each swipe.
+  const swipe = (from: number, to: number) => {
+    const cards = document.querySelector('[data-slot="reveal"]')!;
+    fireEvent.touchStart(cards, { touches: [{ clientX: from, clientY: 100 }] });
+    fireEvent.touchEnd(cards, { changedTouches: [{ clientX: to, clientY: 104 }] });
+  };
+  swipe(300, 100);
+  expect(await screen.findByText('Monday, March 16, 2026')).toBeInTheDocument();
+  swipe(100, 300);
+  expect(await screen.findByText('Sunday, March 15, 2026')).toBeInTheDocument();
+});
+
+test('a chip outside the range stays disabled at the end of the range', async () => {
+  health({ today: '2000-01-01' });
+  open('/daily/2000-01-01');
+  expect(await screen.findByRole('button', { name: 'Yesterday' })).toBeDisabled();
 });

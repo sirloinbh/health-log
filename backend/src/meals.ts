@@ -7,7 +7,7 @@ import { maxAmount, periodsOf } from './contract.js';
 import { parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
 import { estimateItem, fillFromFood } from './estimate.js';
-import { hasTwoDecimalsAtMost, optionalNumber } from './numbers.js';
+import { hasTwoDecimalsAtMost } from './numbers.js';
 import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount } from './text.js';
@@ -88,18 +88,18 @@ export const nutrientsInput = z
 type Nutrient = (typeof nutrients)[number];
 
 // Each row is one entry under its API names, plus the day's totals in the window columns.
-// NUMERIC columns are strings; ids and counts are int8, which setInt8Parser returns as numbers.
+// NUMERIC and int8 columns both come back as numbers (the pool's type parsers, app.ts).
 type DayRow = {
   id: number;
   foodId: number | null;
   name: string;
   brand: string | null;
-  servings: string;
-  servingSize: string | null;
+  servings: number;
+  servingSize: number | null;
   servingUnit: string | null;
   isJunk: boolean;
   estimate: string | null;
-} & Record<Nutrient | `${Nutrient}Total`, string | null> &
+} & Record<Nutrient | `${Nutrient}Total`, number | null> &
   Record<`${Nutrient}Missing`, number>;
 
 // Multiplied in the database: NUMERIC is exact, so 1.5 × 123.45 cannot pick up binary float errors.
@@ -129,12 +129,12 @@ const toEntry = (row: DayRow) => ({
   foodId: row.foodId,
   name: row.name,
   brand: row.brand,
-  servings: Number(row.servings),
-  servingSize: optionalNumber(row.servingSize),
+  servings: row.servings,
+  servingSize: row.servingSize,
   servingUnit: row.servingUnit,
   isJunk: row.isJunk,
   estimate: row.estimate,
-  ...Object.fromEntries(nutrients.map((key) => [key, optionalNumber(row[key])])),
+  ...Object.fromEntries(nutrients.map((key) => [key, row[key]])),
 });
 
 // A day with no rows has no totals to read: no value, and nothing missing.
@@ -143,13 +143,13 @@ const toTotals = (row: DayRow | undefined) =>
     nutrients.map((key) => [
       key,
       {
-        value: row ? optionalNumber(row[`${key}Total`]) : null,
+        value: row ? row[`${key}Total`] : null,
         missing: row ? row[`${key}Missing`] : 0,
       },
     ]),
   );
 
-type JunkRow = { times: number; days: number; calories: string | null; caloriesMissing: number };
+type JunkRow = { times: number; days: number; calories: number | null; caloriesMissing: number };
 
 // Junk food of a period (#38): each entry is one time eaten, whatever its servings, and a day with
 // several counts once among the days. Calories add up the entries as recorded, like a day's totals.
@@ -165,7 +165,7 @@ const junkOf = async (db: Db, period: { from: string; to: string }) => {
     ...period,
     times,
     days,
-    calories: { value: optionalNumber(calories), missing: caloriesMissing },
+    calories: { value: calories, missing: caloriesMissing },
   };
 };
 

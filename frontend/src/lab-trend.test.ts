@@ -65,25 +65,23 @@ test('the selector names a test with its count', () => {
   expect(optionText({ name: 'LDL', count: 3, latest: '2026-01-01' })).toBe('LDL (3 results)');
 });
 
-test('the chart spaces dots by date, puts higher values higher and draws the latest range as a band', () => {
+test('the chart data marks out-of-range results and carries the latest range as a band', () => {
   const chart = chartOf([
     point(1, '2024-01-01', 100),
-    point(2, '2024-01-11', 200),
+    point(2, '2024-01-11', 250),
     point(3, '2024-01-21', 150),
   ]);
-  const [first, second, third] = chart.dots;
-  expect(first.x).toBeLessThan(second.x);
-  expect(second.x).toBeCloseTo((first.x + third.x) / 2);
-  expect(second.y).toBeLessThan(first.y);
-  expect(chart.band).not.toBeNull();
-  expect(chart.band!.y).toBeGreaterThanOrEqual(0);
-  expect(chart.band!.y + chart.band!.height).toBeLessThanOrEqual(chart.height);
+  expect(chart.data.map((item) => item.value)).toEqual([100, 250, 150]);
+  expect(chart.data.map((item) => item.status)).toEqual([undefined, 'destructive', undefined]);
+  expect(chart.data[1].note).toBe('Above range');
+  expect(chart.band).toEqual({ from: 0, to: 200, label: 'Latest range' });
+  expect(chart.min).toBeLessThan(0);
+  expect(chart.max).toBeGreaterThan(250);
 });
 
-test('a single result sits in the middle, and no range means no band', () => {
+test('a single result still gets a span to draw on, and no range means no band', () => {
   const chart = chartOf([point(1, '2024-01-01', 100, { refLow: null, refHigh: null })]);
-  expect(chart.dots).toHaveLength(1);
-  expect(chart.dots[0].x).toBe(chart.width / 2);
-  expect(Number.isFinite(chart.dots[0].y)).toBe(true);
-  expect(chart.band).toBeNull();
+  expect(chart.data).toHaveLength(1);
+  expect(chart.band).toBeUndefined();
+  expect(chart.max).toBeGreaterThan(chart.min);
 });

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { LineChart } from './components/chart/chart';
 import {
   Table,
   TableBody,
@@ -30,45 +31,18 @@ const statusWord = { low: 'Below range', normal: 'In range', high: 'Above range'
 
 function TrendChart({ trend }: { trend: Trend }) {
   const chart = chartOf(trend.points);
-  const first = trend.points[0];
   const last = trend.points[trend.points.length - 1];
-  const label = `${trend.name}: ${trend.points.length} results from ${first.date} to ${last.date}, latest ${last.value}${last.unit ? ` ${last.unit}` : ''}`;
+  const unit = unitsOf(trend.points).length === 1 ? ` (${last.unit})` : '';
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox={`0 0 ${chart.width} ${chart.height}`}
-      className="h-auto w-full max-w-xl rounded-md border border-border"
-    >
-      {chart.band ? (
-        <rect
-          x={0}
-          width={chart.width}
-          y={chart.band.y}
-          height={chart.band.height}
-          className="fill-muted"
-        />
-      ) : null}
-      {chart.dots.length > 1 ? (
-        <polyline
-          fill="none"
-          className="stroke-muted-foreground"
-          strokeWidth={1.5}
-          points={chart.dots.map((dot) => `${dot.x},${dot.y}`).join(' ')}
-        />
-      ) : null}
-      {chart.dots.map((dot) => (
-        <circle
-          key={dot.id}
-          cx={dot.x}
-          cy={dot.y}
-          r={4}
-          className={
-            dot.status === 'high' || dot.status === 'low' ? 'fill-destructive' : 'fill-foreground'
-          }
-        />
-      ))}
-    </svg>
+    <LineChart
+      title={`${trend.name}${unit}`}
+      valueLabel="Result"
+      data={chart.data}
+      band={chart.band}
+      min={chart.min}
+      max={chart.max}
+      className="max-w-xl"
+    />
   );
 }
 

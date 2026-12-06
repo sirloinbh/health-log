@@ -61,61 +61,38 @@ export const mixedUnits = (points: TrendPoint[]) =>
 export const optionText = (item: TestName) =>
   `${item.name} (${item.count} ${item.count === 1 ? 'result' : 'results'})`;
 
-const chartWidth = 320;
-const chartHeight = 140;
-const pad = 12;
-
-export type Chart = {
-  width: number;
-  height: number;
-  /** Every dot, in chart units, oldest first. */
-  dots: { id: number; x: number; y: number; status: TrendRow['status'] }[];
-  /** The latest result's reference range as a band, or null without one. */
-  band: { y: number; height: number } | null;
-};
-
-const day = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
-
-/**
- * Where the dots and the reference band go. Dates are spread by distance, so a gap of years looks like
- * one. The band is the latest result's range, clipped to the chart; a missing limit runs to the edge.
- */
-export function chartOf(points: TrendPoint[]): Chart {
+/** The kit LineChart's input for one test (#466): a point per result, out-of-range results marked, the latest range as a band. */
+export function chartOf(points: TrendPoint[]) {
+  const rows = trendRows(points);
   const latest = points[points.length - 1];
-  const limits = latest ? [latest.refLow, latest.refHigh] : [];
-  const values = [
-    ...points.map((point) => point.value),
-    ...limits.filter((limit) => limit !== null),
-  ];
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  // A single level still needs a span to draw on.
-  const span = high - low || Math.max(Math.abs(high), 1);
-  const bottom = high - low ? low : low - span / 2;
-  const top = bottom + span;
-  const y = (value: number) => pad + ((top - value) / (top - bottom)) * (chartHeight - 2 * pad);
-  const first = points.length ? day(points[0].date) : 0;
-  const run = points.length ? day(points[points.length - 1].date) - first : 0;
-  const x = (date: string) =>
-    run === 0 ? chartWidth / 2 : pad + ((day(date) - first) / run) * (chartWidth - 2 * pad);
-  const band =
-    latest && (latest.refLow !== null || latest.refHigh !== null)
-      ? (() => {
-          const upper = latest.refHigh === null ? pad : y(Math.min(latest.refHigh, top));
-          const lower =
-            latest.refLow === null ? chartHeight - pad : y(Math.max(latest.refLow, bottom));
-          return { y: upper, height: Math.max(lower - upper, 1) };
-        })()
-      : null;
+  const values = points.map((point) => point.value);
+  const hasRange = latest && (latest.refLow !== null || latest.refHigh !== null);
+  // A missing limit runs to the edge of the results.
+  const band = hasRange
+    ? {
+        from: latest.refLow ?? Math.min(...values),
+        to: latest.refHigh ?? Math.max(...values),
+        label: 'Latest range',
+      }
+    : undefined;
+  const all = band ? [...values, band.from, band.to] : values;
+  const low = Math.min(...all);
+  const high = Math.max(...all);
+  // A single level still needs a span to draw on; a little room keeps the extremes off the frame.
+  const room = (high - low || Math.max(Math.abs(high), 1)) * 0.1;
   return {
-    width: chartWidth,
-    height: chartHeight,
-    dots: trendRows(points).map((row) => ({
-      id: row.id,
-      x: x(row.date),
-      y: y(row.value),
-      status: row.status,
+    data: rows.map((row) => ({
+      label: row.date,
+      value: row.value,
+      ...(row.status === 'low' || row.status === 'high'
+        ? {
+            status: 'destructive' as const,
+            note: row.status === 'low' ? 'Below range' : 'Above range',
+          }
+        : {}),
     })),
     band,
+    min: low - room,
+    max: high + room,
   };
 }

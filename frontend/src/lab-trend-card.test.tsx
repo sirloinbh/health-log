@@ -66,18 +66,14 @@ test('a chosen test shows its values oldest first with the change, the range and
   open();
   await choose('가상콜레스테롤');
 
-  const table = await screen.findByRole('table', { name: /가상콜레스테롤/ });
+  const table = await screen.findByRole('table', { name: 'Results of 가상콜레스테롤 over time' });
   const rows = within(table).getAllByRole('row').slice(1);
   expect(rows.map((row) => row.textContent)).toEqual([
     '2022-03-01180 mg/dL—In range',
     '2024-03-01190.5 mg/dL+10.5 mg/dLIn range',
     '2026-03-01210 mg/dL+19.5 mg/dLAbove range',
   ]);
-  expect(
-    screen.getByRole('img', {
-      name: '가상콜레스테롤: 3 results from 2022-03-01 to 2026-03-01, latest 210 mg/dL',
-    }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole('figure', { name: '가상콜레스테롤 (mg/dL)' })).toBeInTheDocument();
   expect(screen.getByText(/Reference 0 - 200 mg\/dL/)).toBeInTheDocument();
   expect(screen.queryByText(/Only one result/)).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
@@ -108,7 +104,9 @@ test('a test recorded with different units warns and compares only like with lik
   open();
   await choose('가상혈당');
   expect(await screen.findByRole('note')).toHaveTextContent('different units (mg/dL, mmol/L)');
-  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+  const rows = within(screen.getByRole('table', { name: 'Results of 가상혈당 over time' }))
+    .getAllByRole('row')
+    .slice(1);
   expect(rows.map((row) => within(row).getAllByRole('cell')[1].textContent)).toEqual([
     '—',
     '—',

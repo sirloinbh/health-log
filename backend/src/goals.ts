@@ -5,7 +5,6 @@ import { z } from 'zod/v4';
 import { periodsOf } from './contract.js';
 import { isRealDate, parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
-import { optionalNumber } from './numbers.js';
 import { HttpError } from './standard/http.js';
 
 const goalItems = ['calories', 'protein', 'sober_days'] as const;
@@ -125,12 +124,12 @@ const readGoals = async (db: Db, today: string) => {
   };
 };
 
-// count() is int8, which setInt8Parser already returns as a number; a NUMERIC sum is a string.
+// count() is int8 and a NUMERIC sum is NUMERIC; the pool's type parsers return both as numbers.
 type MealSums = {
   entries: number;
-  calories: string | null;
+  calories: number | null;
   caloriesMissing: number;
-  protein: string | null;
+  protein: number | null;
   proteinMissing: number;
 };
 
@@ -167,10 +166,10 @@ const readDay = async (db: Db, date: string) => {
   const { entries } = meals;
   const calories = {
     entries,
-    total: optionalNumber(meals.calories),
+    total: meals.calories,
     missing: meals.caloriesMissing,
   };
-  const protein = { entries, total: optionalNumber(meals.protein), missing: meals.proteinMissing };
+  const protein = { entries, total: meals.protein, missing: meals.proteinMissing };
   const sober = { from: week.from, to: week.to, ...habits };
   const judged = <T>(goal: { target: number } | null, judge: (target: number) => T) =>
     goal ? judge(goal.target) : null;

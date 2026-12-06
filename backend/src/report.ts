@@ -23,15 +23,14 @@ const datesIn = ({ from, to }: Span) => {
   return dates;
 };
 
-const rounded = (value: string | null, digits = 0) =>
-  value === null ? null : Number(Number(value).toFixed(digits));
+const rounded = (value: number | null, digits = 0) =>
+  value === null ? null : Number(value.toFixed(digits));
 
-// count() and sum() of an integer column are int8, which setInt8Parser already returns as a
-// number; avg() is NUMERIC, which stays a string until `rounded`.
+// count(), sum() of an integer column and avg() are numbers (setInt8Parser and the NUMERIC parser).
 type SummaryRow = {
   mealDays: number;
   calorieDays: number;
-  calorieAverage: string | null;
+  calorieAverage: number | null;
   drinkRecordedDays: number;
   drinkingDays: number;
   smokingRecordedDays: number;
@@ -118,7 +117,7 @@ const readSummary = async (db: Db, span: Span) => {
 
 type DayRow = {
   date: string;
-  calories: string | null;
+  calories: number | null;
   drank: boolean | null;
 };
 
@@ -201,11 +200,11 @@ type ConditionRow = {
   flag: boolean;
   days: number;
   moodDays: number;
-  mood: string | null;
+  mood: number | null;
   energyDays: number;
-  energy: string | null;
+  energy: number | null;
   stressDays: number;
-  stress: string | null;
+  stress: number | null;
 };
 
 // Rows of one comparison: `flag` is the input of the day, joined to the day_checks row `c` that
@@ -223,7 +222,7 @@ const conditionSplit = async (db: Db, from: string, to: string, join: string, wh
   );
   const group = (flag: boolean) => {
     const row = rows.find((each) => each.flag === flag);
-    const score = (days: number | undefined, average: string | null | undefined) => ({
+    const score = (days: number | undefined, average: number | null | undefined) => ({
       days: days ?? 0,
       average: rounded(average ?? null, 1),
     });

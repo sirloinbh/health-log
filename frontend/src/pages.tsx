@@ -11,6 +11,7 @@ export const GoalsSettings = lazyPage(() =>
   import('./goals-settings').then((m) => m.GoalsSettings),
 );
 export const ExportCard = lazyPage(() => import('./export').then((m) => m.ExportCard));
+export const BackupCard = lazyPage(() => import('./backup').then((m) => m.BackupCard));
 
 const all = [
   ClinicPage,
@@ -20,6 +21,7 @@ const all = [
   QuickEntryPage,
   GoalsSettings,
   ExportCard,
+  BackupCard,
 ];
 
 /** Loads every page chunk; a failure is ignored here because the page itself retries when it is opened. */

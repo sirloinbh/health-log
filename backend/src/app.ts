@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { types } from 'pg';
 
 import { tools } from './ai-tools.js';
+import { backupRouter } from './backup.js';
 import { bodyRouter } from './body.js';
 import { checksRouter } from './checks.js';
 import type { Estimator } from './claude-call.js';
@@ -57,7 +58,9 @@ export function createApp(
   // project-standards#658: a request ID and one JSON log line for every request, first so a 401 has them too.
   app.use(requestLog);
   apiRateLimit(app, { limitPerMinute: options.requestsPerMinute });
-  app.use(express.json({ limit: '256kb' }));
+  // The restore route reads its own, larger body (backup.ts), so this parser leaves it alone.
+  const json = express.json({ limit: '256kb' });
+  app.use((req, res, next) => (req.path === '/api/backup/restore' ? next() : json(req, res, next)));
   app.use(rejectNul);
   // #167: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) app.use('/api', options.auth);
@@ -78,6 +81,7 @@ export function createApp(
   app.use('/api/labs', labsRouter(pool));
   app.use('/api/search', contentSearchRouter(pool));
   app.use('/api/export', exportRouter(pool));
+  app.use('/api/backup', backupRouter(pool));
   app.use('/api/medications', medicationsRouter(pool, today));
   app.use('/api/reminders', remindersRouter(pool, today));
   app.use('/api/workout-memo', workoutMemoRouter(options.workoutMemoUrl, options.workoutMemoFetch));

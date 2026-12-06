@@ -3,6 +3,7 @@
 // when the table and the registered routes differ.
 import { z } from 'zod/v4';
 
+import { restoreInput } from './backup.js';
 import { bodyInput } from './body.js';
 import { checkInput } from './checks.js';
 import { contentSearchQuery } from './content-search.js';
@@ -212,6 +213,20 @@ export const operations: Record<string, Operation> = {
     query: exportQuery,
     status: [200, 400],
     produces: 'text/csv',
+  },
+
+  'GET /api/backup': {
+    summary:
+      'Download one JSON backup of every table: { app, schemaVersion, exportedAt, tables }, each table a list of rows',
+    status: [200],
+    produces: 'application/json',
+  },
+  'POST /api/backup/restore': {
+    summary:
+      'Replace every table with the rows of a backup file, in one transaction; a file that is not valid, or from another schema version, changes nothing. Answers { tables } with the row count of each table',
+    body: ['BackupRestore', restoreInput],
+    response: ['BackupRestoreResult', z.object({ tables: z.record(z.string(), z.number().int()) })],
+    status: [200, 400, 413],
   },
 
   'GET /api/search': {

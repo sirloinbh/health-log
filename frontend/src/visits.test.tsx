@@ -6,6 +6,7 @@ import { App } from './app';
 import { toast } from './components/ui/sonner';
 import { preloadPages } from './pages';
 import { nextTask } from './test/answered';
+import { mainMenu } from './test/main-menu';
 import { renderWithQuery, testQueryClient, write } from './test/query';
 import { VisitsCard } from './visit-card';
 import type { Visit } from './visit-text';
@@ -68,7 +69,7 @@ test('the main menu opens the clinic page, which lists visits with reason and tr
   serve(() => json({ visits: [visit], more: false }));
   window.history.replaceState(null, '', '/');
   render(<App />);
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = mainMenu();
   fireEvent.click(within(menu).getByRole('link', { name: 'Clinic' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Clinic' })).toBeInTheDocument();
 

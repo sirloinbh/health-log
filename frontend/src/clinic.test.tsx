@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { mainMenu } from './test/main-menu';
 import { testQueryClient } from './test/query';
 
 // Made-up values only.
@@ -30,7 +31,7 @@ const open = (path: string) => {
 test('the main menu has one Clinic item and no Medication item', () => {
   serve();
   open('/');
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = mainMenu();
   expect(within(menu).getByRole('link', { name: 'Clinic' })).toBeInTheDocument();
   expect(within(menu).queryByRole('link', { name: 'Medication' })).not.toBeInTheDocument();
 });

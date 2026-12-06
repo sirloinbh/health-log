@@ -4,6 +4,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { App } from './app';
 import { preloadPages } from './pages';
 import { findLive } from './test/live';
+import { mainMenu } from './test/main-menu';
 import { unexpectedRequest } from './test/requests';
 
 // The pages are lazy chunks (#425); load them once so each test sees a page the moment it navigates.
@@ -111,10 +112,17 @@ test('reports a server error as an alert', async () => {
   expect(await findLive('alert')).toHaveTextContent('Cannot connect to the database');
 });
 
+// The shell renders three "Main menu" landmarks (CSS shows one per width): the phone's bottom tab bar, the rail and the sidebar.
+const mainMenus = () => screen.getAllByRole('navigation', { name: 'Main menu', hidden: true });
+const bottomBar = () => {
+  const bar = mainMenus().find((nav) => nav.dataset.slot === 'bottom-tab-bar');
+  if (!bar) throw new Error('No bottom tab bar');
+  return bar;
+};
 test('each page has its own address and is marked in the main menu', async () => {
   health({ today: '2026-10-26' });
   render(<App />);
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = mainMenu();
   fireEvent.click(within(menu).getByRole('link', { name: 'Settings' }));
   expect(window.location.pathname).toBe('/settings');
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
@@ -129,22 +137,45 @@ test('each page has its own address and is marked in the main menu', async () =>
 test('the main menu follows the shared order: day log, Quick entry, ..., Dashboard, Level, Settings, with no Week or 12 weeks', async () => {
   health({ today: '2026-10-26' });
   render(<App />);
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = mainMenu();
   const names = within(menu)
-    .getAllByRole('link')
+    .getAllByRole('link', { hidden: true })
     .map((link) => link.getAttribute('aria-label') ?? link.textContent);
   expect(names).toEqual([
     'Daily record',
     'Quick entry',
     'Clinic',
-    'Lab results',
     'Dashboard',
+    'Lab results',
     'Level',
     'Settings',
   ]);
-  fireEvent.click(within(menu).getByRole('link', { name: 'Quick entry' }));
+  fireEvent.click(within(menu).getByRole('link', { name: 'Quick entry', hidden: true }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Quick entry' })).toBeInTheDocument();
   expect(await screen.findByRole('heading', { level: 2, name: 'What I ate' })).toBeInTheDocument();
+});
+
+test('on the phone the bottom tab bar holds four places and a More tab that opens the rest', async () => {
+  health({ today: '2026-10-26' });
+  render(<App />);
+  const bar = bottomBar();
+  const tabs = within(bar)
+    .getAllByRole('link', { hidden: true })
+    .map((link) => link.textContent);
+  expect(tabs).toEqual(['Daily record', 'Quick entry', 'Clinic', 'Dashboard']);
+  // One tap on Quick entry opens it, and the tab is announced as the current page.
+  fireEvent.click(within(bar).getByRole('link', { name: 'Quick entry', hidden: true }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Quick entry' })).toBeInTheDocument();
+  expect(within(bar).getByRole('link', { name: 'Quick entry', hidden: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  // More opens the menu sheet with Lab results, Level and Settings.
+  fireEvent.click(within(bar).getByRole('button', { name: 'More', hidden: true }));
+  const sheet = await screen.findByRole('dialog');
+  for (const name of ['Lab results', 'Level', 'Settings']) {
+    expect(within(sheet).getByRole('link', { name })).toBeInTheDocument();
+  }
 });
 
 // Runs the app as the installed app (PWA) does: in the standalone display mode.

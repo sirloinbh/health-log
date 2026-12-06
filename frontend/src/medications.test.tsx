@@ -9,6 +9,7 @@ import { MedicationsPage } from './medications';
 import { preloadPages } from './pages';
 import { nextTask } from './test/answered';
 import { findLive, getLive, queryLive } from './test/live';
+import { mainMenu } from './test/main-menu';
 import { renderWithQuery, testQueryClient, write } from './test/query';
 import { VisitsCard } from './visit-card';
 import type { Visit } from './visit-text';
@@ -114,7 +115,7 @@ test('the Clinic page lists the medicines, split into taken now and finished', a
   serve(() => json(lists()));
   window.history.replaceState(null, '', '/');
   render(<App />);
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = mainMenu();
   fireEvent.click(within(menu).getByRole('link', { name: 'Clinic' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Clinic' })).toBeInTheDocument();
 

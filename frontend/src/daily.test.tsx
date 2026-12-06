@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { App } from './app';
 import { answered } from './test/answered';
 import { findLive, getLive } from './test/live';
+import { mainMenu } from './test/main-menu';
 
 const noMeals = () =>
   new Response(
@@ -131,7 +132,7 @@ test('the main menu opens the day the server counts as today', async () => {
   // Far from any real clock, so a browser-computed "today" would fail this.
   health({ today: '2026-03-15' });
   render(<App />);
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = mainMenu();
   fireEvent.click(within(menu).getByRole('link', { name: 'Daily record' }));
   expect(await screen.findByText('Sunday, March 15, 2026')).toBeInTheDocument();
   expect(window.location.pathname).toBe('/daily/2026-03-15');

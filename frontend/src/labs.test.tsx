@@ -50,11 +50,13 @@ type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>
 const json = (body: object | null, status = 200) =>
   new Response(body === null ? null : JSON.stringify(body), { status });
 
-const serve = (labs: Handler) => {
+const hemoglobin = { name: 'Hemoglobin', count: 2, latest: '2026-03-01' };
+
+const serve = (labs: Handler, names = [hemoglobin]) => {
   const fetchMock = vi.fn((url: string, init?: RequestInit) =>
     Promise.resolve(
       url === '/api/labs/names'
-        ? json({ names: [{ name: 'Hemoglobin', count: 2, latest: '2026-03-01' }] })
+        ? json({ names })
         : url.startsWith('/api/labs')
           ? labs(url, init)
           : url.startsWith('/api/visits')
@@ -252,4 +254,31 @@ test('a failed read shows the reason and can be tried again', async () => {
   expect(await screen.findByText('The database is not ready')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('heading', { name: '가상혈당' })).toBeInTheDocument();
+});
+
+test('filter chips narrow the list by test and by range status, and clear again', async () => {
+  serve(
+    () => json({ results: [high, plain], more: false }),
+    [
+      { name: high.name, count: 1, latest: high.date },
+      { name: plain.name, count: 1, latest: plain.date },
+    ],
+  );
+  open();
+  expect(await screen.findByRole('heading', { name: '가상콜레스테롤' })).toBeInTheDocument();
+  const range = screen.getByRole('group', { name: 'Range' });
+  fireEvent.click(within(range).getByRole('button', { name: 'No range' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('heading', { name: '가상콜레스테롤' })).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole('heading', { name: '가상혈당' })).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Active filters' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+  expect(await screen.findByRole('heading', { name: '가상콜레스테롤' })).toBeInTheDocument();
+
+  const tests = screen.getByRole('group', { name: 'Test name' });
+  fireEvent.click(within(tests).getByRole('button', { name: high.name }));
+  fireEvent.click(within(range).getByRole('button', { name: 'Below range' }));
+  expect(await screen.findByText('No test result matches these filters.')).toBeInTheDocument();
 });

@@ -52,6 +52,7 @@ export function LabsPage() {
   const loaded = query.data?.pages.flatMap((page) => page.results) ?? null;
   // The filter chips (#437): which tests and which range statuses to show. They narrow the results loaded so far.
   const names = useApiQuery<{ names: TestName[] }>(apiKey(labsPath, 'names'), `${labsPath}/names`);
+  const nameList = names.data?.names ?? [];
   const [testFilter, setTestFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const filtering = testFilter.length > 0 || statusFilter.length > 0;
@@ -123,13 +124,13 @@ export function LabsPage() {
         </form>
       </div>
       <LabTrendCard />
-      {(names.data?.names.length ?? 0) > 0 ? (
+      {nameList.length > 0 ? (
         <SearchFilters
           groups={[
             {
               id: 'test',
               label: 'Test name',
-              options: (names.data?.names ?? []).map((item) => ({
+              options: nameList.map((item) => ({
                 value: keyOf(item.name),
                 label: item.name,
               })),

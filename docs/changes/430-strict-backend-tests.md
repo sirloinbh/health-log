@@ -15,3 +15,7 @@ Depends on the first PR (`createApp` options accept `undefined`, used by `workou
 
 - `tsc` with the five flags on the command line: no error in `backend/src` or `backend/test`.
 - `npm run check`.
+
+## Also fixed: a flaky meals test
+
+`meals.integration.test.ts` ("meal_entries has no slot column and meal_times is gone") looked for the `meal` column in `information_schema.columns` across every schema. `migrations.integration.test.ts` runs in parallel and builds old tables in its own scratch schemas, so the query sometimes counted a column there (`'1' !== '0'`; seen in two local full runs). The query now filters on `table_schema = current_schema()`.

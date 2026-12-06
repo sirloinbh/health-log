@@ -250,7 +250,8 @@ test(
 test('meal_entries has no slot column and meal_times is gone', { skip }, async () => {
   const { rows } = await pool.query<{ c: string }>(
     `SELECT (SELECT count(*) FROM information_schema.columns
-             WHERE table_name = 'meal_entries' AND column_name = 'meal')::text AS c,
+             WHERE table_schema = current_schema() AND table_name = 'meal_entries'
+               AND column_name = 'meal')::text AS c,
             to_regclass('meal_times')::text AS t`,
   );
   assert.equal(rows[0]!.c, '0');

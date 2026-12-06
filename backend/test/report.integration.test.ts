@@ -19,6 +19,8 @@ const clean = async () => {
   await pool.query('DELETE FROM meal_entries WHERE entry_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM day_checks WHERE record_date BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM intake_entries WHERE record_date BETWEEN $1 AND $2', [first, last]);
+  await pool.query('DELETE FROM body_records WHERE record_date BETWEEN $1 AND $2', [first, last]);
+  await pool.query('DELETE FROM goals WHERE effective_from BETWEEN $1 AND $2', [first, last]);
   await pool.query('DELETE FROM symptom_notes WHERE note_date BETWEEN $1 AND $2', [first, last]);
 };
 
@@ -113,7 +115,11 @@ type Report = {
     date: string;
     calories: number | null;
     drank: boolean | null;
+    dietLevel: string | null;
+    sleepLevel: string | null;
+    weightKg: number | null;
   }[];
+  calorieGoal: number | null;
   sleepAfterDrinking: { afterDrinking: Night; afterNoDrinking: Night };
   sleepAfterCaffeine: Record<'none' | 'low' | 'high', Night>;
   conditionAfter: Record<'shortSleep' | 'drinking' | 'muchSugar', Split>;
@@ -162,6 +168,9 @@ test('averages are over the days with a record, not over the whole period', { sk
   await habit('1979-04-05', null, 2);
   await check('1979-04-02', 'kept', null);
   await check('1979-04-03', 'overate', 'good');
+  await pool.query(
+    "INSERT INTO body_records (record_date, weight_kg) VALUES ('1979-04-03', 70.25)",
+  );
   // A memo alone answers neither check.
   await pool.query("INSERT INTO day_checks (record_date, memo) VALUES ('1979-04-06', 'x')");
 
@@ -174,15 +183,53 @@ test('averages are over the days with a record, not over the whole period', { sk
     assert.deepEqual(week.sleepGood, { days: 3, yes: 2, normal: 0, short: 1 });
 
     const { days } = await report(call, 'week', '1979-04-05');
+    const none = {
+      drank: null,
+      dietLevel: null,
+      sleepLevel: null,
+      weightKg: null,
+    };
     assert.deepEqual(days.slice(0, 4), [
-      { date: '1979-04-02', calories: 1000, drank: true },
-      { date: '1979-04-03', calories: null, drank: false },
-      { date: '1979-04-04', calories: 1500, drank: null },
+      {
+        ...none,
+        date: '1979-04-02',
+        calories: 1000,
+        drank: true,
+        dietLevel: 'kept',
+        sleepLevel: 'good',
+      },
+      {
+        ...none,
+        date: '1979-04-03',
+        calories: null,
+        drank: false,
+        dietLevel: 'overate',
+        sleepLevel: 'good',
+        weightKg: 70.25,
+      },
+      { ...none, date: '1979-04-04', calories: 1500, sleepLevel: 'short' },
       // Unknown calories leave the day's total unknown, not 300.
-      { date: '1979-04-05', calories: null, drank: true },
+      { ...none, date: '1979-04-05', calories: null, drank: true },
     ]);
   });
 });
+
+test(
+  'the report carries the calorie goal in force on the last day of the period',
+  { skip },
+  async (t) => {
+    t.after(clean);
+    await pool.query(
+      `INSERT INTO goals (item, effective_from, target) VALUES
+       ('calories', '1979-03-01', 1800), ('calories', '1979-04-04', 1600)`,
+    );
+    await withApi(pool, async (call) => {
+      assert.equal((await report(call, 'week', '1979-03-07')).calorieGoal, 1800);
+      assert.equal((await report(call, 'week', '1979-04-05')).calorieGoal, 1600);
+      assert.equal((await report(call, 'week', '1979-02-01')).calorieGoal, null);
+    });
+  },
+);
 
 test(
   'weeks and months end on Seoul calendar days, and the previous period sits right before',

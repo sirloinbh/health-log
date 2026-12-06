@@ -119,6 +119,9 @@ type DayRow = {
   date: string;
   calories: number | null;
   drank: boolean | null;
+  dietLevel: string | null;
+  sleepLevel: string | null;
+  weightKg: number | null;
 };
 
 // One row per calendar day of the span, so a day without a record is a gap, never a zero.
@@ -126,10 +129,12 @@ const readDays = async (db: Db, span: Span) => {
   const { rows } = await db.query<DayRow>(
     `SELECT d.date::text AS date,
        CASE WHEN m.complete THEN m.calories END AS calories,
-       h.drank AS drank
+       h.drank AS drank, h.diet_level AS "dietLevel", h.sleep_level AS "sleepLevel",
+       b.weight_kg AS "weightKg"
      FROM unnest($1::date[]) AS d(date)
      LEFT JOIN (${mealDaysSql('$2', '$3')}) m ON m.entry_date = d.date
      LEFT JOIN day_checks h ON h.record_date = d.date
+     LEFT JOIN body_records b ON b.record_date = d.date
      ORDER BY d.date`,
     [datesIn(span), span.from, span.to],
   );
@@ -284,6 +289,16 @@ const readSymptoms = async (db: Db, span: Span) => {
   };
 };
 
+// The calorie goal in force on the last day of the span: a goal applies from its start date until the next one.
+const readCalorieGoal = async (db: Db, span: Span) => {
+  const { rows } = await db.query<{ target: number }>(
+    `SELECT target FROM goals WHERE item = 'calories' AND effective_from <= $1
+     ORDER BY effective_from DESC LIMIT 1`,
+    [span.to],
+  );
+  return rows[0]?.target ?? null;
+};
+
 export function reportRouter(pool: Pool) {
   const router = Router();
 
@@ -299,6 +314,7 @@ export function reportRouter(pool: Pool) {
         current: await readSummary(client, current),
         previous: await readSummary(client, previous),
         days: await readDays(client, current),
+        calorieGoal: await readCalorieGoal(client, current),
         sleepAfterDrinking: await readSleepAfterDrinking(client, current),
         sleepAfterCaffeine: await readSleepAfterCaffeine(client, current),
         conditionAfter: await readConditionAfter(client, current),

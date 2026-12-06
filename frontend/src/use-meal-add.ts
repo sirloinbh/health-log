@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import { toast } from './components/ui/sonner';
 import { RequestError } from './lib/api';
-import { apiKey, type ApiRequest, useApiMutation } from './lib/query';
+import { apiKey } from './lib/query';
+import { putAnswer, useApiWrite } from './lib/query-writes';
 import { errorText } from './lib/use-notice';
 import type { MealDay } from './meal-parts';
 import { createRetryKeys } from './retry-key';
-import { asRequest, putAnswer } from './writes';
 
 const pathOf = (date: string) => `/api/meals/${date}`;
 const keyOf = (date: string) => apiKey(pathOf(date));
@@ -18,7 +18,7 @@ const keyOf = (date: string) => apiKey(pathOf(date));
  */
 function useMealWrite(date: string) {
   const client = useQueryClient();
-  return useApiMutation<MealDay, ApiRequest>(asRequest, {
+  return useApiWrite<MealDay>(keyOf(date), {
     onSuccess: (data) => putAnswer(client, keyOf(date), data),
   });
 }

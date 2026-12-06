@@ -44,14 +44,15 @@ const pages = {
 } as const;
 
 // Main menu (LNB) items, in display order.
-// Order (project-standards#1128, health-log#350): day log, the other pages, Dashboard, Settings. The
+// Order (project-standards#1128, health-log#350, #432): day log, Quick entry, Clinic, Dashboard, then Lab results,
+// Level and Settings. The phone's bottom tab bar shows the first four; the rest open from its "More" sheet. The
 // Week and 12-week views are periods of the Dashboard (#384). Quick entry follows the day log by the user's decision on #350.
 const nav: NavItem[] = [
   { to: pages.daily, label: 'Daily record', icon: DayLogIcon },
   { to: pages.quick, label: 'Quick entry', icon: Zap },
   { to: pages.visits, label: 'Clinic', icon: Stethoscope },
-  { to: pages.labs, label: 'Lab results', icon: FlaskConical },
   { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
+  { to: pages.labs, label: 'Lab results', icon: FlaskConical },
   { to: pages.level, label: 'Level', icon: Milestone },
   { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
@@ -165,6 +166,7 @@ function Routed() {
         <AppShell
           appName="Diet, Sleep and Health Log"
           nav={nav}
+          navigation="adaptive"
           actions={<AccountActions />}
           searchContent={searchContent}
         >

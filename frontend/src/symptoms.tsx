@@ -12,7 +12,8 @@ import { toast } from './components/ui/sonner';
 import { Textarea } from './components/ui/textarea';
 import { RequestError } from './lib/api';
 import { DeleteIcon, EditIcon } from './lib/icons';
-import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
+import { apiKey, useApiQuery } from './lib/query';
+import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText } from './lib/use-notice';
 import {
   maxSymptomNote,
@@ -21,7 +22,6 @@ import {
   type SymptomNote,
   symptomsPath,
 } from './symptom-text';
-import { asRequest, putAnswer, useReadAfterWrites } from './writes';
 
 /** One note with its edit form. A failed save keeps the form and the focus, and says why next to the field. */
 function NoteRow({
@@ -124,7 +124,7 @@ export function SymptomsCard({ date }: { date: string }) {
   const ready = useReadAfterWrites(path);
   const query = useApiQuery<SymptomDay>(key, path, { enabled: ready });
   const day = ready ? query.data : undefined;
-  const write = useApiMutation<SymptomDay, ApiRequest>(asRequest, {
+  const write = useApiWrite<SymptomDay>(key, {
     onSuccess: (answer) => putAnswer<SymptomDay>(client, key, answer),
   });
   const busy = write.isPending;

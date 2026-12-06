@@ -4,6 +4,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { App } from './app';
 import type { LabResult } from './lab-text';
 import { preloadPages } from './pages';
+import { mainMenu } from './test/main-menu';
 import { testQueryClient } from './test/query';
 import type { Visit } from './visit-text';
 
@@ -90,7 +91,7 @@ test('the main menu opens the page and each result shows its value, range and st
   serve(() => json({ results: [high, plain], more: false }));
   window.history.replaceState(null, '', '/');
   render(<App />);
-  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  const menu = mainMenu();
   fireEvent.click(within(menu).getByRole('link', { name: 'Lab results' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Lab results' })).toBeInTheDocument();
 

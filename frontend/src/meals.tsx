@@ -12,12 +12,12 @@ import { toast } from './components/ui/sonner';
 import { RequestError } from './lib/api';
 import { AddIcon } from './lib/icons';
 import { useApiQuery } from './lib/query';
+import { useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { EntryRow, JunkSummary, MealDay, NutrientKey, Totals } from './meal-parts';
 import { keyOf, pathOf } from './meal-paths';
 import { useAddItem } from './use-add-item';
 import { useMealAdd } from './use-meal-add';
-import { useReadAfterWrites } from './writes';
 
 /** The text field, the amount and the one-tap suggestions that add an item to the day. */
 function AddItem({

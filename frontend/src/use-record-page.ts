@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import { toast } from './components/ui/sonner';
 import { RequestError } from './lib/api';
-import { type ApiRequest, useApiMutation } from './lib/query';
+import { useApiWrite } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { useReturnFocus } from './return-focus';
-import { asRequest } from './writes';
 
 // The state the medication and lab result pages share: the words about a read, where focus goes after a
 // dialog closes or a card is deleted, and the delete itself (#426).
@@ -20,7 +19,7 @@ export function useRecordPage({
   /** The keys that read again after a save or a delete. */
   invalidate: readonly QueryKey[];
 }) {
-  const remover = useApiMutation<unknown, ApiRequest>(asRequest);
+  const remover = useApiWrite<unknown>(invalidate[0] ?? []);
   const client = useQueryClient();
   // The words about a read the person asked for. A failed read shows over them, hidden while reading
   // again, so the same failure twice is announced again.

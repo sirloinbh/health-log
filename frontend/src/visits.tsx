@@ -13,7 +13,8 @@ import { toast } from './components/ui/sonner';
 import { formatDate, inDailyRange, isValidDate } from './daily-date';
 import { RequestError, requestJson } from './lib/api';
 import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
-import { apiKey, type ApiRequest, useApiMutation } from './lib/query';
+import { apiKey } from './lib/query';
+import { useApiWrite } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { usedValues } from './lib/used-values';
 import { cn } from './lib/utils';
@@ -22,7 +23,6 @@ import { remindersPath } from './reminder-text';
 import { useReturnFocus } from './return-focus';
 import { VisitDialog } from './visit-dialog';
 import { type Visit, visitsPagePath, visitsPath } from './visit-text';
-import { asRequest } from './writes';
 
 function VisitCard({
   visit,
@@ -110,7 +110,7 @@ const listKey = (words: string) => apiKey(visitsPath, 'list', words);
 
 /** `today` is undefined while the server is still being asked, and null if it could not say. */
 export function VisitsPage({ today }: { today: string | null | undefined }) {
-  const remover = useApiMutation<unknown, ApiRequest>(asRequest);
+  const remover = useApiWrite<unknown>(apiKey(visitsPath));
   const [params, setParams] = useSearchParams();
   const client = useQueryClient();
   // The search box, and the words of the search last asked for.

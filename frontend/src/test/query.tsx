@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 
 import { apiKey, createQueryClient } from '../lib/query';
+import { refreshGoalsAfter } from '../lib/query-writes';
 
 /**
  * A query client for screen tests: the shared defaults without retries, so a failure a test serves shows at once.
@@ -32,13 +33,18 @@ export function forgetQueryClient() {
 }
 
 /**
- * Runs a write to `path` through the test's query client, as a card's useApiMutation with `asRequest` does, and
+ * Runs a write to `path` through the test's query client, as a card's useApiWrite does, and
  * resolves or rejects with `answer`. Other screens see it on its way and when it settles.
  */
 export function write(path: string, answer: Promise<unknown> = Promise.resolve({})) {
   current ??= testQueryClient();
+  const client = current;
   return current
     .getMutationCache()
-    .build(current, { mutationFn: () => answer })
+    .build(current, {
+      mutationKey: [path],
+      mutationFn: () => answer,
+      onSuccess: () => refreshGoalsAfter(client, path),
+    })
     .execute({ path, method: 'PUT' });
 }

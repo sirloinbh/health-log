@@ -29,10 +29,10 @@ import {
 } from './goal-text';
 import { goalsKey, goalsPath } from './goals-shared';
 import { RequestError } from './lib/api';
-import { type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
+import { useApiQuery } from './lib/query';
+import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { parseAmount, unreadableAmount } from './number-input';
-import { asRequest, putAnswer, useReadAfterWrites } from './writes';
 
 const badgeVariant = {
   met: 'success',
@@ -63,7 +63,7 @@ function GoalForm({
   const [from, setFrom] = useState(today);
   const client = useQueryClient();
   // The answer is all the goals; it goes into the cache, over any read that left before it.
-  const write = useApiMutation<Goals, ApiRequest>(asRequest, {
+  const write = useApiWrite<Goals>(goalsKey, {
     onSuccess: (goals) => putAnswer(client, goalsKey, goals),
   });
   const saving = write.isPending;
@@ -171,7 +171,7 @@ function GoalHistory({
   goals: Goals;
   onRemoved: (from: string) => void;
 }) {
-  const remover = useApiMutation<unknown, ApiRequest>(asRequest);
+  const remover = useApiWrite<unknown>(goalsKey);
   const changes = goals.history.filter((change) => change.item === item);
   if (changes.length === 0) return null;
 

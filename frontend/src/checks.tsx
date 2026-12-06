@@ -39,9 +39,9 @@ import { toast } from './components/ui/sonner';
 import { Spinner } from './components/ui/spinner';
 import { spanText } from './habit-text';
 import { RequestError } from './lib/api';
-import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
+import { apiKey, useApiQuery } from './lib/query';
+import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
-import { asRequest, putAnswer, useReadAfterWrites } from './writes';
 
 const pathOf = (date: string) => `/api/checks/${date}`;
 const keyOf = (date: string) => apiKey(pathOf(date));
@@ -92,7 +92,7 @@ function CheckForm({
   }));
   const client = useQueryClient();
   // The answer is the whole day with its new rates; it goes into the cache even after the card is gone.
-  const save = useApiMutation<CheckDay, ApiRequest>(asRequest, {
+  const save = useApiWrite<CheckDay>(keyOf(date), {
     onSuccess: (saved) => putAnswer(client, keyOf(date), saved),
   });
   const saving = save.isPending;
@@ -350,7 +350,7 @@ export function ChecksCard({ date }: { date: string }) {
   const [moveFocus, setMoveFocus] = useState(0);
   const heading = useRef<HTMLDivElement>(null);
   const client = useQueryClient();
-  const remover = useApiMutation<unknown, ApiRequest>(asRequest);
+  const remover = useApiWrite<unknown>(keyOf(date));
   // A save from before leaving this day may still be on its way; read after it lands.
   const ready = useReadAfterWrites(pathOf(date));
   const query = useApiQuery<CheckDay>(keyOf(date), pathOf(date), { enabled: ready });

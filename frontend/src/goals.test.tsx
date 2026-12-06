@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { ChecksCard } from './checks';
 import { GoalsCard } from './goals';
 import { GoalsSettings } from './goals-settings';
+import { SymptomsCard } from './symptoms';
 import { answered, nextTask } from './test/answered';
 import { renderWithQuery, write } from './test/query';
 
@@ -721,4 +722,30 @@ test('saving in a real card of the same day judges again', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Slept well' }));
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(goalReads()).toBe(2));
+});
+
+test('saving a meal reads the goals again but not the symptoms', async () => {
+  const urls: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      urls.push(url);
+      const body = url.startsWith('/api/goals') ? dayOf() : { notes: [] };
+      return Promise.resolve(new Response(JSON.stringify(body)));
+    }),
+  );
+  renderWithQuery(
+    <MemoryRouter>
+      <GoalsCard date={date} />
+      <SymptomsCard date={date} />
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(urls).toHaveLength(2));
+  expect(urls).toContain(`/api/goals/days/${date}`);
+  expect(urls).toContain(`/api/symptoms/${date}`);
+
+  await write(`/api/meals/${date}`, Promise.resolve({}));
+  await waitFor(() => expect(urls).toHaveLength(3));
+  await act(nextTask);
+  expect(urls.slice(2)).toEqual([`/api/goals/days/${date}`]);
 });

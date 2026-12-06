@@ -14,11 +14,11 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { earliestDate, latestDate } from './daily-date';
-import { type ApiRequest, useApiMutation } from './lib/query';
+import { apiKey } from './lib/query';
+import { useApiWrite } from './lib/query-writes';
 import { useNotice } from './lib/use-notice';
 import { type Draft, draftOf, readDraft } from './visit-form';
 import { type Visit, visitsPath } from './visit-text';
-import { asRequest } from './writes';
 
 /** Reads a typed value; one per field, so every input shares the same change handler shape. */
 type OnText = (event: { target: { value: string } }) => void;
@@ -142,7 +142,7 @@ export function VisitDialog({
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(visit, date));
   const [saving, setSaving] = useState(false);
-  const write = useApiMutation<unknown, ApiRequest>(asRequest);
+  const write = useApiWrite<unknown>(apiKey(visitsPath));
   const { notice, error, clear } = useNotice();
   const set =
     (key: DraftField): OnText =>

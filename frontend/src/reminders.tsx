@@ -10,7 +10,8 @@ import { formatDate } from './daily-date';
 import { RequestError } from './lib/api';
 import { plural as countText } from './lib/format';
 import { ConfirmIcon } from './lib/icons';
-import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
+import { apiKey, useApiQuery } from './lib/query';
+import { useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { medicationsPath } from './med-text';
 import {
@@ -24,7 +25,6 @@ import {
   whenText,
 } from './reminder-text';
 import { visitsPath } from './visit-text';
-import { asRequest, useReadAfterWrites } from './writes';
 
 const remindersKey = apiKey(remindersPath);
 
@@ -40,7 +40,7 @@ export function RemindersCard() {
   const heading = useRef<HTMLDivElement>(null);
   const live = useRef(true);
   const client = useQueryClient();
-  const marker = useApiMutation<unknown, ApiRequest>(asRequest);
+  const marker = useApiWrite<unknown>(remindersKey);
   // A day changed on the clinic or medicine page may still be on its way (#71).
   const ready = useReadAfterWrites(visitsPath, medicationsPath, remindersPath);
   // Read on every mount: the card is keyed per service day, and the list changes with the day.

@@ -8,10 +8,10 @@ import { SkeletonText } from './components/ui/skeleton';
 import { formatDate } from './daily-date';
 import { AddIcon } from './lib/icons';
 import { apiKey, useApiQuery } from './lib/query';
+import { useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { howText, type Medication, medicationsPath } from './med-text';
 import { type Visit, visitsPagePath, visitsPath } from './visit-text';
-import { useReadAfterWrites } from './writes';
 
 // The daily page gives this a key per date, so nothing here outlives the day it was loaded for.
 // Visits are written on the clinic page; this card shows the day's and links there (#39).

@@ -24,7 +24,12 @@ type Sent = { url: string; method: string; body: unknown; headers: Headers };
 const serve = ({
   items = recent,
   failMeal = false,
-}: { items?: string[]; failMeal?: boolean } = {}) => {
+  foods = [],
+}: {
+  items?: string[];
+  failMeal?: boolean;
+  foods?: { id: number; name: string; brand: string | null }[];
+} = {}) => {
   const sent: Sent[] = [];
   vi.stubGlobal(
     'fetch',
@@ -38,6 +43,7 @@ const serve = ({
       });
       const reply = (body: unknown, status = 200) =>
         Promise.resolve(new Response(JSON.stringify(body), { status }));
+      if (url.startsWith('/api/foods?q=')) return reply({ foods, nextOffset: null });
       if (url === '/api/meals/recent') return reply({ items: items.map((name) => ({ name })) });
       if (url === `/api/meals/${today}` && method === 'POST')
         return failMeal ? reply({ error: 'Server broke' }, 500) : reply(mealDay, 201);
@@ -119,4 +125,27 @@ test('before the server gives today, nothing can be recorded', () => {
   expect(screen.getByText('Checking server…')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Water' })).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'What I ate' })).not.toBeInTheDocument();
+});
+
+test('a stored food that matches what is typed is suggested and added by id', async () => {
+  const sent = serve({ foods: [{ id: 7, name: 'Ramen', brand: 'Nongshim' }] });
+  renderPage();
+  await screen.findByRole('button', { name: 'Add Ramen' });
+  fireEvent.change(screen.getByLabelText('What did you eat?'), { target: { value: 'nong' } });
+  fireEvent.click(await screen.findByRole('option', { name: 'Nongshim Ramen' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(sent.some(({ method }) => method === 'POST')).toBe(true));
+  expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({ foodId: 7, servings: 1 });
+});
+
+test('a name no stored food matches says it is added as typed', async () => {
+  serve();
+  renderPage();
+  await screen.findByRole('button', { name: 'Add Ramen' });
+  fireEvent.change(screen.getByLabelText('What did you eat?'), {
+    target: { value: 'Grandma soup' },
+  });
+  expect(
+    await screen.findByText('No stored food matches. It is added as typed.'),
+  ).toBeInTheDocument();
 });

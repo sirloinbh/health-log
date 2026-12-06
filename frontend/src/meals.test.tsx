@@ -65,6 +65,7 @@ const serve = ({
   day = [{ body: emptyDay }] as Reply[],
   write = [] as Reply[],
   recent = [] as string[],
+  foods = [] as { id: number; name: string; brand: string | null }[],
 } = {}) => {
   const sent: Sent[] = [];
   const reads = [...day];
@@ -89,11 +90,18 @@ const serve = ({
       if (url === '/api/meals/recent') {
         return answer({ body: { items: recent.map((name) => ({ name })) } });
       }
+      if (url.startsWith('/api/foods?q=')) return answer({ body: { foods, nextOffset: null } });
       if (method === 'GET') return answer(reads.length > 1 ? reads.shift() : reads[0]);
       return answer(writes.shift());
     }),
   );
   return sent;
+};
+
+/** Opens the Add food panel (a bottom sheet on a phone, a drawer on a wide screen). */
+const openPanel = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Add food' }));
+  return screen.findByRole('dialog', { name: 'Add food' });
 };
 
 const type = (label: string, value: string) =>
@@ -107,6 +115,7 @@ test('an item is added with just a name, no meal and no calories', async () => {
   renderWithQuery(<MealCard date={date} />);
   expect(await screen.findByText('Nothing recorded yet.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Lunch' })).not.toBeInTheDocument();
+  await openPanel();
   type('What did you eat?', '  Ramen ');
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   expect(await screen.findByText('Ramen')).toBeInTheDocument();
@@ -116,8 +125,11 @@ test('an item is added with just a name, no meal and no calories', async () => {
   // Sent with a key, so a retry after no answer is not recorded twice (#196).
   expect(add.headers.get('Idempotency-Key')).toBeTruthy();
   expect(success).toHaveBeenCalledWith('Recorded');
-  // The field is empty again and ready for the next item.
+  // The panel closes, and opens again empty for the next item.
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await openPanel();
   expect(screen.getByLabelText('What did you eat?')).toHaveValue('');
+  expect(screen.getByLabelText('Amount')).toHaveValue('1');
   success.mockRestore();
 });
 
@@ -125,6 +137,7 @@ test('pressing Enter in the field adds the item', async () => {
   const sent = serve({ write: [{ status: 201, body: oneEntry }] });
   renderWithQuery(<MealCard date={date} />);
   await screen.findByText('Nothing recorded yet.');
+  await openPanel();
   type('What did you eat?', 'Ramen');
   fireEvent.submit(screen.getByLabelText('What did you eat?').closest('form')!);
   await waitFor(() => expect(posts(sent)).toHaveLength(1));
@@ -134,6 +147,7 @@ test('the amount and the junk food mark are sent when set', async () => {
   const sent = serve({ write: [{ status: 201, body: oneEntry }] });
   renderWithQuery(<MealCard date={date} />);
   await screen.findByText('Nothing recorded yet.');
+  await openPanel();
   type('What did you eat?', 'Pizza');
   type('Amount', '2.5');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Junk food' }));
@@ -146,6 +160,7 @@ test('an empty name or a bad amount explains itself and sends nothing', async ()
   const sent = serve();
   renderWithQuery(<MealCard date={date} />);
   await screen.findByText('Nothing recorded yet.');
+  await openPanel();
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   expect(await findLive('alert')).toHaveTextContent('Enter what you ate');
   type('What did you eat?', 'Ramen');
@@ -165,6 +180,7 @@ test('the server refusing an item shows why and keeps what was typed', async () 
   serve({ write: [{ status: 400, body: { error: 'Enter a food name' } }] });
   renderWithQuery(<MealCard date={date} />);
   await screen.findByText('Nothing recorded yet.');
+  await openPanel();
   type('What did you eat?', 'Ramen');
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   expect(await findLive('alert')).toHaveTextContent('Enter a food name');
@@ -264,7 +280,7 @@ test('adding that succeeds after leaving the day still says so', async () => {
   });
   vi.stubGlobal('fetch', inner);
   const { unmount } = renderWithQuery(<MealCard date={date} />);
-  await screen.findByLabelText('What did you eat?');
+  await openPanel();
   type('What did you eat?', 'Ramen');
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   unmount();
@@ -382,4 +398,62 @@ test('a number that cannot be read is explained and nothing is sent', async () =
   fireEvent.click(within(form).getByRole('button', { name: 'Save numbers' }));
   expect(await findLive('alert')).toHaveTextContent('Fat: enter digits only');
   expect(sent.some(({ method }) => method === 'PATCH')).toBe(false);
+});
+
+test('the Add food panel offers recent foods when the box is empty, and a tap fills the box', async () => {
+  serve({ recent: ['Ramen', 'Chicken'] });
+  renderWithQuery(<MealCard date={date} />);
+  const panel = await openPanel();
+  const list = within(panel).getByRole('list', { name: 'Recent foods' });
+  fireEvent.click(within(list).getByRole('button', { name: 'Chicken' }));
+  expect(screen.getByLabelText('What did you eat?')).toHaveValue('Chicken');
+  // Typed text takes the place of the recent list.
+  expect(within(panel).queryByRole('list', { name: 'Recent foods' })).not.toBeInTheDocument();
+});
+
+test('stored foods that match what is typed are suggested and added by id', async () => {
+  const sent = serve({
+    write: [{ status: 201, body: oneEntry }],
+    foods: [{ id: 7, name: 'Ramen', brand: 'Nongshim' }],
+  });
+  renderWithQuery(<MealCard date={date} />);
+  await openPanel();
+  type('What did you eat?', 'nong');
+  const option = await screen.findByRole('option', { name: 'Nongshim Ramen' });
+  fireEvent.click(option);
+  expect(screen.getByLabelText('What did you eat?')).toHaveValue('Nongshim Ramen');
+  // The stored food brings its own junk mark.
+  expect(screen.getByRole('checkbox', { name: /Junk food/ })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(posts(sent)).toHaveLength(1));
+  expect(posts(sent)[0].body).toEqual({ foodId: 7, servings: 1 });
+});
+
+test('a name no stored food matches says it is added as typed, and is sent as a name', async () => {
+  const sent = serve({ write: [{ status: 201, body: oneEntry }] });
+  renderWithQuery(<MealCard date={date} />);
+  await openPanel();
+  type('What did you eat?', 'Grandma soup');
+  expect(
+    await screen.findByText('No stored food matches. It is added as typed.'),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(posts(sent)).toHaveLength(1));
+  expect(posts(sent)[0].body).toEqual({ name: 'Grandma soup', servings: 1 });
+});
+
+test('the servings stepper moves by half a serving and stops at the lowest', async () => {
+  serve();
+  renderWithQuery(<MealCard date={date} />);
+  await openPanel();
+  const amount = screen.getByLabelText('Amount');
+  fireEvent.click(screen.getByRole('button', { name: 'Increase amount' }));
+  expect(amount).toHaveValue('1.5');
+  fireEvent.click(screen.getByRole('button', { name: 'Decrease amount' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Decrease amount' }));
+  expect(amount).toHaveValue('0.5');
+  expect(screen.getByRole('button', { name: 'Decrease amount' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 });

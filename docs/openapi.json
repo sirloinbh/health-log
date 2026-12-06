@@ -1482,6 +1482,43 @@
         }
       }
     },
+    "/api/backup": {
+      "get": {
+        "summary": "Download one JSON backup of every table: { app, schemaVersion, exportedAt, tables }, each table a list of rows",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/body": {
       "get": {
         "summary": "List body records from `from` to `to` (YYYY-MM-DD, at most 366 days)",
@@ -2991,6 +3028,73 @@
         }
       }
     },
+    "/api/backup/restore": {
+      "post": {
+        "summary": "Replace every table with the rows of a backup file, in one transaction; a file that is not valid, or from another schema version, changes nothing. Answers { tables } with the row count of each table",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupRestore"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRestoreResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/level/links": {
       "post": {
         "summary": "Link a level to a level of this or another app → 201",
@@ -3773,6 +3877,63 @@
             ]
           }
         }
+      },
+      "BackupRestore": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "const": "health-log"
+          },
+          "schemaVersion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exportedAt": {
+            "type": "string"
+          },
+          "tables": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "required": [
+          "app",
+          "schemaVersion",
+          "tables"
+        ]
+      },
+      "BackupRestoreResult": {
+        "type": "object",
+        "properties": {
+          "tables": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "tables"
+        ],
+        "additionalProperties": false
       },
       "Food": {
         "type": "object",

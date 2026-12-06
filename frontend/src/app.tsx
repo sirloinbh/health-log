@@ -16,6 +16,7 @@ import { DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { apiKey, createQueryClient } from './lib/query';
 import { medicationsPagePath } from './med-text';
 import {
+  BackupCard,
   ClinicPage,
   ExportCard,
   GoalsSettings,
@@ -207,6 +208,7 @@ function Routed() {
                   <Page title="Settings" health={health}>
                     <GoalsSettings />
                     <ExportCard />
+                    <BackupCard />
                   </Page>
                 }
               />

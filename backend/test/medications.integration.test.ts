@@ -194,8 +194,8 @@ test(
     await withApi(pool, async (call) => {
       const addVisit = async (date: string) =>
         Number(
-          (await call('/api/visits', { method: 'POST', body: { date, clinic: `${tag}의원` } })).data
-            ['id'],
+          (await call('/api/visits', { method: 'POST', body: { date, clinic: `${tag}의원` } }))
+            .data['id'],
         );
       const firstVisit = await addVisit('1985-10-01');
       const secondVisit = await addVisit('1985-10-02');

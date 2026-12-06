@@ -21,7 +21,9 @@ type Layer = {
 function registeredRoutes(app: express.Express) {
   const mounts = [
     ...new Set(
-      Object.keys(operations).map((route) => (route.split(' ')[1] ?? '').split('/').slice(0, 3).join('/')),
+      Object.keys(operations).map((route) =>
+        (route.split(' ')[1] ?? '').split('/').slice(0, 3).join('/'),
+      ),
     ),
   ];
   const walk = (stack: Layer[], prefix: string): string[] =>

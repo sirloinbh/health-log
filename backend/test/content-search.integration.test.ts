@@ -44,7 +44,9 @@ test(
       `${marker} breakfast`,
     ]);
     await withApi(pool, async (call) => {
-      const found = (await call(`/api/search?q=${marker.toUpperCase()}`)).data['results'] as Result[];
+      const found = (await call(`/api/search?q=${marker.toUpperCase()}`)).data[
+        'results'
+      ] as Result[];
       assert.deepEqual(found.map((r) => r.href).sort(), ['/labs', '/visits']);
       const lab = found.find((r) => r.href === '/labs')!;
       assert.equal(lab.title, `${marker} cholesterol`);

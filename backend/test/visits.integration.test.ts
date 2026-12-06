@@ -137,8 +137,9 @@ test(
     await withApi(pool, async (call) => {
       const underscore = await create(call, { date: '1985-07-20', clinic: `${tag}A_B의원` });
       await create(call, { date: '1985-07-21', clinic: `${tag}AXB의원` });
-      const found = (await call(`/api/visits?q=${encodeURIComponent(`${tag}A_B`)}`)).data
-        ['visits'] as Visit[];
+      const found = (await call(`/api/visits?q=${encodeURIComponent(`${tag}A_B`)}`)).data[
+        'visits'
+      ] as Visit[];
       assert.deepEqual(
         found.map((visit) => visit.id),
         [underscore.id],

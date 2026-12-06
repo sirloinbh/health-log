@@ -1,5 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { dietText } from './check-text';
@@ -22,8 +21,8 @@ import {
 import { StatusBadge } from './goals-settings';
 import { dayKey, goalsPath } from './goals-shared';
 import { useApiQuery } from './lib/query';
+import { useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue } from './lib/use-notice';
-import { onWriteSettled, useReadAfterWrites } from './writes';
 
 const groups: {
   title: string;
@@ -73,12 +72,7 @@ const judgedPaths = (date: string) => {
   return [`/api/meals/${date}`, `/api/checks/${date}`, ...week, goalsPath];
 };
 
-// A write under a path that starts with one of these, as useReadAfterWrites matches them.
-const judges = (date: string, path: string) =>
-  judgedPaths(date).some((prefix) => path.startsWith(prefix));
-
 export function GoalsCard({ date }: { date: string }) {
-  const client = useQueryClient();
   // Only a read the person asked for says so. Saving each meal would otherwise have a screen reader
   // announce "Re-judging" from this card while they work in another one.
   const [asked, setAsked] = useState(false);
@@ -98,15 +92,6 @@ export function GoalsCard({ date }: { date: string }) {
       : undefined;
   // A newer read replaces one still on its way, so a late answer from before a save is not shown.
   const load = () => query.refetch();
-
-  // A save in another card of this day, or of this week's alcohol checks, changes what this judges.
-  useEffect(
-    () =>
-      onWriteSettled(client, (path) => {
-        if (judges(date, path)) void client.invalidateQueries({ queryKey: dayKey(date) });
-      }),
-    [client, date],
-  );
 
   const byItem = new Map(day?.items.map((entry) => [entry.item, entry]));
   const noGoal = day ? day.items.every((entry) => entry.goal === null) : false;

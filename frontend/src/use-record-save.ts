@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from 'react';
 
-import { type ApiRequest, useApiMutation } from './lib/query';
+import { apiKey } from './lib/query';
+import { useApiWrite } from './lib/query-writes';
 import { useNotice } from './lib/use-notice';
-import { asRequest } from './writes';
 
 /**
  * Saves one record from a dialog form. `read` returns the request body or the first reason it cannot be
@@ -21,7 +21,7 @@ export function useRecordSave({
   onSaved: () => void;
 }) {
   const [saving, setSaving] = useState(false);
-  const write = useApiMutation<unknown, ApiRequest>(asRequest);
+  const write = useApiWrite<unknown>(apiKey(path));
   const { notice, error, clear } = useNotice();
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {

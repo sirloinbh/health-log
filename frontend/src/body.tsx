@@ -30,10 +30,10 @@ import { SkeletonText } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Spinner } from './components/ui/spinner';
 import { RequestError } from './lib/api';
-import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
+import { apiKey, useApiQuery } from './lib/query';
+import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { hasTwoDecimalsAtMost, parseAmount, unreadableAmount } from './number-input';
-import { asRequest, putAnswer, useReadAfterWrites } from './writes';
 
 const pathOf = (date: string) => `/api/body/${date}`;
 const keyOf = (date: string) => apiKey(pathOf(date));
@@ -58,7 +58,7 @@ const refreshHistory = (client: QueryClient) =>
  */
 function useBodyWrite(date: string, recordAfter: (data: unknown) => BodyRecord | null) {
   const client = useQueryClient();
-  return useApiMutation<unknown, ApiRequest>(asRequest, {
+  return useApiWrite<unknown>(keyOf(date), {
     onSuccess: (data) => {
       putAnswer<BodyDay>(client, keyOf(date), { record: recordAfter(data) });
       refreshHistory(client);

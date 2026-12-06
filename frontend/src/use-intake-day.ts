@@ -2,9 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { toast } from './components/ui/sonner';
 import { type IntakeDay, type IntakeKind } from './intake-text';
-import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
+import { apiKey, useApiQuery } from './lib/query';
+import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText } from './lib/use-notice';
-import { asRequest, putAnswer, useReadAfterWrites } from './writes';
 
 const pathOf = (date: string) => `/api/intake/${date}`;
 const keyOf = (date: string) => apiKey(pathOf(date));
@@ -17,7 +17,7 @@ export function useIntakeDay(date: string) {
   const query = useApiQuery<IntakeDay>(keyOf(date), pathOf(date), { enabled: ready });
   const day = ready ? query.data : undefined;
   // Each answer is the day as the server now holds it, and goes straight into the cache, even after the card is gone.
-  const write = useApiMutation<IntakeDay, ApiRequest>(asRequest, {
+  const write = useApiWrite<IntakeDay>(keyOf(date), {
     onSuccess: (answer) => putAnswer<IntakeDay>(client, keyOf(date), answer),
     onError: (error) => toast.error(errorText(error)),
   });

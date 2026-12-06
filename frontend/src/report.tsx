@@ -1,17 +1,18 @@
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BedDouble, Cigarette, Flame, Utensils, Wine } from 'lucide-react';
+import { BedDouble, Cigarette, Flame, Scale, Utensils, Wine } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { periodsOf } from '../../shared/contract';
 import { kcalText } from './calorie-text';
+import { BarChart } from './components/chart/chart';
+import { KpiCard, type Trend } from './components/kpi-card/kpi-card';
+import { Heatmap } from './components/month-calendar/heatmap';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
-import { StatCard } from './components/ui/stat-card';
-import { DailyBars } from './daily-bars';
 import { dailyRangeText, earliestDate, inDailyRange, isValidDate, latestDate } from './daily-date';
 import { type Health, healthText } from './health';
 import { type RequestError, requestJson } from './lib/api';
@@ -34,30 +35,47 @@ import {
   type ReportSummary,
   shareOf,
   shiftPeriod,
+  sleepScore,
   spanLabel,
 } from './report-text';
 import { SymptomNotes } from './symptom-report';
+
+/** Which way a value moved against the period before; a missing side is "no change". */
+const directionOf = (current: number | null, previous: number | null): Trend =>
+  current === null || previous === null || current === previous
+    ? 'flat'
+    : current > previous
+      ? 'up'
+      : 'down';
 
 function Stat({
   label,
   value,
   change,
+  direction,
   sample,
   icon,
+  trend,
+  trendLabel,
 }: {
   label: string;
   value: string;
   change: string | null;
+  direction: Trend;
   sample: string;
   icon: ReactNode;
+  trend?: number[] | undefined;
+  trendLabel?: string | undefined;
 }) {
   return (
-    <StatCard
+    <KpiCard
       label={label}
       value={value}
-      unit=""
       icon={icon}
-      foot={`${sample}${change ? ` · ${change}` : ''}`}
+      change={change ? { text: change, direction } : undefined}
+      trend={trend}
+      trendLabel={trendLabel}
+      foot={sample}
     />
   );
 }
@@ -66,10 +84,12 @@ function Stats({
   current,
   previous,
   period,
+  days,
 }: {
   current: ReportSummary;
   previous: ReportSummary;
   period: Period;
+  days: Report['days'];
 }) {
   const words = periodWords[period];
   const diet = shareOf(current.diet);
@@ -83,6 +103,9 @@ function Stats({
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <Stat
         icon={<Flame className={ICON_SIZE.inline} aria-hidden />}
+        trend={days.flatMap((day) => (day.calories === null ? [] : [day.calories]))}
+        trendLabel={`Calories by recorded day, ${words.name}`}
+        direction={directionOf(current.calories.average, previous.calories.average)}
         label="Average daily calories"
         value={
           current.calories.average === null ? 'No records' : kcalText(current.calories.average)
@@ -103,6 +126,7 @@ function Stats({
       />
       <Stat
         icon={<Wine className={ICON_SIZE.inline} aria-hidden />}
+        direction={directionOf(drinking, shareOf(previousDrinking))}
         label="Days with drinking"
         value={
           drinking === null
@@ -121,6 +145,7 @@ function Stats({
       />
       <Stat
         icon={<Cigarette className={ICON_SIZE.inline} aria-hidden />}
+        direction={directionOf(smoking, shareOf(previousSmoking))}
         label="Days with smoking"
         value={
           smoking === null
@@ -132,6 +157,7 @@ function Stats({
       />
       <Stat
         icon={<Utensils className={ICON_SIZE.inline} aria-hidden />}
+        direction={directionOf(diet, shareOf(previous.diet))}
         label="Diet kept"
         value={diet === null ? 'No records' : `${diet}%`}
         sample={`${plural(current.diet.days, 'day')} checked · ${current.diet.normal} normal · ${current.diet.overate} overate`}
@@ -139,6 +165,9 @@ function Stats({
       />
       <Stat
         icon={<BedDouble className={ICON_SIZE.inline} aria-hidden />}
+        trend={days.flatMap((day) => (day.sleepLevel === null ? [] : [sleepScore[day.sleepLevel]]))}
+        trendLabel={`Sleep check by checked day, ${words.name}`}
+        direction={directionOf(sleepGood, shareOf(previous.sleepGood))}
         label="Slept well"
         value={sleepGood === null ? 'No records' : `${sleepGood}%`}
         sample={`${plural(current.sleepGood.days, 'day')} checked · ${current.sleepGood.normal} normal · ${current.sleepGood.short} slept little`}
@@ -150,7 +179,36 @@ function Stats({
           points,
         )}
       />
+      <WeightStat days={days} period={period} />
     </div>
+  );
+}
+
+/** The latest weight of the period with its change from the first weighed day; no card without a weighing. */
+function WeightStat({ days, period }: { days: Report['days']; period: Period }) {
+  const weights = days.flatMap((day) => (day.weightKg === null ? [] : [day.weightKg]));
+  const first = weights[0];
+  const last = weights.at(-1);
+  if (first === undefined || last === undefined) return null;
+  const delta = Math.round((last - first) * 100) / 100;
+  return (
+    <KpiCard
+      label="Weight"
+      icon={<Scale className={ICON_SIZE.inline} aria-hidden />}
+      value={`${last}`}
+      unit="kg"
+      change={
+        weights.length > 1
+          ? {
+              text: `${delta > 0 ? '+' : ''}${delta} kg since the first weighing this ${periodWords[period].name}`,
+              direction: delta === 0 ? 'flat' : delta > 0 ? 'up' : 'down',
+            }
+          : undefined
+      }
+      trend={weights}
+      trendLabel={`Weight by weighed day, ${periodWords[period].name}`}
+      foot={daysText(weights.length)}
+    />
   );
 }
 
@@ -239,6 +297,41 @@ function SleepAfterCaffeine({ report }: { report: Report }) {
         { label: 'Nights without caffeine', group: none },
       ]}
     />
+  );
+}
+
+const dayLabel = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+
+/**
+ * A calendar heatmap of the sleep checks, for the month and 12 weeks views, so patterns across weeks show. Shade
+ * follows the score (0 not checked, 1 slept little, 2 normal, 3 slept well); the legend below says so in words.
+ */
+function SleepHeatmap({ report }: { report: Report }) {
+  const values = Object.fromEntries(
+    report.days.flatMap((day) =>
+      day.sleepLevel === null ? [] : [[day.date, sleepScore[day.sleepLevel]]],
+    ),
+  );
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle asHeading="h2">Sleep by day</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2">
+        <Heatmap
+          values={values}
+          bands={[1, 2, 3]}
+          from={report.current.from}
+          to={report.current.to}
+          label="Sleep check by day"
+          unit="points"
+          weekStartsOn={1}
+        />
+        <p className="text-caption text-muted-foreground">
+          0 not checked · 1 slept little · 2 normal · 3 slept well
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -505,19 +598,32 @@ export function ReportPage({ health }: { health: Health }) {
           aria-busy={loading || undefined}
           className={`flex flex-col gap-6 transition-opacity ${loading ? 'opacity-50' : ''}`}
         >
-          <Stats current={shown.current} previous={shown.previous} period={shown.period} />
+          <Stats
+            current={shown.current}
+            previous={shown.previous}
+            period={shown.period}
+            days={shown.days}
+          />
           <Card>
             <CardHeader>
               <CardTitle asHeading="h2">Records by day</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <DailyBars
+              <BarChart
                 title="Calories"
-                bars={shown.days.map((day) => ({ date: day.date, value: day.calories }))}
+                valueLabel="Calories"
+                data={shown.days.map((day) => ({ label: dayLabel(day.date), value: day.calories }))}
                 format={kcalText}
+                band={
+                  shown.calorieGoal === null
+                    ? undefined
+                    : { from: 0, to: shown.calorieGoal, label: 'Calorie goal (at most)' }
+                }
+                showTable
               />
             </CardContent>
           </Card>
+          {shown.period === 'week' ? null : <SleepHeatmap report={shown} />}
           <SleepAfterDrinking report={shown} />
           <SleepAfterCaffeine report={shown} />
           <ConditionAfter report={shown} />

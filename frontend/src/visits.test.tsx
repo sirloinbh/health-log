@@ -6,6 +6,7 @@ import { App } from './app';
 import { toast } from './components/ui/sonner';
 import { preloadPages } from './pages';
 import { nextTask } from './test/answered';
+import { at } from './test/at';
 import { mainMenu } from './test/main-menu';
 import { renderWithQuery, testQueryClient, write } from './test/query';
 import { VisitsCard } from './visit-card';
@@ -58,7 +59,7 @@ const writes = (fetchMock: ReturnType<typeof serve>) =>
     ([url, init]) => url.startsWith('/api/visits') && (init?.method ?? 'GET') !== 'GET',
   );
 
-const sentBody = (call: [string, RequestInit | undefined]) =>
+const sentBody = (call: readonly [string, (RequestInit | undefined)?]) =>
   JSON.parse(String(call[1]?.body)) as unknown;
 
 const dialog = () => screen.getByRole('dialog');
@@ -104,9 +105,9 @@ test('a new visit is sent with its reason and treatment, and a blank next appoin
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(await screen.findByRole('heading', { level: 2, name: '가상피부과' })).toBeInTheDocument();
-  const [post] = writes(fetchMock);
+  const post = at(writes(fetchMock), 0);
   expect(post[0]).toBe('/api/visits');
-  expect(sentBody(post as [string, RequestInit])).toEqual({
+  expect(sentBody(post)).toEqual({
     date: '2026-03-15',
     clinic: '가상피부과',
     reason: '가상 기침',
@@ -129,10 +130,10 @@ test('editing starts from the visit and saves to its address', async () => {
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
 
   await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
-  const [put] = writes(fetchMock);
+  const put = at(writes(fetchMock), 0);
   expect(put[0]).toBe('/api/visits/7');
   expect(put[1]?.method).toBe('PUT');
-  expect(sentBody(put as [string, RequestInit])).toMatchObject({ treatment: '가상 관리' });
+  expect(sentBody(put)).toMatchObject({ treatment: '가상 관리' });
 });
 
 // Each rule has its own case in visit-form.test.ts; this checks the dialog shows the reason.
@@ -188,7 +189,7 @@ test('deleting asks first, removes the visit and keeps keyboard focus on the pag
   fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
 
   expect(await screen.findByText('No clinic records')).toBeInTheDocument();
-  expect(writes(fetchMock)[0][0]).toBe('/api/visits/7');
+  expect(at(writes(fetchMock), 0)[0]).toBe('/api/visits/7');
   expect(success).toHaveBeenCalledWith('Deleted');
   await waitFor(() =>
     expect(screen.getByRole('heading', { level: 2, name: 'Visits' })).toHaveFocus(),
@@ -211,8 +212,9 @@ test('saving a visit on the second page keeps both pages shown', async () => {
   const list = manyVisits();
   const fetchMock = serve((url, init) => {
     if (init?.method === 'PUT') {
-      list[20] = { ...list[20], clinic: '가상의원 수정' };
-      return json(list[20]);
+      const edited = { ...at(list, 20), clinic: '가상의원 수정' };
+      list[20] = edited;
+      return json(edited);
     }
     return paged(list)(url);
   });
@@ -242,7 +244,7 @@ test('adding a visit after loading more keeps every loaded visit shown', async (
   serve((url, init) => {
     if (init?.method === 'POST') {
       list.unshift({ ...visit, id: 300, clinic: '가상의원 새' });
-      return json(list[0], 201);
+      return json(at(list, 0), 201);
     }
     return paged(list)(url);
   });
@@ -326,7 +328,7 @@ test('the daily card shows the day’s visits and links to record one on that da
   expect(within(list).getByText('가상피부과')).toBeInTheDocument();
   expect(within(list).getByText('Reason: 가상 기침')).toBeInTheDocument();
   expect(within(list).getByText('Treatment: 가상 레이저')).toBeInTheDocument();
-  expect(fetchMock.mock.calls[0][0]).toBe('/api/visits?date=2026-03-10');
+  expect(at(fetchMock.mock.calls, 0)[0]).toBe('/api/visits?date=2026-03-10');
   expect(screen.getByRole('link', { name: 'Record a clinic visit for this day' })).toHaveAttribute(
     'href',
     '/visits?new=2026-03-10',

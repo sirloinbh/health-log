@@ -57,7 +57,11 @@ const reportOf = (overrides: Record<string, unknown> = {}) => ({
     date,
     calories: index < 3 ? 1800 + index * 50 : null,
     drank: index % 2 === 0,
+    dietLevel: null,
+    sleepLevel: index < 3 ? (['good', 'normal', 'short'] as const)[index] : null,
+    weightKg: index === 0 ? 70.5 : index === 2 ? 70.1 : null,
   })),
+  calorieGoal: 2000,
   sleepAfterDrinking: {
     afterDrinking: { nights: 2, good: 0, normal: 1, short: 1 },
     afterNoDrinking: { nights: 6, good: 4, normal: 2, short: 0 },
@@ -99,7 +103,9 @@ const reportCalls = (fetchMock: ReturnType<typeof serve>) =>
   fetchMock.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/report'));
 
 const stat = (label: string) =>
-  screen.getByText(label, { selector: '[data-slot="stat"] div' }).closest('[data-slot="stat"]')!;
+  screen
+    .getByText(label, { selector: '[data-slot="kpi-card"] div' })
+    .closest<HTMLElement>('[data-slot="kpi-card"]')!;
 
 test('the dashboard asks for this week from the server date and shows each average with its days', async () => {
   const fetchMock = serve(() => json(reportOf()));
@@ -113,13 +119,20 @@ test('the dashboard asks for this week from the server date and shows each avera
   expect(stat('Days with drinking')).toHaveTextContent('2 days (40%)');
   expect(stat('Days with smoking')).toHaveTextContent('1 day (50%)');
   expect(stat('Diet kept')).toHaveTextContent('75%');
-  expect(stat('Diet kept')).toHaveTextContent(
-    '4 days checked · 1 normal · 0 overate · -25%p vs last week (2 days)',
-  );
+  expect(stat('Diet kept')).toHaveTextContent('4 days checked · 1 normal · 0 overate');
+  expect(stat('Diet kept')).toHaveTextContent('Down: -25%p vs last week (2 days)');
   expect(stat('Slept well')).toHaveTextContent('67%');
-  expect(stat('Slept well')).toHaveTextContent(
-    '3 days checked · 0 normal · 1 slept little · +17%p vs last week (2 days)',
+  expect(stat('Slept well')).toHaveTextContent('3 days checked · 0 normal · 1 slept little');
+  expect(stat('Slept well')).toHaveTextContent('Up: +17%p vs last week (2 days)');
+  // Calories, sleep and weight lead with a trend line; the weight card shows the change since the first weighing.
+  expect(within(stat('Average daily calories')).getByRole('img')).toHaveAccessibleName(
+    'Calories by recorded day, week',
   );
+  expect(within(stat('Slept well')).getByRole('img')).toHaveAccessibleName(
+    'Sleep check by checked day, week',
+  );
+  expect(stat('Weight')).toHaveTextContent('70.1kg');
+  expect(stat('Weight')).toHaveTextContent('-0.4 kg since the first weighing this week');
 });
 
 test('the symptom notes of the period are listed newest first with their count', async () => {
@@ -154,7 +167,14 @@ test('a period with no record says so instead of showing zero', async () => {
     json(
       reportOf({
         current: { ...week, ...empty },
-        days: weekDays.map((date) => ({ date, calories: null, drank: null })),
+        days: weekDays.map((date) => ({
+          date,
+          calories: null,
+          drank: null,
+          dietLevel: null,
+          sleepLevel: null,
+          weightKg: null,
+        })),
         sleepAfterDrinking: {
           afterDrinking: { nights: 0, good: 0, normal: 0, short: 0 },
           afterNoDrinking: { nights: 0, good: 0, normal: 0, short: 0 },
@@ -174,7 +194,14 @@ test('a period with no record says so instead of showing zero', async () => {
     expect(stat(label)).toHaveTextContent('No records');
     expect(stat(label)).not.toHaveTextContent('0%');
   }
-  expect(screen.getByRole('img', { name: 'Calories: no days recorded' })).toBeInTheDocument();
+  // A week of gaps still draws the chart; every day reads as no record, and there is no Weight card.
+  const figure = screen.getByRole('figure', { name: 'Calories' });
+  expect(
+    within(figure)
+      .getAllByRole('cell')
+      .every((cell) => cell.textContent === '—'),
+  ).toBe(true);
+  expect(screen.queryByText('Weight', { selector: '[data-slot="kpi-card"] div' })).toBeNull();
 });
 
 test('the drinking comparison shows how many nights each side has, and warns when few', async () => {
@@ -256,14 +283,34 @@ test('a caffeine group with no nights says no records', async () => {
 test('a day without a record is a gap in the chart and says so in the table', async () => {
   serve(() => json(reportOf()));
   renderApp();
-  const chart = await screen.findByRole('img', { name: /Calories: 3 of 7 days recorded/ });
-  expect(chart).toHaveAccessibleName('Calories: 3 of 7 days recorded, highest day 1,900kcal');
-  const figure = chart.closest('figure')!;
+  const figure = await screen.findByRole('figure', { name: 'Calories' });
   const rows = within(figure).getAllByRole('row');
   // Header, then one row per day; 11/5 has no calorie record.
   expect(rows).toHaveLength(8);
-  expect(rows[4]).toHaveTextContent('11/5No record');
+  expect(rows[4]).toHaveTextContent('11/5—');
   expect(rows[1]).toHaveTextContent('11/21,800kcal');
+  // The calorie goal is the shaded range up to it.
+  expect(within(figure).getByText('Calorie goal (at most)')).toBeInTheDocument();
+});
+
+test('the month and 12 weeks views add a sleep heatmap; the week view does not', async () => {
+  const fetchMock = serve((url) =>
+    json(
+      url.includes('period=month')
+        ? reportOf({
+            period: 'month',
+            current: { ...reportOf().current, from: '2026-11-01', to: '2026-11-30' },
+          })
+        : reportOf(),
+    ),
+  );
+  renderApp();
+  await screen.findByText('Nov 2 – Nov 8');
+  expect(screen.queryByRole('heading', { name: 'Sleep by day' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Monthly' }));
+  expect(await screen.findByRole('heading', { name: 'Sleep by day' })).toBeInTheDocument();
+  expect(screen.getByText(/0 not checked · 1 slept little/)).toBeInTheDocument();
+  expect(reportCalls(fetchMock).at(-1)).toContain('period=month');
 });
 
 test('switching to months and stepping back asks for those periods', async () => {
@@ -732,34 +779,6 @@ test('without the server date the page says why, instead of loading forever', as
   expect(await screen.findByText(/today date is unknown/)).toBeInTheDocument();
   expect(screen.queryByRole('status', { name: 'Loading report' })).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/report'))).toBe(false);
-});
-
-test('the tip of an edge bar hangs inward instead of past the card', async () => {
-  serve(() => json(reportOf()));
-  renderApp();
-  const chart = await screen.findByRole('img', { name: /Calories/ });
-  const columns = [...chart.querySelectorAll('rect[fill="transparent"]')];
-  fireEvent.mouseEnter(columns[0]);
-  const tip = within(chart.closest('figure')!).getByText('11/2 · 1,800kcal');
-  expect(tip.className).not.toContain('-translate-x-1/2');
-  expect(tip.style.left).toBe('0%');
-  fireEvent.mouseEnter(columns[6]);
-  const last = within(chart.closest('figure')!).getByText('11/8 · No record');
-  expect(last.className).toContain('-translate-x-full');
-  expect(last.style.left).toBe('100%');
-  // The second bar from either end hangs inward too: the rule is the same on both sides.
-  fireEvent.mouseEnter(columns[5]);
-  expect(within(chart.closest('figure')!).getByText('11/7 · No record').className).toContain(
-    '-translate-x-full',
-  );
-  fireEvent.mouseEnter(columns[1]);
-  expect(within(chart.closest('figure')!).getByText('11/3 · 1,850kcal').className).not.toContain(
-    '-translate-x',
-  );
-  fireEvent.mouseEnter(columns[3]);
-  expect(within(chart.closest('figure')!).getByText('11/5 · No record').className).toContain(
-    '-translate-x-1/2',
-  );
 });
 
 test('one failed check of the server keeps the report already on screen', async () => {

@@ -18,6 +18,9 @@ type ReportDay = {
   date: string;
   calories: number | null;
   drank: boolean | null;
+  dietLevel: 'kept' | 'normal' | 'overate' | null;
+  sleepLevel: 'good' | 'normal' | 'short' | null;
+  weightKg: number | null;
 };
 type Night = { nights: number; good: number; normal: number; short: number };
 type ConditionScore = { days: number; average: number | null };
@@ -34,11 +37,16 @@ export type Report = {
   current: ReportSummary;
   previous: ReportSummary;
   days: ReportDay[];
+  /** The calorie goal in force on the period's last day, or null. */
+  calorieGoal: number | null;
   sleepAfterDrinking: { afterDrinking: Night; afterNoDrinking: Night };
   sleepAfterCaffeine: Record<'none' | 'low' | 'high', Night>;
   conditionAfter: ConditionAfter;
   symptoms: { count: number; notes: { date: string; note: string }[] };
 };
+
+/** A night's sleep check as a number for charts: slept little 1, normal 2, slept well 3. */
+export const sleepScore = { short: 1, normal: 2, good: 3 } as const;
 
 export type PeriodWords = { name: string; previous: string };
 

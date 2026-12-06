@@ -6,6 +6,7 @@ import { z } from 'zod/v4';
 import { bodyInput } from './body.js';
 import { checkInput } from './checks.js';
 import { contentSearchQuery } from './content-search.js';
+import { daySummary } from './day-summary.js';
 import { exportQuery } from './export.js';
 import { foodInput, searchQuery } from './foods.js';
 import { intakeInput } from './intake.js';
@@ -121,6 +122,14 @@ export const operations: Record<string, Operation> = {
   'DELETE /api/intake/:date/:kind': {
     params: { date: z.iso.date() },
     summary: 'Remove the newest drink of a kind from a day; a count at 0 stays 0',
+    status: [200, 400],
+  },
+
+  'GET /api/day-summary/:date': {
+    params: { date: z.iso.date() },
+    summary:
+      'Which of meals, body, the daily check and sleep a day has, and the days in a row with all four',
+    response: ['DaySummary', daySummary],
     status: [200, 400],
   },
 

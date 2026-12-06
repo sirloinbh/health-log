@@ -8,6 +8,7 @@ import { bodyRouter } from './body.js';
 import { checksRouter } from './checks.js';
 import type { Estimator } from './claude-call.js';
 import { contentSearchRouter } from './content-search.js';
+import { daySummaryRouter } from './day-summary.js';
 import { exportRouter } from './export.js';
 import { foodsRouter } from './foods.js';
 import { goalsRouter } from './goals.js';
@@ -72,6 +73,7 @@ export function createApp(
   app.use('/api/intake', intakeRouter(pool, today));
   app.use('/api/symptoms', symptomsRouter(pool));
   app.use('/api/checks', checksRouter(pool));
+  app.use('/api/day-summary', daySummaryRouter(pool));
   app.use('/api/goals', goalsRouter(pool, today));
   app.use('/api/report', reportRouter(pool));
   app.use('/api/visits', visitsRouter(pool));

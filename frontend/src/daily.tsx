@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 
 import { BodyCard } from './body';
@@ -7,8 +7,10 @@ import { Reveal } from './components/motion/reveal';
 import { addDays } from './components/period-nav/periods';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
+import { cardIds } from './daily-card-ids';
 import { dailyRangeText, formatDate, inDailyRange, isValidDate } from './daily-date';
 import { DailyNav } from './daily-nav';
+import { DaySummaryBlock } from './daily-summary';
 import { useDaySwipe } from './daily-swipe';
 import { GoalsCard } from './goals';
 import { type Health, healthText } from './health';
@@ -18,6 +20,15 @@ import { RemindersCard } from './reminders';
 import { SymptomsCard } from './symptoms';
 import { VisitsCard } from './visit-card';
 import { WorkoutsCard } from './workouts';
+
+// A place the day summary can scroll to and focus; the card inside keeps its own code.
+function CardAnchor({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div id={id} tabIndex={-1} className="scroll-mt-20 outline-none">
+      {children}
+    </div>
+  );
+}
 
 function DailyHeader({ description }: { description?: string }) {
   return (
@@ -91,6 +102,7 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
         <Notice notice={{ kind: 'error', text: health.message }} />
       ) : null}
       <DailyNav date={date} today={today} basePath={basePath} />
+      <DaySummaryBlock key={`summary-${date}`} date={date} />
       {/* An explicit column: an implicit one grows with its content, past the edge of a phone. */}
       <Reveal
         key={date}
@@ -100,10 +112,16 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
       >
         {/* Coming days are counted from the real today, so only today's page shows them (#48). */}
         {lastToday === date ? <RemindersCard key={`reminders-${date}`} /> : null}
-        <MealCard key={`meal-${date}`} date={date} />
-        <BodyCard key={`body-${date}`} date={date} />
+        <CardAnchor id={cardIds.meals}>
+          <MealCard key={`meal-${date}`} date={date} />
+        </CardAnchor>
+        <CardAnchor id={cardIds.body}>
+          <BodyCard key={`body-${date}`} date={date} />
+        </CardAnchor>
         <IntakeCard key={`intake-${date}`} date={date} />
-        <ChecksCard key={`checks-${date}`} date={date} />
+        <CardAnchor id={cardIds.check}>
+          <ChecksCard key={`checks-${date}`} date={date} />
+        </CardAnchor>
         <GoalsCard key={`goals-${date}`} date={date} />
         <SymptomsCard key={`symptoms-${date}`} date={date} />
         <VisitsCard key={`visits-${date}`} date={date} />

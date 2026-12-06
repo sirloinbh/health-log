@@ -81,6 +81,30 @@ test('a chosen test shows its values oldest first with the change, the range and
   );
 });
 
+test('a column heading sorts the results table (#468)', async () => {
+  serve([{ name: '가상콜레스테롤', count: 3, latest: '2026-03-01' }], {
+    가상콜레스테롤: [
+      point(1, '2022-03-01', 180),
+      point(2, '2024-03-01', 190.5),
+      point(3, '2026-03-01', 150),
+    ],
+  });
+  open();
+  await choose('가상콜레스테롤');
+  const table = await screen.findByRole('table', { name: 'Results of 가상콜레스테롤 over time' });
+  fireEvent.click(within(table).getByRole('button', { name: 'Result' }));
+  expect(within(table).getByRole('columnheader', { name: 'Result' })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  );
+  const rows = within(table).getAllByRole('row').slice(1);
+  expect(rows.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual([
+    '150 mg/dL',
+    '180 mg/dL',
+    '190.5 mg/dL',
+  ]);
+});
+
 test('one result says there is no trend yet', async () => {
   serve([{ name: '가상혈당', count: 1, latest: '2026-03-01' }], {
     가상혈당: [point(1, '2026-03-01', 90, { refLow: null, refHigh: null })],

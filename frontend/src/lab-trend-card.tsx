@@ -1,15 +1,7 @@
 import { useState } from 'react';
 
 import { LineChart } from './components/chart/chart';
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './components/table/table';
+import { DataTable } from './components/table/data-table';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Label } from './components/ui/label';
 import { NativeSelect } from './components/ui/native-select';
@@ -73,36 +65,46 @@ function TrendView({ trend }: { trend: Trend }) {
           The shaded band is the latest result&apos;s range. {range}.
         </p>
       ) : null}
-      <div>
-        <Table label={`Results of ${trend.name} over time`}>
-          <TableCaption className="sr-only">Results of {trend.name} over time</TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Date</TableHead>
-              <TableHead scope="col">Result</TableHead>
-              <TableHead scope="col">Change</TableHead>
-              <TableHead scope="col">Range</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.id}>
-                <TableHead scope="row" className="whitespace-nowrap">
-                  {row.date}
-                </TableHead>
-                <TableCell className="whitespace-nowrap">
-                  {row.value}
-                  {row.unit ? ` ${row.unit}` : ''}
-                </TableCell>
-                <TableCell className="whitespace-nowrap">{row.change ?? '—'}</TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {row.status ? statusWord[row.status] : '—'}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <DataTable
+        caption={`Results of ${trend.name} over time`}
+        rows={rows}
+        rowKey={(row) => String(row.id)}
+        filterable={false}
+        columnToggle={false}
+        pageSize={12}
+        columns={[
+          {
+            id: 'date',
+            header: 'Date',
+            value: (row) => row.date,
+            cell: (row) => <span className="whitespace-nowrap">{row.date}</span>,
+          },
+          {
+            id: 'result',
+            header: 'Result',
+            value: (row) => row.value,
+            cell: (row) => (
+              <span className="whitespace-nowrap">
+                {row.value}
+                {row.unit ? ` ${row.unit}` : ''}
+              </span>
+            ),
+          },
+          {
+            id: 'change',
+            header: 'Change',
+            cell: (row) => <span className="whitespace-nowrap">{row.change ?? '—'}</span>,
+          },
+          {
+            id: 'range',
+            header: 'Range',
+            value: (row) => (row.status ? statusWord[row.status] : null),
+            cell: (row) => (
+              <span className="whitespace-nowrap">{row.status ? statusWord[row.status] : '—'}</span>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

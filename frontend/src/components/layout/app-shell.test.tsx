@@ -171,3 +171,59 @@ test('with more than 5 pages the More tab opens the full menu as a sheet', () =>
   const sheet = screen.getByRole('dialog', { name: 'Sample App' });
   expect(within(sheet).getAllByRole('link')).toHaveLength(7);
 });
+
+function renderBottomTabs() {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <AppShell appName="Sample App" nav={nav} navigation="bottom-tabs">
+        <h1>Page</h1>
+      </AppShell>
+    </MemoryRouter>,
+  );
+}
+
+test('bottom-tabs hides the header menu button, keeps the sidebar and mounts no bar of its own', () => {
+  renderBottomTabs();
+  expect(screen.getByRole('button', { name: 'Open menu' })).toHaveClass('hidden');
+  expect(screen.getAllByRole('navigation', { name: 'Main menu' })).toHaveLength(1);
+  expect(screen.getByRole('complementary')).toHaveClass('md:block');
+});
+
+test('a bottom tab bar reserves its room under md in the content column, and the default does not', () => {
+  const column = () => screen.getByRole('main').parentElement;
+  const footer = () => screen.getByRole('contentinfo');
+  renderBottomTabs();
+  expect(column()).toHaveClass('max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))]');
+  expect(footer()).toHaveClass('max-md:pb-4');
+  cleanup();
+  renderAdaptive('/');
+  expect(column()).toHaveClass('max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))]');
+  expect(footer()).toHaveClass('max-md:pb-4');
+  cleanup();
+  renderAt('/');
+  expect(column()).not.toHaveClass('max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))]');
+  expect(footer()).not.toHaveClass('max-md:pb-4');
+});
+
+test('group headings label runs of items in the sidebar and the menu sheet, and a flat list has none (#262)', () => {
+  const grouped: NavItem[] = [
+    { to: '/', label: 'Overview', icon: HomeIcon, group: 'Do' },
+    { to: '/journal', label: 'Journal', icon: DayLogIcon, group: 'Do' },
+    { to: '/plan', label: 'Plan', group: 'Plan' },
+  ];
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <AppShell appName="Sample App" nav={grouped}>
+        <h1>Page</h1>
+      </AppShell>
+    </MemoryRouter>,
+  );
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  expect(within(within(menu).getByRole('group', { name: 'Do' })).getAllByRole('link')).toHaveLength(2);
+  expect(within(within(menu).getByRole('group', { name: 'Plan' })).getByRole('link', { name: 'Plan' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+  expect(within(screen.getByRole('dialog', { name: 'Sample App' })).getByRole('group', { name: 'Do' })).toBeInTheDocument();
+  cleanup();
+  renderAt('/');
+  expect(screen.queryByRole('group')).toBeNull();
+});

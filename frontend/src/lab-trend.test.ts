@@ -9,6 +9,7 @@ import {
   trendRows,
   unitsOf,
 } from './lab-trend';
+import { at } from './test/at';
 
 const point = (id: number, date: string, value: number, overrides: Partial<TrendPoint> = {}) => ({
   id,
@@ -73,7 +74,7 @@ test('the chart data marks out-of-range results and carries the latest range as 
   ]);
   expect(chart.data.map((item) => item.value)).toEqual([100, 250, 150]);
   expect(chart.data.map((item) => item.status)).toEqual([undefined, 'destructive', undefined]);
-  expect(chart.data[1].note).toBe('Above range');
+  expect(at(chart.data, 1).note).toBe('Above range');
   expect(chart.band).toEqual({ from: 0, to: 200, label: 'Latest range' });
   expect(chart.min).toBeLessThan(0);
   expect(chart.max).toBeGreaterThan(250);

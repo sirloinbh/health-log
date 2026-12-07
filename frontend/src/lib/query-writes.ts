@@ -22,12 +22,12 @@ const keyPath = (key: QueryKey | undefined) => (typeof key?.[0] === 'string' ? k
  * Monday-to-Sunday week (sober days), and the goals judge them all. Other writes change no goal result.
  */
 function goalKeysChangedBy(path: string): QueryKey[] {
-  const meals = /^\/api\/meals\/(\d{4}-\d{2}-\d{2})/.exec(path);
-  if (meals) return [apiKey(goalsDays, meals[1])];
-  const check = /^\/api\/checks\/(\d{4}-\d{2}-\d{2})/.exec(path);
+  const meals = /^\/api\/meals\/(\d{4}-\d{2}-\d{2})/.exec(path)?.[1];
+  if (meals) return [apiKey(goalsDays, meals)];
+  const check = /^\/api\/checks\/(\d{4}-\d{2}-\d{2})/.exec(path)?.[1];
   if (check) {
-    const sinceMonday = (new Date(`${check[1]}T00:00:00Z`).getUTCDay() + 6) % 7;
-    return weekDays(addDays(check[1], -sinceMonday)).map((day) => apiKey(goalsDays, day));
+    const sinceMonday = (new Date(`${check}T00:00:00Z`).getUTCDay() + 6) % 7;
+    return weekDays(addDays(check, -sinceMonday)).map((day) => apiKey(goalsDays, day));
   }
   if (path.startsWith('/api/goals')) return [apiKey(goalsDays)];
   return [];

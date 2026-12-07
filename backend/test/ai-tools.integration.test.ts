@@ -6,12 +6,12 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
-import { testDatabaseSkip } from './helpers.js';
+import { at, testDatabaseSkip } from './helpers.js';
 import { listenLocally } from './standard/api.js';
 
 // project-standards#711: shared-ai calls the AI tool with a signed token; each call is checked for
 // its scope and leaves one audit_log row.
-const skip = testDatabaseSkip(process.env.TEST_DATABASE_URL);
+const skip = testDatabaseSkip(process.env['TEST_DATABASE_URL']);
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 // One owner per run, so the audit rows of an earlier run on the same DB do not count.
@@ -24,7 +24,7 @@ function token(scope: string, tool: string, key = privateKey) {
 }
 
 test('AI tools: list_meals with scopes, signatures and audit rows', { skip }, async () => {
-  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
   const toolsPublicKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
   const server = createServer(createApp(pool, { toolsPublicKey }));
   const port = await listenLocally(server);
@@ -89,8 +89,8 @@ test('AI tools: list_meals with scopes, signatures and audit rows', { skip }, as
       };
     };
     assert.equal(result.entries.length, 1);
-    assert.equal(result.entries[0].name, name);
-    assert.equal(result.entries[0].calories, 300);
+    assert.equal(at(result.entries, 0).name, name);
+    assert.equal(at(result.entries, 0).calories, 300);
     assert.equal(result.totals.calories.value, 300);
     assert.equal(
       (await call('list_meals', token('health-log:read', 'list_meals'), { date: '1991-13-45' }))
@@ -122,7 +122,7 @@ test('AI tools: list_meals with scopes, signatures and audit rows', { skip }, as
 });
 
 test('AI tools are off without the shared-ai public key', { skip }, async () => {
-  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
   const server = createServer(createApp(pool));
   const port = await listenLocally(server);
   try {

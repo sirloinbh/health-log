@@ -62,11 +62,11 @@ test('an unreadable reply or a failing call rejects', async () => {
 });
 
 test('without the key the estimator rejects at once', async () => {
-  const saved = process.env.ANTHROPIC_API_KEY;
-  delete process.env.ANTHROPIC_API_KEY;
+  const saved = process.env['ANTHROPIC_API_KEY'];
+  delete process.env['ANTHROPIC_API_KEY'];
   try {
     await assert.rejects(claudeEstimator()('라면'), /ANTHROPIC_API_KEY is not set/);
   } finally {
-    if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
+    if (saved !== undefined) process.env['ANTHROPIC_API_KEY'] = saved;
   }
 });

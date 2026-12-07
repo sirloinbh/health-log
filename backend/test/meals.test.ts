@@ -24,7 +24,7 @@ const rejects = async (target: string, body: object | undefined, message: string
       body,
     });
     assert.equal(status, 400);
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
   assert.equal(queries.length, 0);
 };
@@ -129,7 +129,7 @@ test('the meals API is rate limited', async () => {
       assert.equal((await call(path)).status, 200);
       const limited = await call(path);
       assert.equal(limited.status, 429);
-      assert.match(String(limited.data.error), /Too many requests/);
+      assert.match(String(limited.data['error']), /Too many requests/);
     },
     { requestsPerMinute: 1 },
   );

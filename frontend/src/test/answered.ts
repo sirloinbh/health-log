@@ -1,6 +1,8 @@
 import { act, waitFor } from '@testing-library/react';
 import { expect, vi } from 'vitest';
 
+import { at } from './at';
+
 /**
  * One turn of the task queue: every promise step queued before it runs first. A test that lands a
  * save after it knows that a card which did not wait for the save has already sent its read (#213).
@@ -20,7 +22,7 @@ export async function answered(response: Response) {
   await waitFor(() => expect(read).toHaveBeenCalled());
   await act(async () => {
     // An unreadable body is still an answer the app handled.
-    await (read.mock.results[0].value as Promise<unknown>).catch(() => undefined);
+    await (at(read.mock.results, 0).value as Promise<unknown>).catch(() => undefined);
     await nextTask();
   });
   await act(nextTask);

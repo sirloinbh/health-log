@@ -27,7 +27,7 @@ const rejects = async (body: unknown, message: string) => {
   await withApi(pool, async (call) => {
     const { status, data } = await call(path, { method: 'PUT', body });
     assert.equal(status, 400, JSON.stringify(body));
-    assert.match(String(data.error), new RegExp(message));
+    assert.match(String(data['error']), new RegExp(message));
   });
   assert.equal(queries.length, 0);
 };
@@ -88,11 +88,11 @@ test('a date that does not exist is rejected everywhere', async () => {
       ['GET', '/api/checks/2026-02-30'],
       ['PUT', '/api/checks/2026-13-01'],
       ['DELETE', '/api/checks/today'],
-    ]) {
+    ] as const) {
       const body = method === 'PUT' ? { dietLevel: 'kept' } : undefined;
       const { status, data } = await call(target, { method, body });
       assert.equal(status, 400, target);
-      assert.equal(data.error, 'The date is not valid');
+      assert.equal(data['error'], 'The date is not valid');
     }
   });
   assert.equal(queries.length, 0);
@@ -102,6 +102,6 @@ test('deleting a day with no check answers 404', async () => {
   await withApi(recording().pool, async (call) => {
     const { status, data } = await call(path, { method: 'DELETE' });
     assert.equal(status, 404);
-    assert.equal(data.error, 'Daily check not found');
+    assert.equal(data['error'], 'Daily check not found');
   });
 });

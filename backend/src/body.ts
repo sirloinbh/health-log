@@ -79,8 +79,8 @@ export function bodyRouter(pool: Pool) {
   const router = Router();
 
   router.get('/', async (req, res) => {
-    const from = parseDate(req.query.from);
-    const to = parseDate(req.query.to);
+    const from = parseDate(req.query['from']);
+    const to = parseDate(req.query['to']);
     if (from > to) throw new HttpError(400, 'The start date cannot be after the end date');
     if (daysBetween(from, to) >= maxRangeDays) {
       throw new HttpError(400, `The date range must be ${maxRangeDays} days or fewer`);

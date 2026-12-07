@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 let pool: Pool;

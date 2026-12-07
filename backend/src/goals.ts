@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 import { periodsOf } from './contract.js';
 import { isRealDate, parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
+import { oneRow } from './rows.js';
 import { HttpError } from './standard/http.js';
 
 const goalItems = ['calories', 'protein', 'sober_days'] as const;
@@ -138,25 +139,29 @@ const readDay = async (db: Db, date: string) => {
   // The week's goal is the one in force on its last day, so a whole week answers to one number.
   const goals = await goalsOn(db, date, week.to);
   // Rounded per entry like the meal list, so the total here is the total shown there.
-  const meals = (
-    await db.query<MealSums>(
-      `SELECT count(*) AS entries,
+  const meals = oneRow(
+    (
+      await db.query<MealSums>(
+        `SELECT count(*) AS entries,
          sum(round(calories * servings, 2)) AS calories,
          count(*) FILTER (WHERE calories IS NULL) AS "caloriesMissing",
          sum(round(protein * servings, 2)) AS protein,
          count(*) FILTER (WHERE protein IS NULL) AS "proteinMissing"
        FROM meal_entries WHERE entry_date = $1`,
-      [date],
-    )
-  ).rows[0];
+        [date],
+      )
+    ).rows,
+  );
   // A sober day is one checked "no alcohol"; an unchecked day is neither sober nor a drinking day (#372).
-  const habits = (
-    await db.query<Week>(
-      `SELECT count(drank) AS "recordedDays", count(*) FILTER (WHERE NOT drank) AS "soberDays"
+  const habits = oneRow(
+    (
+      await db.query<Week>(
+        `SELECT count(drank) AS "recordedDays", count(*) FILTER (WHERE NOT drank) AS "soberDays"
        FROM day_checks WHERE record_date BETWEEN $1 AND $2`,
-      [week.from, week.to],
-    )
-  ).rows[0];
+        [week.from, week.to],
+      )
+    ).rows,
+  );
   const checks = await db.query<{ dietLevel: string | null; sleepLevel: string | null }>(
     `SELECT diet_level AS "dietLevel", sleep_level AS "sleepLevel"
      FROM day_checks WHERE record_date = $1`,

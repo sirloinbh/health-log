@@ -24,7 +24,7 @@ const rejects = async (body: unknown, message: string) => {
   await withApi(pool, async (call) => {
     const { status, data } = await call(path, { method: 'PUT', body });
     assert.equal(status, 400);
-    assert.match(String(data.error), new RegExp(message));
+    assert.match(String(data['error']), new RegExp(message));
   });
   assert.equal(queries.length, 0);
 };
@@ -89,14 +89,14 @@ test('deleting a day without a record answers 404 in Korean', async () => {
   await withApi(pool, async (call) => {
     const { status, data } = await call(path, { method: 'DELETE' });
     assert.equal(status, 404);
-    assert.equal(data.error, 'Body record not found');
+    assert.equal(data['error'], 'Body record not found');
   });
 });
 
 test('a range must be real, in order, and at most 366 days', async () => {
   const { pool, queries } = recording();
   await withApi(pool, async (call) => {
-    const answer = async (query: string) => (await call(`/api/body?${query}`)).data.error;
+    const answer = async (query: string) => (await call(`/api/body?${query}`)).data['error'];
     assert.equal(await answer('to=2026-03-15'), 'The date is not valid');
     assert.equal(await answer('from=2026-02-30&to=2026-03-15'), 'The date is not valid');
     assert.equal(await answer('from=a&from=b&to=2026-03-15'), 'The date is not valid');
@@ -112,7 +112,7 @@ test('a range must be real, in order, and at most 366 days', async () => {
 
     const longest = await call('/api/body?from=2025-03-15&to=2026-03-15');
     assert.equal(longest.status, 200);
-    assert.deepEqual(longest.data.records, []);
+    assert.deepEqual(longest.data['records'], []);
   });
 });
 

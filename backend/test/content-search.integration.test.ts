@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 type Result = { title: string; href: string; kind: string; snippet: string };
@@ -44,19 +44,21 @@ test(
       `${marker} breakfast`,
     ]);
     await withApi(pool, async (call) => {
-      const found = (await call(`/api/search?q=${marker.toUpperCase()}`)).data.results as Result[];
+      const found = (await call(`/api/search?q=${marker.toUpperCase()}`)).data[
+        'results'
+      ] as Result[];
       assert.deepEqual(found.map((r) => r.href).sort(), ['/labs', '/visits']);
       const lab = found.find((r) => r.href === '/labs')!;
       assert.equal(lab.title, `${marker} cholesterol`);
       assert.equal(lab.snippet, 'Lab result · 1990-03-05');
       assert.ok(!JSON.stringify(found).includes('123.4'), 'the measured value is not returned');
-      const both = (await call(`/api/search?q=${marker}%20fasting`)).data.results as Result[];
+      const both = (await call(`/api/search?q=${marker}%20fasting`)).data['results'] as Result[];
       assert.deepEqual(
         both.map((r) => r.href),
         ['/labs'],
       );
       // A literal % after the marker matches nothing; as a wildcard it would match the rows above.
-      assert.deepEqual((await call(`/api/search?q=${marker}%25`)).data.results, []);
+      assert.deepEqual((await call(`/api/search?q=${marker}%25`)).data['results'], []);
     });
   },
 );

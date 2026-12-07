@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import { answered } from './test/answered';
+import { at } from './test/at';
 import { findLive, getLive } from './test/live';
 import { testQueryClient } from './test/query';
 
@@ -376,7 +377,7 @@ test('moving between periods keeps the row and the pressed button focused while 
   expect(previous).toHaveFocus();
   expect(screen.getByText('Nov 2 – Nov 8').closest('[aria-busy]')).toBeNull();
   expect(stat('Average daily calories').closest('[aria-busy="true"]')).not.toBeNull();
-  answers[0]();
+  at(answers, 0)();
   expect(await screen.findByText('Oct 26 – Nov 1')).toBeInTheDocument();
   expect(previous).toHaveFocus();
   expect(document.querySelector('[aria-busy="true"]')).toBeNull();
@@ -387,7 +388,7 @@ test('moving between periods keeps the row and the pressed button focused while 
   await waitFor(() => expect(answers).toHaveLength(2));
   expect(monthly).toHaveFocus();
   expect(screen.getByRole('button', { name: 'Previous month' })).toBeInTheDocument();
-  answers[1]();
+  at(answers, 1)();
   expect(await screen.findByText('Oct 1 – Oct 31')).toBeInTheDocument();
   expect(monthly).toHaveFocus();
 });
@@ -548,7 +549,7 @@ test('a retry for a period already left does not end a newer retry (#128 review)
   const failure = () => json({ error: 'Server error occurred' }, 500);
   renderApp();
   await waitFor(() => expect(answers).toHaveLength(1));
-  answers[0](failure());
+  at(answers, 0)(failure());
   const weekRetry = await screen.findByRole('button', { name: 'Try again' });
   fireEvent.click(weekRetry);
   await waitFor(() => expect(answers).toHaveLength(2));
@@ -556,7 +557,7 @@ test('a retry for a period already left does not end a newer retry (#128 review)
   // Months while the week's retry is on its way: that retry is over, its button is free again.
   fireEvent.click(screen.getByRole('button', { name: 'Monthly' }));
   await waitFor(() => expect(answers).toHaveLength(3));
-  answers[2](failure());
+  at(answers, 2)(failure());
   const monthRetry = await screen.findByRole('button', { name: 'Try again' });
   await waitFor(() => expect(monthRetry).not.toHaveAttribute('aria-disabled'));
   monthRetry.focus();
@@ -565,11 +566,11 @@ test('a retry for a period already left does not end a newer retry (#128 review)
 
   // The week's late answer must not take the month's retry button, and its focus, away.
   const late = json(reportOf());
-  answers[1](late);
+  at(answers, 1)(late);
   await answered(late);
   expect(monthRetry).toBeInTheDocument();
   expect(monthRetry).toHaveFocus();
-  answers[3](failure());
+  at(answers, 3)(failure());
   await waitFor(() => expect(monthRetry).not.toHaveAttribute('aria-disabled'));
   expect(monthRetry).toHaveFocus();
 });
@@ -859,10 +860,10 @@ test('the next-day condition is compared per input, and a side with too few days
   const sleep = screen.getByRole('region', { name: 'Short sleep' });
   const rows = within(sleep).getAllByRole('row');
   // Header, then the two groups with their day counts and the three averages.
-  expect(within(rows[1]).getByText('Slept little')).toBeInTheDocument();
-  expect(within(rows[1]).getByText('(4 days)')).toBeInTheDocument();
+  expect(within(at(rows, 1)).getByText('Slept little')).toBeInTheDocument();
+  expect(within(at(rows, 1)).getByText('(4 days)')).toBeInTheDocument();
   expect(
-    within(rows[1])
+    within(at(rows, 1))
       .getAllByRole('cell')
       .map((cell) => cell.textContent),
   ).toEqual(['2.5', '3.0', '4.5']);

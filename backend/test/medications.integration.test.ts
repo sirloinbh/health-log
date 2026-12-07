@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record, and apart from the other 1985 tests (June to August). Made-up values only.
@@ -128,7 +128,7 @@ test('a medicine linked to a visit stays when that visit is deleted', { skip }, 
       body: { date: '1985-09-20', clinic: `${tag}내과` },
     });
     assert.equal(visit.status, 201);
-    const visitId = Number(visit.data.id);
+    const visitId = Number(visit.data['id']);
     const saved = await create(call, { name: `${tag}처방약`, startOn: '1985-09-20', visitId });
     assert.deepEqual(saved.visit, { id: visitId, date: '1985-09-20', clinic: `${tag}내과` });
 
@@ -150,7 +150,7 @@ test('a visit that does not exist cannot be linked', { skip }, async (t) => {
       body: { name: `${tag}정`, startOn: '1985-09-21', visitId: 999999999 },
     });
     assert.equal(status, 400);
-    assert.equal(data.error, 'The linked clinic visit could not be found');
+    assert.equal(data['error'], 'The linked clinic visit could not be found');
   });
 });
 
@@ -194,8 +194,8 @@ test(
     await withApi(pool, async (call) => {
       const addVisit = async (date: string) =>
         Number(
-          (await call('/api/visits', { method: 'POST', body: { date, clinic: `${tag}의원` } })).data
-            .id,
+          (await call('/api/visits', { method: 'POST', body: { date, clinic: `${tag}의원` } }))
+            .data['id'],
         );
       const firstVisit = await addVisit('1985-10-01');
       const secondVisit = await addVisit('1985-10-02');
@@ -217,7 +217,7 @@ test(
       assert.equal(await linkOf(null), null);
       const unknown = await put(999999999);
       assert.equal(unknown.status, 400);
-      assert.equal(unknown.data.error, 'The linked clinic visit could not be found');
+      assert.equal(unknown.data['error'], 'The linked clinic visit could not be found');
       // The refused change left the record as it was.
       const day = (await call('/api/medications?date=1985-10-03')).data as {
         medications: Medication[];

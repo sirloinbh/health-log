@@ -10,7 +10,7 @@ import { migrate, readMigrations } from '../src/standard/migrations.js';
 import { testDatabaseSkip, withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 const dir = fileURLToPath(new URL('../../database/migrations/', import.meta.url));
 
@@ -159,7 +159,7 @@ test('a backup restored into an empty database reproduces every table', { skip }
   const next = await to.query<{ id: string }>(
     `INSERT INTO meal_combos (name) VALUES ('다음') RETURNING id`,
   );
-  const ids = saved.tables.meal_combos!.map((row) => Number(row.id));
+  const ids = saved.tables['meal_combos']!.map((row) => Number(row['id']));
   assert.ok(Number(next.rows[0]!.id) > Math.max(...ids));
 });
 
@@ -167,8 +167,8 @@ test('GET /api/backup answers the whole backup file', { skip }, async () => {
   await withApi(from, async (call) => {
     const { status, data } = await call('/api/backup');
     assert.equal(status, 200);
-    assert.equal(data.app, 'health-log');
-    assert.ok(Array.isArray((data.tables as Record<string, unknown>).body_records));
+    assert.equal(data['app'], 'health-log');
+    assert.ok(Array.isArray((data['tables'] as Record<string, unknown>)['body_records']));
   });
 });
 
@@ -186,7 +186,7 @@ test('a malformed file is refused with a field message and changes nothing', { s
     { name: 'unknown table', body: withTable('nope', []), message: /tables\.nope: unknown table/ },
     {
       name: 'unknown column',
-      body: withTable('body_records', [{ ...good.tables.body_records![0], bogus: 1 }]),
+      body: withTable('body_records', [{ ...good.tables['body_records']![0], bogus: 1 }]),
       message: /tables\.body_records\.0\.bogus: unknown column/,
     },
     {
@@ -217,7 +217,7 @@ test('a malformed file is refused with a field message and changes nothing', { s
     for (const { name, body, message } of bad) {
       const { status, data } = await call('/api/backup/restore', { method: 'POST', body });
       assert.equal(status, 400, name);
-      assert.match(String(data.error), message, name);
+      assert.match(String(data['error']), message, name);
       expectResponse(operations, 'POST /api/backup/restore', { status, data });
     }
   });
@@ -234,7 +234,7 @@ test('a restore file larger than the usual 256 kb request is accepted', { skip }
     tables: {
       ...good.tables,
       body_records: Array.from({ length: 3000 }, (_, index) => ({
-        ...good.tables.body_records![0],
+        ...good.tables['body_records']![0],
         record_date: new Date(Date.UTC(1900, 0, 1 + index)).toISOString().slice(0, 10),
         memo: 'x'.repeat(100),
       })),

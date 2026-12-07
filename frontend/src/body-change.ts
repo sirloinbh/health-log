@@ -32,7 +32,8 @@ export function changeOver(
     .sort((a, b) => a.date.localeCompare(b.date));
   if (measured.length < 2) return null;
   const first = measured[0];
-  const last = measured[measured.length - 1];
+  const last = measured.at(-1);
+  if (!first || !last) return null;
   // Whole hundredths, so 70.1 - 70 does not show as 0.09999999999999432.
   const amount = (Math.round(last[key]! * 100) - Math.round(first[key]! * 100)) / 100;
   return { amount, from: first.date, to: last.date };

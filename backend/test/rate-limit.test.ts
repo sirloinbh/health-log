@@ -24,7 +24,7 @@ test('requests over the limit get a 429 and never reach the database', async () 
 
       const { status, data } = await call('/api/foods');
       assert.equal(status, 429);
-      assert.equal(data.error, 'Too many requests. Try again in a minute.');
+      assert.equal(data['error'], 'Too many requests. Try again in a minute.');
       assert.equal(queries.length, before);
     },
     { requestsPerMinute: 2 },

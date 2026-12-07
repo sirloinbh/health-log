@@ -28,7 +28,7 @@ test('health counts today in Asia/Seoul when nothing is injected', async (t) => 
     pool(async () => ({ rows: [] })),
     async (call) => {
       const { data } = await call('/api/health');
-      assert.equal(data.today, '2026-10-31');
+      assert.equal(data['today'], '2026-10-31');
     },
   );
 });
@@ -58,7 +58,7 @@ test('unknown API paths return a Korean 404 JSON body', async () => {
     async (call) => {
       const { status, data } = await call('/api/does-not-exist');
       assert.equal(status, 404);
-      assert.equal(data.error, 'API not found');
+      assert.equal(data['error'], 'API not found');
     },
   );
 });

@@ -1,6 +1,6 @@
 // Managed file. Edit it in sirloinbh/project-standards templates/ui/frontend/src/components/layout/
 import type * as React from 'react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { CurrentAppIcon } from '../../lib/apps';
@@ -44,9 +44,9 @@ function NavEntry({ to, label, icon: Icon, end, activePaths, onNavigate }: NavIt
   );
 }
 
-function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: (() => void) | undefined }) {
+function NavItems({ items, onNavigate }: { items: NavItem[]; onNavigate?: (() => void) | undefined }) {
   return (
-    <ul className="flex flex-col gap-1 p-2">
+    <ul className="flex flex-col gap-1">
       {items.map((item) => (
         <li key={item.to}>
           <NavEntry {...item} onNavigate={onNavigate} />
@@ -56,11 +56,53 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: (() => 
   );
 }
 
+// Neighbouring items with the same `group` form one run. An app without groups gets one plain run (the flat list).
+function runsOf(items: NavItem[]): { group: string | undefined; items: NavItem[] }[] {
+  const runs: { group: string | undefined; items: NavItem[] }[] = [];
+  for (const item of items) {
+    const last = runs[runs.length - 1];
+    if (last && last.group === item.group) last.items.push(item);
+    else runs.push({ group: item.group, items: [item] });
+  }
+  return runs;
+}
+
+function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: (() => void) | undefined }) {
+  const runs = runsOf(items);
+  const idPrefix = useId();
+  if (runs.every((run) => run.group === undefined)) {
+    return (
+      <div className="p-2">
+        <NavItems items={items} onNavigate={onNavigate} />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 p-2">
+      {runs.map((run, index) => {
+        const headingId = `${idPrefix}-group-${index}`;
+        return (
+          <div key={`${index}-${run.group ?? ''}`} role={run.group ? 'group' : undefined} aria-labelledby={run.group ? headingId : undefined}>
+            {run.group ? (
+              <p id={headingId} className="px-3 pb-1 text-caption font-medium text-muted-foreground">
+                {run.group}
+              </p>
+            ) : null}
+            <NavItems items={run.items} onNavigate={onNavigate} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function AppShell({
   appName,
   nav,
   pages,
   searchContent,
+  searchHighlight,
+  searchRecentKey,
   navigation = 'sidebar',
   actions,
   footer,
@@ -72,16 +114,25 @@ function AppShell({
   pages?: SearchPage[] | undefined;
   /** The app's own content search for the top bar search; it must stop when `signal` aborts. */
   searchContent?: SearchContent | undefined;
+  /** Mark the query words in the search results (#1486). */
+  searchHighlight?: boolean | undefined;
+  /** localStorage key for the search's recent searches, for example "study-log:search"; not set: none (#1486). */
+  searchRecentKey?: string | undefined;
   /**
    * `sidebar` (default): the sidebar from md, a menu sheet below it. `adaptive`: a bottom tab bar under md (768px), a
    * navigation rail from md up to xl (1280px) and the sidebar from xl; the menu sheet is the bar's "More" tab.
+   * `bottom-tabs`: the app mounts its own fixed bottom tab bar (3.5rem tall) under md. The sidebar stays from md, the
+   * header menu button is hidden under md and the content column leaves room for the bar, so a short page does not
+   * scroll (#1487, #1497).
    */
-  navigation?: 'sidebar' | 'adaptive' | undefined;
+  navigation?: 'sidebar' | 'adaptive' | 'bottom-tabs' | undefined;
   actions?: React.ReactNode | undefined;
   footer?: React.ReactNode | undefined;
   children: React.ReactNode;
 }) {
   const adaptive = navigation === 'adaptive';
+  // Both modes have a fixed bottom tab bar under md: the shell's own (adaptive) or the app's (bottom-tabs).
+  const tabBar = adaptive || navigation === 'bottom-tabs';
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const searchButton = useRef<HTMLButtonElement>(null);
@@ -105,7 +156,7 @@ function AppShell({
         <div className="flex h-14 items-center gap-1 min-[360px]:gap-2 pr-[max(env(safe-area-inset-right),var(--page-x))] pl-[max(env(safe-area-inset-left),var(--page-x))]">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className={adaptive ? 'hidden' : 'md:hidden'} aria-label="Open menu">
+              <Button variant="ghost" size="icon" className={tabBar ? 'hidden' : 'md:hidden'} aria-label="Open menu">
                 <MenuIcon aria-hidden />
               </Button>
             </SheetTrigger>
@@ -140,7 +191,7 @@ function AppShell({
           </div>
         </div>
       </header>
-      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} nav={nav} pages={pages} searchContent={searchContent}
+      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} nav={nav} pages={pages} searchContent={searchContent} highlight={searchHighlight} recentKey={searchRecentKey}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           searchOpener.current?.focus();
@@ -161,7 +212,13 @@ function AppShell({
             </nav>
           </aside>
         )}
-        <div className="flex min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] min-w-0 flex-col">
+        <div
+          className={cn(
+            'flex min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] min-w-0 flex-col',
+            // The room for the bar is padding inside the min height, so a short page is exactly one screen tall.
+            tabBar && 'max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))]',
+          )}
+        >
           <main
             id="main"
             tabIndex={-1}
@@ -172,8 +229,8 @@ function AppShell({
           <footer
             className={cn(
               'border-t px-[max(var(--page-x),env(safe-area-inset-left))] pt-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] text-caption text-muted-foreground',
-              // Room for the fixed bottom tab bar (3.5rem and its border) on a phone.
-              adaptive && 'max-md:pb-[calc(env(safe-area-inset-bottom)+5rem)]',
+              // The bar covers the home indicator, so the footer needs no inset of its own under md.
+              tabBar && 'max-md:pb-4',
             )}
           >
             {footer ?? appName}

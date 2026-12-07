@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
+import { oneRow } from './rows.js';
 
 /** Caffeine drinks, one per cup or can. Water is a daily level in the daily check (#371). */
 const intakeKinds = ['coffee', 'tea', 'energy', 'other_caffeine'] as const;
@@ -59,7 +60,7 @@ export function intakeRouter(pool: Pool, today: () => string) {
         'SELECT count(*) AS count FROM intake_entries WHERE record_date = $1 AND kind = $2',
         [date, kind],
       );
-      if (rows[0].count < maxPerKind) {
+      if (oneRow(rows).count < maxPerKind) {
         await client.query(
           `INSERT INTO intake_entries (record_date, kind, amount, consumed_at)
            VALUES ($1, $2, $3, CASE WHEN $1::date = $4::date THEN now() END)`,

@@ -9,6 +9,7 @@ import { type Db, inTransaction, snapshotRead } from './db.js';
 import { estimateItem, fillFromFood } from './estimate.js';
 import { hasTwoDecimalsAtMost } from './numbers.js';
 import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
+import { oneRow } from './rows.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount } from './text.js';
 
@@ -160,7 +161,7 @@ const junkSql = `SELECT count(*) AS times, count(DISTINCT entry_date) AS days,
 
 const junkOf = async (db: Db, period: { from: string; to: string }) => {
   const { rows } = await db.query<JunkRow>(junkSql, [period.from, period.to]);
-  const { times, days, calories, caloriesMissing } = rows[0];
+  const { times, days, calories, caloriesMissing } = oneRow(rows);
   return {
     ...period,
     times,
@@ -248,7 +249,7 @@ export function mealsRouter(pool: Pool, estimator?: Estimator) {
               typedIn ? 'manual' : estimator ? 'pending' : 'failed',
             ],
           );
-          const id = rows[0].id;
+          const id = oneRow(rows).id;
           if (!typedIn && estimator && !(await fillFromFood(client, id, entry.name!))) {
             waiting = { id, name: entry.name! };
           }

@@ -126,7 +126,7 @@ const get = async (
 ) => {
   const { server, port } = await listenForFetch(createApp(pool, options));
   try {
-    const response = await fetch(`http://127.0.0.1:${port}${path}`, { headers });
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, headers ? { headers } : {});
     return { response, bytes: Buffer.from(await response.arrayBuffer()) };
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));

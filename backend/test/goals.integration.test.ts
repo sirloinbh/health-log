@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // 1981 is used by no other test file. 1981-03-02 and 03-09 are Mondays.
@@ -192,7 +192,7 @@ test('sober days count over the Monday-to-Sunday week', { skip }, async (t) => {
     // A day whose drinking was not checked is not sober.
     await pool.query("INSERT INTO day_checks (record_date, smoked) VALUES ('1981-03-10', false)");
     const next = itemOf(await day(call, '1981-03-10'), 'sober_days');
-    assert.deepEqual([next.actual.recordedDays, next.actual.soberDays], [1, 0]);
+    assert.deepEqual([next.actual['recordedDays'], next.actual['soberDays']], [1, 0]);
   });
 });
 
@@ -222,8 +222,8 @@ test(
         // A start date after today is kept but not current yet.
         const goals = await setGoal(call, 'protein', '1981-10-01', 400);
         assert.equal(goals.today, '1981-09-25');
-        assert.deepEqual(goals.current.protein, { from: '1981-09-20', target: 480 });
-        assert.equal(goals.current.calories, null);
+        assert.deepEqual(goals.current['protein'], { from: '1981-09-20', target: 480 });
+        assert.equal(goals.current['calories'], null);
         assert.deepEqual(
           goals.history
             .filter((goal) => goal.item === 'protein' && goal.from.startsWith('1981'))
@@ -232,7 +232,7 @@ test(
         );
         // Setting the same start date again replaces that change only.
         const replaced = await setGoal(call, 'protein', '1981-09-20', 450);
-        assert.deepEqual(replaced.current.protein, { from: '1981-09-20', target: 450 });
+        assert.deepEqual(replaced.current['protein'], { from: '1981-09-20', target: 450 });
         assert.equal(
           replaced.history.filter((goal) => goal.item === 'protein' && goal.from.startsWith('1981'))
             .length,
@@ -244,7 +244,7 @@ test(
           204,
         );
         const { data } = await call('/api/goals');
-        assert.deepEqual((data as unknown as Goals).current.protein, {
+        assert.deepEqual((data as unknown as Goals).current['protein'], {
           from: '1981-09-01',
           target: 420,
         });
@@ -271,14 +271,14 @@ test('the current sober goal is the one this week is judged by', { skip }, async
       const goals = await setGoal(call, 'sober_days', '1981-03-06', 6);
       assert.deepEqual(goals.week, { from: '1981-03-02', to: '1981-03-08' });
       // A daily goal from Friday is not today's yet; a weekly one already judges this week.
-      assert.deepEqual(goals.current.calories, { from: '1981-03-01', target: 2000 });
-      assert.deepEqual(goals.current.sober_days, { from: '1981-03-06', target: 6 });
+      assert.deepEqual(goals.current['calories'], { from: '1981-03-01', target: 2000 });
+      assert.deepEqual(goals.current['sober_days'], { from: '1981-03-06', target: 6 });
       // The daily page judges today's week by the same number.
       const today = itemOf(await day(call, '1981-03-04'), 'sober_days');
-      assert.deepEqual(today.goal, goals.current.sober_days);
+      assert.deepEqual(today.goal, goals.current['sober_days']);
       // A change from next Monday is still to come.
       const next = await setGoal(call, 'sober_days', '1981-03-09', 7);
-      assert.deepEqual(next.current.sober_days, { from: '1981-03-06', target: 6 });
+      assert.deepEqual(next.current['sober_days'], { from: '1981-03-06', target: 6 });
     },
     { today: () => '1981-03-04' },
   );

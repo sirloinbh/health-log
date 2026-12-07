@@ -16,7 +16,7 @@ const rejects = async (body: unknown, message: string) => {
   await withApi(untouched(), async (call) => {
     const { status, data } = await call('/api/reminders/done', { method: 'POST', body });
     assert.equal(status, 400, JSON.stringify(body));
-    assert.equal(data.error, message);
+    assert.equal(data['error'], message);
   });
 };
 

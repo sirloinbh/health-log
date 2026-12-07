@@ -4,9 +4,9 @@ import { after, before, test } from 'node:test';
 
 import { Pool } from 'pg';
 
-import { testDatabaseSkip, withApi } from './helpers.js';
+import { at, testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 const prefix = 'integration-test-';
@@ -225,20 +225,20 @@ test('Bibigo soups are found by name and keep their label values', { skip }, asy
 
   await withApi(pool, async (call) => {
     const { data } = await call(`/api/foods?q=${encodeURIComponent('갈비탕')}`);
-    const galbitang = (data.foods as Record<string, unknown>[]).find(
-      (food) => food.brand === 'Bibigo',
+    const galbitang = (data['foods'] as Record<string, unknown>[]).find(
+      (food) => food['brand'] === 'Bibigo',
     );
     // "Less than 4 g" on the label is not a value, so carbohydrate stays unknown.
     assert.deepEqual(
       galbitang && {
-        name: galbitang.name,
-        servingSize: galbitang.servingSize,
-        calories: galbitang.calories,
-        carbs: galbitang.carbs,
-        protein: galbitang.protein,
-        fat: galbitang.fat,
-        sodium: galbitang.sodium,
-        isJunk: galbitang.isJunk,
+        name: galbitang['name'],
+        servingSize: galbitang['servingSize'],
+        calories: galbitang['calories'],
+        carbs: galbitang['carbs'],
+        protein: galbitang['protein'],
+        fat: galbitang['fat'],
+        sodium: galbitang['sodium'],
+        isJunk: galbitang['isJunk'],
       },
       {
         name: 'Galbitang (beef rib soup) 400g',
@@ -269,7 +269,7 @@ test('popular foods can be found by the Korean words people search for', { skip 
     };
     for (const [q, name] of Object.entries(expected)) {
       const { data } = await call(`/api/foods?q=${encodeURIComponent(q)}`);
-      const names = (data.foods as { name: string }[]).map((food) => food.name);
+      const names = (data['foods'] as { name: string }[]).map((food) => food.name);
       assert.ok(names.includes(name), `${q}: ${names.join(', ')}`);
     }
   });
@@ -285,7 +285,7 @@ test('seeded serving units are corrected once and a rerun changes nothing', { sk
       [name, brand],
     );
     assert.equal(rows.length, 1, name);
-    return `${Number(rows[0].size)}${rows[0].unit}`;
+    return `${Number(at(rows, 0).size)}${at(rows, 0).unit}`;
   };
   assert.equal(await unitOf('Tangsuyuk (sweet and sour pork)', null), '343g');
   assert.equal(await unitOf('Fried squid', null), '77g');
@@ -302,7 +302,7 @@ test('seeded serving units are corrected once and a rerun changes nothing', { sk
   );
   // No researched row is left with a lowercase 'ml', and all 10 McDonald's drinks are 'mL'.
   assert.deepEqual(
-    { lower: Number(rows[0].lower), mcdonalds: Number(rows[0].mcdonalds) },
+    { lower: Number(at(rows, 0).lower), mcdonalds: Number(at(rows, 0).mcdonalds) },
     { lower: 0, mcdonalds: 10 },
   );
 
@@ -333,7 +333,7 @@ test(
     await withApi(pool, async (call) => {
       for (const q of ['짜장면', '맥도날드 빅맥', '비비고 갈비탕']) {
         const { data } = await call(`/api/foods?q=${encodeURIComponent(q)}`);
-        const foods = data.foods as Record<string, unknown>[];
+        const foods = data['foods'] as Record<string, unknown>[];
         assert.ok(foods.length > 0, q);
         // The alias is searched but never sent, and a result shows no Korean name.
         assert.ok(
@@ -346,7 +346,7 @@ test(
         );
       }
       const { data } = await call(`/api/foods?q=${encodeURIComponent("McDonald's Big Mac")}`);
-      assert.equal((data.foods as unknown[]).length, 1);
+      assert.equal((data['foods'] as unknown[]).length, 1);
     });
 
     const migration = readFileSync(
@@ -410,12 +410,12 @@ test('an unknown nutrient stays "no value" and a known zero stays zero', { skip 
       body: { ...base, name: `${prefix}unknown`, calories: 0 },
     });
     assert.equal(status, 201);
-    assert.equal(data.calories, 0);
-    assert.equal(data.sodium, null);
+    assert.equal(data['calories'], 0);
+    assert.equal(data['sodium'], null);
 
     const { rows } = await pool.query<{ calories: string; sodium: string | null }>(
       'SELECT calories, sodium FROM foods WHERE id = $1',
-      [data.id],
+      [data['id']],
     );
     assert.equal(Number(rows[0]!.calories), 0);
     assert.equal(rows[0]!.sodium, null);
@@ -429,7 +429,7 @@ test('the same name and brand conflict, while another brand does not', { skip },
 
     const again = await call('/api/foods', { method: 'POST', body: food });
     assert.equal(again.status, 409);
-    assert.equal(again.data.error, 'This item already exists');
+    assert.equal(again.data['error'], 'This item already exists');
 
     const other = await call('/api/foods', { method: 'POST', body: { ...food, brand: 'B' } });
     assert.equal(other.status, 201);
@@ -448,7 +448,7 @@ test('search matches name and brand and treats % as a character', { skip }, asyn
 
     const names = async (q: string) => {
       const { data } = await call(`/api/foods?q=${encodeURIComponent(q)}`);
-      return (data.foods as { name: string }[]).map((food) => food.name);
+      return (data['foods'] as { name: string }[]).map((food) => food.name);
     };
     assert.deepEqual(await names(`${prefix}search-100%`), [`${prefix}search-100%-grain`]);
     assert.deepEqual(await names(`${prefix}search-%-grain`), []);
@@ -470,7 +470,7 @@ test('search finds a food by the brand and name as the screen shows them', { ski
 
     const names = async (q: string) => {
       const { data } = await call(`/api/foods?q=${encodeURIComponent(q)}`);
-      return (data.foods as { name: string }[]).map((food) => food.name);
+      return (data['foods'] as { name: string }[]).map((food) => food.name);
     };
     const shown = `${prefix}shown-brand ${prefix}shown-bulgogi`;
     assert.deepEqual(await names(shown), [`${prefix}shown-bulgogi`]);
@@ -493,10 +493,10 @@ test('editing replaces the food and returns numbers, not strings', { skip }, asy
       method: 'POST',
       body: { ...base, name: `${prefix}edit`, calories: 100.5 },
     });
-    assert.equal(created.data.calories, 100.5);
-    assert.equal(created.data.servingSize, 100);
+    assert.equal(created.data['calories'], 100.5);
+    assert.equal(created.data['servingSize'], 100);
 
-    const edited = await call(`/api/foods/${String(created.data.id)}`, {
+    const edited = await call(`/api/foods/${String(created.data['id'])}`, {
       method: 'PUT',
       body: {
         ...base,
@@ -508,9 +508,9 @@ test('editing replaces the food and returns numbers, not strings', { skip }, asy
       },
     });
     assert.equal(edited.status, 200);
-    assert.equal(edited.data.calories, null);
-    assert.equal(edited.data.protein, 12.25);
-    assert.equal(edited.data.checkedOn, '2026-10-31');
+    assert.equal(edited.data['calories'], null);
+    assert.equal(edited.data['protein'], 12.25);
+    assert.equal(edited.data['checkedOn'], '2026-10-31');
   });
 });
 
@@ -537,7 +537,9 @@ test('with 150 matching foods, paging reaches every one exactly once', { skip },
   }
   await withApi(pool, async (call) => {
     const edge = await call(`/api/foods?q=${encodeURIComponent(name)}&offset=99`);
-    const [last, first] = (edge.data.foods as { name: string; brand: string | null }[]).slice(0, 2);
+    const edgeFoods = edge.data['foods'] as { name: string; brand: string | null }[];
+    const last = at(edgeFoods, 0);
+    const first = at(edgeFoods, 1);
     assert.equal(last.name, first.name);
     assert.deepEqual([last.brand, first.brand], [null, 'brand']);
 
@@ -547,10 +549,10 @@ test('with 150 matching foods, paging reaches every one exactly once', { skip },
     while (offset !== null) {
       const page = await call(`/api/foods?q=${encodeURIComponent(name)}&offset=${offset}`);
       assert.equal(page.status, 200);
-      for (const food of page.data.foods as { name: string; brand: string | null }[]) {
+      for (const food of page.data['foods'] as { name: string; brand: string | null }[]) {
         seen.push(`${food.name}/${food.brand ?? ''}`);
       }
-      offset = page.data.nextOffset as number | null;
+      offset = page.data['nextOffset'] as number | null;
       pages += 1;
     }
     assert.equal(pages, 2);
@@ -574,8 +576,8 @@ test('with 150 matching foods, paging reaches every one exactly once', { skip },
       while (offset !== null) {
         const page = await call(`/api/foods?offset=${offset}`);
         assert.equal(page.status, 200);
-        ids.push(...(page.data.foods as { id: number }[]).map((food) => food.id));
-        offset = page.data.nextOffset as number | null;
+        ids.push(...(page.data['foods'] as { id: number }[]).map((food) => food.id));
+        offset = page.data['nextOffset'] as number | null;
       }
       // Every food once, in the store's order: not only as many as there are.
       assert.deepEqual(

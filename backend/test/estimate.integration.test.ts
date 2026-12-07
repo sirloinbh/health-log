@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import type { Estimate, Estimator } from '../src/claude-call.js';
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 const prefix = 'estimate-test-';
@@ -76,13 +76,13 @@ test(
         assert.equal(added.status, 201);
         // The answer to the add does not wait for the estimate.
         const first = (added.data as unknown as Day).entries[0]!;
-        assert.equal(first.calories, null);
+        assert.equal(first['calories'], null);
         const day = await settled(call, days[0]!);
         const item = day.entries[0]!;
         assert.equal(item.estimate, 'estimated');
-        assert.equal(item.calories, 500);
-        assert.equal(item.sodium, 1800);
-        assert.deepEqual(day.totals.calories, { value: 500, missing: 0 });
+        assert.equal(item['calories'], 500);
+        assert.equal(item['sodium'], 1800);
+        assert.deepEqual(day.totals['calories'], { value: 500, missing: 0 });
         assert.deepEqual(calls, [`${prefix}ramen`]);
       },
       { estimator },
@@ -110,8 +110,8 @@ test(
         const again = await add(call, days[2]!, `${prefix.toUpperCase()}Noodles`);
         const item = (again.data as unknown as Day).entries[0]!;
         assert.equal(item.estimate, 'estimated');
-        assert.equal(item.calories, 500);
-        assert.notEqual(item.foodId, null);
+        assert.equal(item['calories'], 500);
+        assert.notEqual(item['foodId'], null);
         assert.equal(calls.length, 1, 'no second call');
       },
       { estimator },
@@ -134,8 +134,8 @@ test('a stored food matches by name and its serving numbers are used', { skip },
         body: { servings: 2, name: `  ${prefix}Stew ` },
       });
       const item = (added.data as unknown as Day).entries[0]!;
-      assert.equal(item.calories, 500, 'per serving 250 times 2 servings');
-      assert.equal(item.protein, 18);
+      assert.equal(item['calories'], 500, 'per serving 250 times 2 servings');
+      assert.equal(item['protein'], 18);
       assert.equal(item.estimate, 'estimated');
       assert.equal(calls.length, 0);
     },
@@ -152,8 +152,8 @@ test('with the call failing the item still saves and shows no estimate', { skip 
       assert.equal(added.status, 201);
       const day = await settled(call, days[4]!);
       assert.equal(day.entries[0]!.estimate, 'failed');
-      assert.equal(day.entries[0]!.calories, null);
-      assert.deepEqual(day.totals.calories, { value: null, missing: 1 });
+      assert.equal(day.entries[0]!['calories'], null);
+      assert.deepEqual(day.totals['calories'], { value: null, missing: 1 });
     },
     { estimator },
   );
@@ -189,13 +189,13 @@ test(
         assert.equal(edited.status, 200);
         const item = (edited.data as unknown as Day).entries[0]!;
         assert.equal(item.estimate, 'manual');
-        assert.equal(item.calories, 300);
+        assert.equal(item['calories'], 300);
         release();
         await new Promise((resolve) => setTimeout(resolve, 200));
         const day = (await call(`/api/meals/${days[5]}`)).data as unknown as Day;
-        assert.equal(day.entries[0]!.calories, 300);
+        assert.equal(day.entries[0]!['calories'], 300);
         assert.equal(day.entries[0]!.estimate, 'manual');
-        assert.equal(day.entries[0]!.protein, 10);
+        assert.equal(day.entries[0]!['protein'], 10);
       },
       { estimator },
     );
@@ -207,7 +207,7 @@ test('a hand edit needs a number, on an item of that day', { skip }, async () =>
     const path = `/api/meals/${days[0]}/entries`;
     const empty = await call(`${path}/1`, { method: 'PATCH', body: {} });
     assert.equal(empty.status, 400);
-    assert.equal(empty.data.error, 'Enter at least one value');
+    assert.equal(empty.data['error'], 'Enter at least one value');
     const negative = await call(`${path}/1`, { method: 'PATCH', body: { calories: -1 } });
     assert.equal(negative.status, 400);
     const missing = await call(`${path}/2000000000`, { method: 'PATCH', body: { calories: 1 } });

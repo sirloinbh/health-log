@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { inSnapshot, testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 const prefix = 'recent-test-';
@@ -74,7 +74,7 @@ test('each food shows once, by when it was last recorded', { skip }, async () =>
 
       const { status, data } = await call('/api/foods/recent');
       assert.equal(status, 200);
-      const foods = data.foods as Food[];
+      const foods = data['foods'] as Food[];
       assert.ok(foods.length <= 10);
       assert.equal(new Set(foods.map((food) => food.id)).size, foods.length);
       assert.deepEqual(
@@ -108,7 +108,7 @@ test('typed-in food takes none of the ten places', { skip }, async () => {
         method: 'POST',
         body: { servings: 1, name: `${prefix}typed slot`, calories: 10 },
       });
-      const foods = (await call('/api/foods/recent')).data.foods as Food[];
+      const foods = (await call('/api/foods/recent')).data['foods'] as Food[];
       // Exactly the ten just recorded, newest first: no place went to the typed-in entry.
       assert.deepEqual(
         foods.map((food) => food.id),
@@ -130,7 +130,7 @@ test('a food removed from the store no longer shows', { skip }, async () => {
         });
       }
       await db.query('DELETE FROM foods WHERE id = $1', [gone]);
-      const foods = (await call('/api/foods/recent')).data.foods as Food[];
+      const foods = (await call('/api/foods/recent')).data['foods'] as Food[];
       // The removed food was the newest; the one recorded before it now leads.
       assert.equal(foods[0]?.id, kept);
       assert.ok(!foods.some((food) => food.id === gone));

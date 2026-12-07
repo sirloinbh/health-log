@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 import { periodsOf } from './contract.js';
 import { parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
+import { oneRow } from './rows.js';
 import { HttpError } from './standard/http.js';
 import { charCount } from './text.js';
 
@@ -134,7 +135,7 @@ const readSummary = async (db: Db, { from, to }: { from: string; to: string }) =
      FROM day_checks WHERE record_date BETWEEN $1 AND $2`,
     [from, to],
   );
-  const row = rows[0];
+  const row = oneRow(rows);
   return {
     from,
     to,

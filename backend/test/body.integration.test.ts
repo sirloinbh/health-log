@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record.
@@ -33,7 +33,7 @@ test('a day without a record answers with no record', { skip }, async () => {
   await withApi(pool, async (call) => {
     const { status, data } = await call('/api/body/1990-02-01');
     assert.equal(status, 200);
-    assert.equal(data.record, null);
+    assert.equal(data['record'], null);
   });
 });
 
@@ -57,7 +57,7 @@ test('weight alone is saved and the rest stays empty, not zero', { skip }, async
       "SELECT waist_cm FROM body_records WHERE record_date = '1990-02-02'",
     );
     assert.equal(rows[0]!.waist_cm, null);
-    assert.deepEqual((await call('/api/body/1990-02-02')).data.record, saved.data);
+    assert.deepEqual((await call('/api/body/1990-02-02')).data['record'], saved.data);
   });
 });
 
@@ -69,10 +69,10 @@ test('saving a day again replaces the whole record', { skip }, async () => {
       body: { weightKg: 70, waistCm: 80.5, systolicMmhg: 120, diastolicMmhg: 80, memo: '아침' },
     });
     const saved = await call(path, { method: 'PUT', body: { bodyFatPercent: 18.25 } });
-    assert.equal(saved.data.bodyFatPercent, 18.25);
-    assert.equal(saved.data.weightKg, null);
-    assert.equal(saved.data.systolicMmhg, null);
-    assert.equal(saved.data.memo, null);
+    assert.equal(saved.data['bodyFatPercent'], 18.25);
+    assert.equal(saved.data['weightKg'], null);
+    assert.equal(saved.data['systolicMmhg'], null);
+    assert.equal(saved.data['memo'], null);
     const { rows } = await pool.query(
       "SELECT 1 FROM body_records WHERE record_date = '1990-02-03'",
     );
@@ -103,7 +103,7 @@ test('a range returns its days in order and nothing outside', { skip }, async ()
     }
     const { data } = await call('/api/body?from=1990-02-10&to=1990-02-20');
     assert.deepEqual(
-      (data.records as { date: string }[]).map((record) => record.date),
+      (data['records'] as { date: string }[]).map((record) => record.date),
       ['1990-02-10', '1990-02-15', '1990-02-20'],
     );
   });
@@ -114,7 +114,7 @@ test('deleting removes the record and a second delete is 404', { skip }, async (
     const path = '/api/body/1990-02-05';
     await call(path, { method: 'PUT', body: { weightKg: 70 } });
     assert.equal((await call(path, { method: 'DELETE' })).status, 204);
-    assert.equal((await call(path)).data.record, null);
+    assert.equal((await call(path)).data['record'], null);
     assert.equal((await call(path, { method: 'DELETE' })).status, 404);
   });
 });

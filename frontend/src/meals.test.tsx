@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest';
 
 import { toast } from './components/ui/sonner';
 import { MealCard } from './meals';
+import { at } from './test/at';
 import { findLive, queryLive } from './test/live';
 import { renderWithQuery } from './test/query';
 
@@ -119,7 +120,7 @@ test('an item is added with just a name, no meal and no calories', async () => {
   type('What did you eat?', '  Ramen ');
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   expect(await screen.findByText('Ramen')).toBeInTheDocument();
-  const add = posts(sent)[0];
+  const add = at(posts(sent), 0);
   expect(add.url).toBe(`/api/meals/${date}`);
   expect(add.body).toEqual({ name: 'Ramen', servings: 1 });
   // Sent with a key, so a retry after no answer is not recorded twice (#196).
@@ -153,7 +154,7 @@ test('the amount and the junk food mark are sent when set', async () => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Junk food' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(posts(sent)).toHaveLength(1));
-  expect(posts(sent)[0].body).toEqual({ name: 'Pizza', servings: 2.5, isJunk: true });
+  expect(at(posts(sent), 0).body).toEqual({ name: 'Pizza', servings: 2.5, isJunk: true });
 });
 
 test('an empty name or a bad amount explains itself and sends nothing', async () => {
@@ -192,7 +193,7 @@ test('recent items are one tap to add one serving', async () => {
   renderWithQuery(<MealCard date={date} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Add Chicken' }));
   await waitFor(() => expect(posts(sent)).toHaveLength(1));
-  expect(posts(sent)[0].body).toEqual({ name: 'Chicken', servings: 1 });
+  expect(at(posts(sent), 0).body).toEqual({ name: 'Chicken', servings: 1 });
 });
 
 test('an item shows its amount and calories, and the totals say when a value is unknown', async () => {
@@ -426,7 +427,7 @@ test('stored foods that match what is typed are suggested and added by id', asyn
   expect(screen.getByRole('checkbox', { name: /Junk food/ })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(posts(sent)).toHaveLength(1));
-  expect(posts(sent)[0].body).toEqual({ foodId: 7, servings: 1 });
+  expect(at(posts(sent), 0).body).toEqual({ foodId: 7, servings: 1 });
 });
 
 test('a name no stored food matches says it is added as typed, and is sent as a name', async () => {
@@ -439,7 +440,7 @@ test('a name no stored food matches says it is added as typed, and is sent as a 
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(posts(sent)).toHaveLength(1));
-  expect(posts(sent)[0].body).toEqual({ name: 'Grandma soup', servings: 1 });
+  expect(at(posts(sent), 0).body).toEqual({ name: 'Grandma soup', servings: 1 });
 });
 
 test('the servings stepper moves by half a serving and stops at the lowest', async () => {

@@ -1,13 +1,15 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { SearchFilters } from './components/search-filter/search-filters';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { toast } from './components/ui/sonner';
 import { LabCard } from './lab-card';
 import { LabDialog } from './lab-dialog';
-import { type LabResult, labsPath } from './lab-text';
+import { type LabResult, labsPath, rangeStatus } from './lab-text';
+import type { TestName } from './lab-trend';
 import { LabTrendCard } from './lab-trend-card';
 import { RequestError, requestJson } from './lib/api';
 import { AddIcon } from './lib/icons';
@@ -16,6 +18,16 @@ import { usedValues } from './lib/used-values';
 import { RecordNotice } from './record-page';
 import { useRecordPage } from './use-record-page';
 import { type Visit, visitsPath } from './visit-text';
+
+const statusOptions = [
+  { value: 'low', label: 'Below range' },
+  { value: 'normal', label: 'In range' },
+  { value: 'high', label: 'Above range' },
+  { value: 'none', label: 'No range' },
+];
+
+// Names that differ only in case or outer spaces are one test, as the names route counts them.
+const keyOf = (name: string) => name.trim().toLowerCase();
 
 type Page = { results: LabResult[]; more: boolean };
 
@@ -37,7 +49,19 @@ export function LabsPage() {
         last.more ? pages.reduce((count, page) => count + page.results.length, 0) : undefined,
     },
   );
-  const results = query.data?.pages.flatMap((page) => page.results) ?? null;
+  const loaded = query.data?.pages.flatMap((page) => page.results) ?? null;
+  // The filter chips (#437): which tests and which range statuses to show. They narrow the results loaded so far.
+  const names = useApiQuery<{ names: TestName[] }>(apiKey(labsPath, 'names'), `${labsPath}/names`);
+  const nameList = names.data?.names ?? [];
+  const [testFilter, setTestFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const filtering = testFilter.length > 0 || statusFilter.length > 0;
+  const results =
+    loaded?.filter(
+      (item) =>
+        (testFilter.length === 0 || testFilter.includes(keyOf(item.name))) &&
+        (statusFilter.length === 0 || statusFilter.includes(rangeStatus(item) ?? 'none')),
+    ) ?? null;
   const recent = useApiQuery<{ visits: Visit[] }>(recentVisitsKey, visitsPath);
   const visits = recent.data?.visits ?? [];
   // null: closed. Otherwise the result being edited (null for a new one).
@@ -100,6 +124,29 @@ export function LabsPage() {
         </form>
       </div>
       <LabTrendCard />
+      {nameList.length > 0 ? (
+        <SearchFilters
+          groups={[
+            {
+              id: 'test',
+              label: 'Test name',
+              options: nameList.map((item) => ({
+                value: keyOf(item.name),
+                label: item.name,
+              })),
+              value: testFilter,
+            },
+            { id: 'status', label: 'Range', options: statusOptions, value: statusFilter },
+          ]}
+          onChange={(group, value) =>
+            group === 'test' ? setTestFilter(value) : setStatusFilter(value)
+          }
+          onClearAll={() => {
+            setTestFilter([]);
+            setStatusFilter([]);
+          }}
+        />
+      ) : null}
       <RecordNotice
         notice={notice}
         onRetry={() => {
@@ -114,7 +161,13 @@ export function LabsPage() {
       ) : null}
       {results && !results.length ? (
         <p className="text-body-sm text-muted-foreground">
-          {search ? 'No test result matches this search.' : 'No test results recorded yet.'}
+          {filtering && loaded?.length
+            ? more
+              ? 'No loaded test result matches these filters. Show more to look further back.'
+              : 'No test result matches these filters.'
+            : search
+              ? 'No test result matches this search.'
+              : 'No test results recorded yet.'}
         </p>
       ) : null}
       {results?.length ? (

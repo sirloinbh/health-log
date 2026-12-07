@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { isRealDate } from './dates.js';
+import { oneRow } from './rows.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount } from './text.js';
 
@@ -171,7 +172,7 @@ export function medicationsRouter(pool: Pool, today: () => string) {
         values(item),
       ),
     );
-    res.status(201).json(await read(rows[0].id));
+    res.status(201).json(await read(oneRow(rows).id));
   });
 
   router.put('/:id', async (req, res) => {

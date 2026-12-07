@@ -26,7 +26,7 @@ export function periodsOf(date: string) {
   const day = Date.parse(`${date}T00:00:00Z`);
   const sinceMonday = (new Date(day).getUTCDay() + 6) % 7;
   const monday = day - sinceMonday * 86_400_000;
-  const [year, month] = date.split('-').map(Number);
+  const [year = NaN, month = NaN] = date.split('-').map(Number);
   return {
     week: { from: toDay(monday), to: toDay(monday + 6 * 86_400_000) },
     // Twelve weeks (84 days) that end with the week holding `date` (#350).

@@ -1,5 +1,5 @@
 {
-  "centralSha": "0a0d895768a50feea80453c215f2375be1710c1f",
+  "centralSha": "38f5dc14560adff3afa79831cf1ff8ec417f8200",
   "profile": "app",
   "project": "health-log",
   "files": {
@@ -396,7 +396,7 @@
     },
     "backend/tsconfig.json": {
       "mode": "full",
-      "sha256": "2804b496db891a1a8e72bbbe12fcc44e9e7e302ad80c77057fa2308583291e2d",
+      "sha256": "b66063af1cdb1b006124bdf26ecef5122be5b3fa37b8dee3aba5a236c9594b2d",
       "source": "templates/app/backend/tsconfig.json.tmpl"
     },
     "CLAUDE.md": {

@@ -7,6 +7,7 @@ import type { Reminder, Reminders } from './reminder-text';
 import { reminderDetail, reminderTitle, whenText } from './reminder-text';
 import { RemindersCard } from './reminders';
 import { answered, nextTask } from './test/answered';
+import { at } from './test/at';
 import { findLive, queryLive } from './test/live';
 import { renderWithQuery, testQueryClient, write } from './test/query';
 
@@ -87,11 +88,11 @@ test('each reminder says when, what and where it is written', async () => {
     expect.stringMatching(/^TomorrowMonday, March 16, 2026가상정 ends/),
     expect.stringMatching(/^In 7 daysSunday, March 22, 2026가상내과 appointment/),
   ]);
-  expect(within(items[0]).getByRole('link', { name: 'Clinic records' })).toHaveAttribute(
+  expect(within(at(items, 0)).getByRole('link', { name: 'Clinic records' })).toHaveAttribute(
     'href',
     '/visits',
   );
-  expect(within(items[1]).getByRole('link', { name: 'Medication records' })).toHaveAttribute(
+  expect(within(at(items, 1)).getByRole('link', { name: 'Medication records' })).toHaveAttribute(
     'href',
     '/visits',
   );
@@ -132,8 +133,8 @@ test('marking one done sends its day, takes it off and keeps focus in the card',
   // The mark is sent a moment after the press.
   await waitFor(() => expect(sent()).toHaveLength(1));
   const posts = sent();
-  expect(posts[0][1]).toMatchObject({ method: 'POST' });
-  expect(JSON.parse(String(posts[0][1]?.body))).toEqual({
+  expect(at(posts, 0)[1]).toMatchObject({ method: 'POST' });
+  expect(JSON.parse(String(at(posts, 0)[1]?.body))).toEqual({
     kind: 'medication',
     id: 7,
     dueOn: '2026-03-16',
@@ -322,7 +323,7 @@ test('a read from returning to the tab, still on its way, does not bring back on
   );
   show();
   await waitFor(() => expect(reads).toHaveLength(1));
-  reads[0](json(listOf([appointment, lastPill])));
+  at(reads, 0)(json(listOf([appointment, lastPill])));
   fireEvent.click(await screen.findByRole('button', { name: '가상정 ends reminder done' }));
   // Coming back to the tab while the mark is on its way reads the list again.
   fireEvent(document, new Event('visibilitychange', { bubbles: true }));
@@ -331,7 +332,7 @@ test('a read from returning to the tab, still on its way, does not bring back on
   expect(await findLive('status')).toHaveTextContent('가상정 ends reminder marked as done.');
   // That read left before the mark landed, so its list still has the medicine.
   const late = json(listOf([appointment, lastPill]));
-  reads[1](late);
+  at(reads, 1)(late);
   await answered(late);
   const list = screen.getByRole('list', { name: 'Upcoming' });
   expect(within(list).getAllByRole('listitem')).toHaveLength(1);

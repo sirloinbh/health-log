@@ -7,7 +7,7 @@ import { screen } from '@testing-library/react';
 export function mainMenu(): HTMLElement {
   const nav = screen
     .getAllByRole('navigation', { name: 'Main menu', hidden: true })
-    .find((item) => item.closest('aside') !== null && item.dataset.slot !== 'navigation-rail');
+    .find((item) => item.closest('aside') !== null && item.dataset['slot'] !== 'navigation-rail');
   if (!nav) throw new Error('No sidebar main menu');
   return nav;
 }

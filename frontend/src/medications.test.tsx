@@ -8,6 +8,7 @@ import type { Medication, MedicationLists } from './med-text';
 import { MedicationsPage } from './medications';
 import { preloadPages } from './pages';
 import { nextTask } from './test/answered';
+import { at } from './test/at';
 import { findLive, getLive, queryLive } from './test/live';
 import { mainMenu } from './test/main-menu';
 import { renderWithQuery, testQueryClient, write } from './test/query';
@@ -146,7 +147,7 @@ test('a new medicine starts today, can be linked to a visit, and is sent as type
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  const [post] = writes(fetchMock);
+  const post = at(writes(fetchMock), 0);
   expect(post[0]).toBe('/api/medications');
   expect(sentBody(post)).toEqual({
     name: '가상정',
@@ -202,7 +203,7 @@ test('editing starts from the medicine, and taking the link off sends no visit',
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
 
   await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
-  const [put] = writes(fetchMock);
+  const put = at(writes(fetchMock), 0);
   expect(put[0]).toBe('/api/medications/3');
   expect((sentBody(put) as { visitId: unknown }).visitId).toBeNull();
 });
@@ -258,7 +259,7 @@ test('deleting asks first, removes the medicine and keeps keyboard focus on the 
   fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
 
   expect(await screen.findByText('No finished medication.')).toBeInTheDocument();
-  expect(writes(fetchMock)[0][0]).toBe('/api/medications/4');
+  expect(at(writes(fetchMock), 0)[0]).toBe('/api/medications/4');
   expect(success).toHaveBeenCalledWith('Deleted');
   await waitFor(() =>
     expect(screen.getByRole('heading', { level: 2, name: 'Medications' })).toHaveFocus(),

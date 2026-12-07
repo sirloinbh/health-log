@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { BackupCard } from './backup';
+import { at } from './test/at';
 import { testQueryClient } from './test/query';
 
 afterEach(() => vi.restoreAllMocks());
@@ -62,7 +63,7 @@ test('restore posts the file after the phrase and refreshes every screen', async
   });
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Backup restored.'));
-  const [url, init] = fetchMock.mock.calls[0];
+  const [url, init] = at(fetchMock.mock.calls, 0);
   expect(url).toBe('/api/backup/restore');
   expect(init?.method).toBe('POST');
   expect(init?.body).toBe('{"app":"health-log"}');

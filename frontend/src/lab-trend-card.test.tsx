@@ -160,3 +160,30 @@ test('a failed trend read shows its reason', async () => {
   await choose('가상혈당');
   expect(await screen.findByText('The trend could not be read')).toBeInTheDocument();
 });
+
+test('brushing a period narrows the chart and the table, and Clear brings every result back (#437)', async () => {
+  serve([{ name: '가상콜레스테롤', count: 3, latest: '2026-03-01' }], {
+    가상콜레스테롤: [
+      point(1, '2024-03-01', 150),
+      point(2, '2025-03-01', 180),
+      point(3, '2026-03-01', 190),
+    ],
+  });
+  open();
+  await choose('가상콜레스테롤');
+  const tableName = 'Results of 가상콜레스테롤 over time';
+  const table = await screen.findByRole('table', { name: tableName });
+  expect(within(table).getAllByRole('row')).toHaveLength(4);
+  expect(screen.getByText('All 3 points')).toBeInTheDocument();
+  expect(screen.queryByText(/total/)).not.toBeInTheDocument();
+  const first = screen.getByRole('button', { name: '2024-03-01: 150' });
+  fireEvent.keyDown(first, { key: 'ArrowRight', shiftKey: true });
+  expect(screen.getByText('2024-03-01 to 2025-03-01: 2 points')).toBeInTheDocument();
+  const narrowed = screen.getByRole('table', { name: tableName });
+  expect(within(narrowed).getAllByRole('row')).toHaveLength(3);
+  expect(within(narrowed).queryByText('190 mg/dL')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+  expect(within(screen.getByRole('table', { name: tableName })).getAllByRole('row')).toHaveLength(
+    4,
+  );
+});

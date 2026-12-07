@@ -23,8 +23,8 @@ const statusWord = { low: 'Below range', normal: 'In range', high: 'Above range'
 
 function TrendChart({ trend }: { trend: Trend }) {
   const chart = chartOf(trend.points);
-  const last = trend.points[trend.points.length - 1];
-  const unit = unitsOf(trend.points).length === 1 ? ` (${last.unit})` : '';
+  const last = trend.points.at(-1);
+  const unit = last && unitsOf(trend.points).length === 1 ? ` (${last.unit})` : '';
   return (
     <LineChart
       title={`${trend.name}${unit}`}
@@ -40,11 +40,11 @@ function TrendChart({ trend }: { trend: Trend }) {
 
 function TrendView({ trend }: { trend: Trend }) {
   const { points } = trend;
-  if (points.length === 0) {
+  const latest = points.at(-1);
+  if (!latest) {
     return <p className="text-body-sm text-muted-foreground">No results for this test.</p>;
   }
   const rows = trendRows(points);
-  const latest = points[points.length - 1];
   const range = rangeText(latest);
   return (
     <div className="flex flex-col gap-3">

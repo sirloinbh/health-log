@@ -4,6 +4,7 @@ import { beforeAll, expect, test, vi } from 'vitest';
 import { App } from './app';
 import type { LabResult } from './lab-text';
 import { preloadPages } from './pages';
+import { at } from './test/at';
 import { mainMenu } from './test/main-menu';
 import { testQueryClient } from './test/query';
 import type { Visit } from './visit-text';
@@ -137,7 +138,7 @@ test('a new result is sent as typed with the visit link', async () => {
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  const [post] = writes(fetchMock);
+  const post = at(writes(fetchMock), 0);
   expect(post[0]).toBe('/api/labs');
   expect(sentBody(post)).toEqual({
     date: '2026-03-15',
@@ -207,7 +208,7 @@ test('editing sends a PUT with the changed value', async () => {
   fill('Result', '210');
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  const [put] = writes(fetchMock);
+  const put = at(writes(fetchMock), 0);
   expect(put[0]).toBe('/api/labs/3');
   expect(sentBody(put)).toMatchObject({ value: 210, visitId: 7, refHigh: 200 });
 });
@@ -225,7 +226,7 @@ test('deleting asks first, then removes the result', async () => {
     }),
   );
   await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
-  expect(writes(fetchMock)[0][0]).toBe('/api/labs/3');
+  expect(at(writes(fetchMock), 0)[0]).toBe('/api/labs/3');
 });
 
 test('more results load after the ones shown', async () => {

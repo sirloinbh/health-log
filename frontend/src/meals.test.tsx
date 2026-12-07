@@ -421,6 +421,8 @@ test('stored foods that match what is typed are suggested and added by id', asyn
   await openPanel();
   type('What did you eat?', 'nong');
   const option = await screen.findByRole('option', { name: 'Nongshim Ramen' });
+  // The typed words are marked in the suggestion (#492).
+  expect(within(option).getByText('Nong', { selector: 'mark' })).toBeInTheDocument();
   fireEvent.click(option);
   expect(screen.getByLabelText('What did you eat?')).toHaveValue('Nongshim Ramen');
   // The stored food brings its own junk mark.

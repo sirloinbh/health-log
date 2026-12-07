@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -132,7 +132,10 @@ test('a stored food that matches what is typed is suggested and added by id', as
   renderPage();
   await screen.findByRole('button', { name: 'Add Ramen' });
   fireEvent.change(screen.getByLabelText('What did you eat?'), { target: { value: 'nong' } });
-  fireEvent.click(await screen.findByRole('option', { name: 'Nongshim Ramen' }));
+  const option = await screen.findByRole('option', { name: 'Nongshim Ramen' });
+  // The typed words are marked in the suggestion (#492).
+  expect(within(option).getByText('Nong', { selector: 'mark' })).toBeInTheDocument();
+  fireEvent.click(option);
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(sent.some(({ method }) => method === 'POST')).toBe(true));
   expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({ foodId: 7, servings: 1 });

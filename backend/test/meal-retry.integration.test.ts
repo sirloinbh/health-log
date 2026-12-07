@@ -5,9 +5,9 @@ import { after, before, test } from 'node:test';
 import { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
-import { listenForFetch, testDatabaseSkip } from './helpers.js';
+import { at, listenForFetch, testDatabaseSkip } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // #196: the three meal adding routes answer a retried request once. Far from any real record and
@@ -72,7 +72,7 @@ test(
   { skip },
   async (t) => {
     t.after(clean);
-    const date = days[0];
+    const date = at(days, 0);
     const body = { servings: 1, name: `${prefix}rice`, calories: 300 };
     await withRetryApi(async (post) => {
       const key = randomUUID();
@@ -93,24 +93,24 @@ test(
 
 test('one key used for a different request is refused and adds nothing', { skip }, async (t) => {
   t.after(clean);
-  const date = days[2];
+  const date = at(days, 2);
   const body = { servings: 1, name: `${prefix}apple`, calories: 80 };
   await withRetryApi(async (post) => {
     const key = randomUUID();
     assert.equal((await post(`/api/meals/${date}`, body, key)).status, 201);
     const other = await post(`/api/meals/${date}`, { ...body, servings: 2 }, key);
     assert.equal(other.status, 409);
-    assert.equal(other.data.error, 'This request key was already used for a different request');
-    const elsewhere = await post(`/api/meals/${days[0]}`, body, key);
+    assert.equal(other.data['error'], 'This request key was already used for a different request');
+    const elsewhere = await post(`/api/meals/${at(days, 0)}`, body, key);
     assert.equal(elsewhere.status, 409);
     assert.equal(await entriesOn(date), 1);
-    assert.equal(await entriesOn(days[0]), 0);
+    assert.equal(await entriesOn(at(days, 0)), 0);
   });
 });
 
 test('a refused first request stores no key, so its retry runs again', { skip }, async (t) => {
   t.after(clean);
-  const date = days[2];
+  const date = at(days, 2);
   await withRetryApi(async (post) => {
     const key = randomUUID();
     const missing = { servings: 1, foodId: 2_000_000_000 };
@@ -123,7 +123,7 @@ test('a refused first request stores no key, so its retry runs again', { skip },
 
 test('two requests with one key at the same moment add the entry once', { skip }, async (t) => {
   t.after(clean);
-  const date = days[3];
+  const date = at(days, 3);
   const body = { servings: 1, name: `${prefix}noodles`, calories: 500 };
   await withRetryApi(async (post) => {
     const key = randomUUID();

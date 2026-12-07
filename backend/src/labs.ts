@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { isRealDate } from './dates.js';
+import { oneRow } from './rows.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount, likePattern } from './text.js';
 
@@ -192,7 +193,7 @@ export function labsRouter(pool: Pool) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
         values(lab),
       );
-      return rows[0].id;
+      return oneRow(rows).id;
     });
     res.status(201).json(await read(id));
   });

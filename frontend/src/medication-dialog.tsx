@@ -71,7 +71,7 @@ function readDraft(draft: Draft) {
 }
 
 /** Where a new medicine starts. */
-export type Start = { date: string; visitId: string; visitDate?: string };
+export type Start = { date: string; visitId: string; visitDate?: string | undefined };
 
 export function MedicationDialog({
   item,

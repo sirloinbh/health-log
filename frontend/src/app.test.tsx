@@ -115,7 +115,7 @@ test('reports a server error as an alert', async () => {
 // The shell renders three "Main menu" landmarks (CSS shows one per width): the phone's bottom tab bar, the rail and the sidebar.
 const mainMenus = () => screen.getAllByRole('navigation', { name: 'Main menu', hidden: true });
 const bottomBar = () => {
-  const bar = mainMenus().find((nav) => nav.dataset.slot === 'bottom-tab-bar');
+  const bar = mainMenus().find((nav) => nav.dataset['slot'] === 'bottom-tab-bar');
   if (!bar) throw new Error('No bottom tab bar');
   return bar;
 };

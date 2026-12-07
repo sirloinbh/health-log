@@ -7,6 +7,7 @@ import { GoalsCard } from './goals';
 import { GoalsSettings } from './goals-settings';
 import { SymptomsCard } from './symptoms';
 import { answered, nextTask } from './test/answered';
+import { at } from './test/at';
 import { renderWithQuery, write } from './test/query';
 
 const date = '2026-11-04';
@@ -312,7 +313,7 @@ test('a read started by a save is quiet; one asked for with the button says so',
   );
   renderCard();
   await waitFor(() => expect(replies).toHaveLength(1));
-  replies[0](dayOf());
+  at(replies, 0)(dayOf());
   await screen.findByRole('region', { name: 'Diet' });
 
   await write(`/api/meals/${date}`, Promise.resolve({}));
@@ -321,13 +322,13 @@ test('a read started by a save is quiet; one asked for with the button says so',
   expect(screen.queryByRole('status', { name: 'Re-judging' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Re-judge' })).not.toHaveAttribute('aria-busy');
   // Waits for the answer on screen, so the quiet read is over before the button is pressed.
-  replies[1](over);
+  at(replies, 1)(over);
   expect(await screen.findByText('Missed')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Re-judge' }));
   await waitFor(() => expect(replies).toHaveLength(3));
   expect(screen.getByRole('status', { name: 'Re-judging' })).toBeInTheDocument();
-  replies[2](dayOf());
+  at(replies, 2)(dayOf());
   await waitFor(() =>
     expect(screen.queryByRole('status', { name: 'Re-judging' })).not.toBeInTheDocument(),
   );
@@ -346,7 +347,7 @@ test('pressing the button during a quiet read asks again and says so', async () 
   );
   renderCard();
   await waitFor(() => expect(replies).toHaveLength(1));
-  replies[0](dayOf());
+  at(replies, 0)(dayOf());
   await screen.findByRole('region', { name: 'Diet' });
   await write(`/api/meals/${date}`, Promise.resolve({}));
   await waitFor(() => expect(replies).toHaveLength(2));
@@ -355,10 +356,10 @@ test('pressing the button during a quiet read asks again and says so', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Re-judge' }));
   await waitFor(() => expect(replies).toHaveLength(3));
   expect(screen.getByRole('status', { name: 'Re-judging' })).toBeInTheDocument();
-  replies[2](over);
+  at(replies, 2)(over);
   expect(await screen.findByText('Missed')).toBeInTheDocument();
   // The quiet read's late answer is dropped.
-  await answered(replies[1](dayOf()));
+  await answered(at(replies, 1)(dayOf()));
   expect(screen.getByText('Missed')).toBeInTheDocument();
   expect(screen.queryByRole('status', { name: 'Re-judging' })).not.toBeInTheDocument();
 });
@@ -376,18 +377,21 @@ test('when reads overlap, a late answer to the older one is not shown', async ()
   );
   renderCard();
   await waitFor(() => expect(replies).toHaveLength(1));
-  replies[0](dayOf());
+  at(replies, 0)(dayOf());
   await screen.findByRole('region', { name: 'Diet' });
   // Two saves in a row start two reads.
   await write(`/api/meals/${date}`, Promise.resolve({}));
   await waitFor(() => expect(replies).toHaveLength(2));
   await write(`/api/checks/${date}`, Promise.resolve({}));
   await waitFor(() => expect(replies).toHaveLength(3));
-  replies[2](over);
+  at(replies, 2)(over);
   expect(await screen.findByText('Missed')).toBeInTheDocument();
   // The first save's read answers last, with what was true before the second save.
   await answered(
-    replies[1](
+    at(
+      replies,
+      1,
+    )(
       dayOf({
         calories: { goal: { from, target: 2000 }, status: 'met', actual: meals(1, 900) },
       }),
@@ -570,7 +574,7 @@ test('when two deletes read again out of order, the older answer does not bring 
   );
   renderWithQuery(<GoalsSettings />);
   await waitFor(() => expect(reads).toHaveLength(1));
-  reads[0](goalsOf({ protein: { from, target: 100 } }, history));
+  at(reads, 0)(goalsOf({ protein: { from, target: 100 } }, history));
   const changes = await screen.findByRole('region', { name: 'Protein goal changes' });
 
   const remove = async (day: string) => {
@@ -588,8 +592,8 @@ test('when two deletes read again out of order, the older answer does not bring 
   await waitFor(() => expect(reads).toHaveLength(3));
 
   // The second delete's read answers first, then the first one's, from before the second delete.
-  reads[2](goalsOf({ protein: { from, target: 100 } }, [history[2]]));
-  await answered(reads[1](goalsOf({ protein: { from, target: 100 } }, history.slice(1))));
+  at(reads, 2)(goalsOf({ protein: { from, target: 100 } }, [history[2]]));
+  await answered(at(reads, 1)(goalsOf({ protein: { from, target: 100 } }, history.slice(1))));
   expect(within(changes).queryByText(/From 2026-11-20/)).not.toBeInTheDocument();
   expect(within(changes).queryByText(/From 2026-12-01/)).not.toBeInTheDocument();
   expect(within(changes).getByText('From 2026-11-01 At least 100g a day')).toBeInTheDocument();
@@ -617,7 +621,7 @@ test('a save after a delete is not undone by the read the delete started', async
   );
   renderWithQuery(<GoalsSettings />);
   await waitFor(() => expect(reads).toHaveLength(1));
-  reads[0](goalsOf({ protein: { from, target: 100 } }, history));
+  at(reads, 0)(goalsOf({ protein: { from, target: 100 } }, history));
   const changes = await screen.findByRole('region', { name: 'Protein goal changes' });
   fireEvent.click(
     within(changes).getByRole('button', { name: 'Delete 2026-11-20 Protein goal change' }),
@@ -638,7 +642,7 @@ test('a save after a delete is not undone by the read the delete started', async
     ).toBeInTheDocument(),
   );
   // The delete's read answers after the save, without the saved calorie goal.
-  await answered(reads[1](goalsOf({ protein: { from, target: 100 } }, [history[1]])));
+  await answered(at(reads, 1)(goalsOf({ protein: { from, target: 100 } }, [history[1]])));
   expect(
     within(cardOf('Calories')).getByText('Current goal: Up to 1,800kcal a day (from 2026-11-06)'),
   ).toBeInTheDocument();

@@ -62,7 +62,7 @@ export function claudeEstimator(client?: Anthropic): Estimator {
   let anthropic = client;
   return async (name) => {
     if (!anthropic) {
-      if (!process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
+      if (!process.env['ANTHROPIC_API_KEY']) throw new Error('ANTHROPIC_API_KEY is not set');
       anthropic = new Anthropic({ timeout: 30_000, maxRetries: 1 });
     }
     const response = await anthropic.messages.create({

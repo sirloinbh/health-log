@@ -24,7 +24,8 @@ export const requestKeyOf = (req: Request) => {
   const value = req.get(requestKeyHeader);
   if (value === undefined) return undefined;
   const parsed = requestKeySchema.safeParse(value);
-  if (!parsed.success) throw new HttpError(400, parsed.error.issues[0].message);
+  if (!parsed.success)
+    throw new HttpError(400, parsed.error.issues[0]?.message ?? 'Invalid request key');
   return parsed.data.toLowerCase();
 };
 

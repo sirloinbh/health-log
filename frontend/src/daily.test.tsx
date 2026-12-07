@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import { answered } from './test/answered';
+import { at } from './test/at';
 import { findLive, getLive } from './test/live';
 import { mainMenu } from './test/main-menu';
 
@@ -294,7 +295,7 @@ test('a slow older response does not overwrite a newer today', async () => {
   // so an older answer cannot land after a newer one.
   fireEvent(document, new Event('visibilitychange', { bubbles: true }));
   const older = respond('2026-03-15');
-  checks[0](older);
+  at(checks, 0)(older);
   await answered(older);
   expect(checks).toHaveLength(1);
   await waitFor(() => expect(chip('Today')).toHaveAttribute('aria-pressed', 'false'));
@@ -307,7 +308,7 @@ test('a slow older response does not overwrite a newer today', async () => {
   // The next check brings the newer today, and it is shown: Upcoming shows only on today.
   fireEvent(document, new Event('visibilitychange', { bubbles: true }));
   await waitFor(() => expect(checks).toHaveLength(2));
-  checks[1](respond('2026-03-16'));
+  at(checks, 1)(respond('2026-03-16'));
   expect(await screen.findByRole('heading', { level: 2, name: 'Upcoming' })).toBeInTheDocument();
   await waitFor(() => expect(chip('Today')).toHaveAttribute('aria-pressed', 'true'));
 });

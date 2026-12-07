@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // #38. Far from any real record and from the years other test files use. Each test keeps to its own
@@ -145,18 +145,18 @@ test(
         method: 'PUT',
         body: food('pizza', false),
       });
-      assert.equal(unmark.data.isJunk, false);
+      assert.equal(unmark.data['isJunk'], false);
       const mark = await call(`/api/foods/${ramen.id}`, {
         method: 'PUT',
         body: food('ramen', true),
       });
-      assert.equal(mark.data.isJunk, true);
+      assert.equal(mark.data['isJunk'], true);
       // An edit that leaves the mark out keeps it.
       const kept = await call(`/api/foods/${ramen.id}`, {
         method: 'PUT',
         body: food('ramen', undefined),
       });
-      assert.equal(kept.data.isJunk, true);
+      assert.equal(kept.data['isJunk'], true);
 
       const past = await read(call, '1983-04-11');
       assert.deepEqual(

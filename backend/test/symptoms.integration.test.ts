@@ -3,9 +3,9 @@ import { after, before, test } from 'node:test';
 
 import { Pool } from 'pg';
 
-import { testDatabaseSkip, withApi } from './helpers.js';
+import { at, testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record.
@@ -50,13 +50,13 @@ test('notes are added, edited and deleted per day, oldest first', { skip }, asyn
       ['made-up headache', 'made-up cough'],
     );
 
-    const id = day.notes[0].id;
+    const id = at(day.notes, 0).id;
     const edited = await call(`/api/symptoms/1990-04-05/${id}`, {
       method: 'PUT',
       body: { note: 'headache, better now' },
     });
     assert.equal(edited.status, 200);
-    assert.equal((edited.data as unknown as Day).notes[0].note, 'headache, better now');
+    assert.equal((edited.data as unknown as Day).notes[0]?.note, 'headache, better now');
 
     // A note belongs to its day: another day's address does not reach it.
     const wrongDay = await call(`/api/symptoms/1990-04-06/${id}`, { method: 'DELETE' });
@@ -86,6 +86,6 @@ test('a day holds at most 50 notes', { skip }, async () => {
       body: { note: 'one too many' },
     });
     assert.equal(status, 409);
-    assert.match(String(data.error), /at most 50/);
+    assert.match(String(data['error']), /at most 50/);
   });
 });

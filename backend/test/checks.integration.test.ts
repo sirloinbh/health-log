@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record. 1990-04-01 is a Sunday and 1990-04-30 a Monday.

@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record.
@@ -42,11 +42,11 @@ test('a memo of as many emoji as the limit says is saved whole', { skip }, async
   await withApi(pool, async (call) => {
     const check = await call(`/api/checks/${date}`, { method: 'PUT', body: { memo: emoji(200) } });
     assert.equal(check.status, 200, JSON.stringify(check.data));
-    assert.equal((check.data.record as { memo: string }).memo, emoji(200));
+    assert.equal((check.data['record'] as { memo: string }).memo, emoji(200));
 
     const body = await call(`/api/body/${date}`, { method: 'PUT', body: { memo: emoji(500) } });
     assert.equal(body.status, 200, JSON.stringify(body.data));
-    assert.equal(body.data.memo, emoji(500));
+    assert.equal(body.data['memo'], emoji(500));
   });
 });
 
@@ -65,10 +65,10 @@ test('food and meal text filled to its limit with emoji is saved whole', { skip 
     });
     assert.equal(food.status, 201, JSON.stringify(food.data));
     assert.deepEqual(
-      [food.data.name, food.data.brand, food.data.category, food.data.servingUnit],
+      [food.data['name'], food.data['brand'], food.data['category'], food.data['servingUnit']],
       [name, emoji(50), emoji(30), emoji(10)],
     );
-    await pool.query('DELETE FROM foods WHERE id = $1', [food.data.id]);
+    await pool.query('DELETE FROM foods WHERE id = $1', [food.data['id']]);
 
     const search = await call(`/api/foods?q=${encodeURIComponent(emoji(100))}`);
     assert.equal(search.status, 200, JSON.stringify(search.data));
@@ -78,6 +78,6 @@ test('food and meal text filled to its limit with emoji is saved whole', { skip 
       body: { name: emoji(100), calories: 1, servings: 1 },
     });
     assert.equal(meal.status, 201, JSON.stringify(meal.data));
-    assert.equal((meal.data.entries as { name: string }[])[0].name, emoji(100));
+    assert.equal((meal.data['entries'] as { name: string }[])[0]?.name, emoji(100));
   });
 });

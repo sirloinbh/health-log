@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
+import { oneRow } from './rows.js';
 
 // Which records a day has (#435): meals, body, the daily check and sleep, and how many days in a row have all four.
 // It returns yes or no and counts only, never what was written.
@@ -54,7 +55,7 @@ type Row = { meals: boolean; body: boolean; check: boolean; sleep: boolean; stre
 
 const readDaySummary = async (db: Db, date: string) => {
   const { rows } = await db.query<Row>(summarySql, [date]);
-  const { meals, body, check, sleep, streak } = rows[0];
+  const { meals, body, check, sleep, streak } = oneRow(rows);
   return {
     date,
     records: { meals, body, check, sleep },

@@ -76,7 +76,7 @@ function CheckForm({
   date: string;
   record: DayCheck | null;
   onSaved: (day: CheckDay) => void;
-  onCancel?: () => void;
+  onCancel?: (() => void) | undefined;
 }) {
   const [form, setForm] = useState<Form>(() => ({
     dietLevel: record?.dietLevel ?? null,

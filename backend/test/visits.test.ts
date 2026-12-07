@@ -22,7 +22,7 @@ const rejects = async (body: unknown, message: string, method = 'POST', path = '
   await withApi(untouched(), async (call) => {
     const { status, data } = await call(path, { method, body });
     assert.equal(status, 400, JSON.stringify(body));
-    assert.match(String(data.error), new RegExp(message));
+    assert.match(String(data['error']), new RegExp(message));
   });
 };
 
@@ -62,7 +62,7 @@ test('refusals never repeat what was entered', async () => {
     ]) {
       const { status, data } = await call('/api/visits', { method: 'POST', body });
       assert.equal(status, 400);
-      assert.doesNotMatch(String(data.error), new RegExp(secret));
+      assert.doesNotMatch(String(data['error']), new RegExp(secret));
     }
   });
 });
@@ -81,7 +81,7 @@ test('ids, dates and search words are checked before the database', async () => 
         body: method === 'PUT' ? visit : undefined,
       });
       assert.equal(status, 400, path);
-      assert.match(String(data.error), new RegExp(message), path);
+      assert.match(String(data['error']), new RegExp(message), path);
     }
   });
 });

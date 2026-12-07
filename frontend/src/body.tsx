@@ -153,7 +153,7 @@ function BodyForm({
   date: string;
   record: BodyRecord | null;
   onSaved: (record: BodyRecord) => void;
-  onCancel?: () => void;
+  onCancel?: (() => void) | undefined;
 }) {
   const [form, setForm] = useState(() => formOf(record));
   const save = useBodyWrite(date, (data) => data as BodyRecord);

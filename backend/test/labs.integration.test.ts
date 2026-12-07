@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record; made-up values only.
@@ -49,23 +49,23 @@ test('a result is created, read back with numbers, changed and deleted', { skip 
     const created = await call('/api/labs', { method: 'POST', body: body() });
     assert.equal(created.status, 201);
     const { visitId: _unused, ...sent } = body();
-    assert.deepEqual(created.data, { id: created.data.id, ...sent, visit: null });
+    assert.deepEqual(created.data, { id: created.data['id'], ...sent, visit: null });
     const id = created.data.id as number;
 
     const listed = await call(`/api/labs?q=${marker}`);
     assert.equal(listed.status, 200);
-    assert.equal((listed.data.results as { id: number }[])[0]!.id, id);
-    assert.equal(listed.data.more, false);
+    assert.equal((listed.data['results'] as { id: number }[])[0]!.id, id);
+    assert.equal(listed.data['more'], false);
 
     const changed = await call(`/api/labs/${id}`, {
       method: 'PUT',
       body: body({ value: 150, unit: null, refLow: null, refHigh: null, note: '공복' }),
     });
     assert.equal(changed.status, 200);
-    assert.equal(changed.data.value, 150);
-    assert.equal(changed.data.unit, null);
-    assert.equal(changed.data.refLow, null);
-    assert.equal(changed.data.note, '공복');
+    assert.equal(changed.data['value'], 150);
+    assert.equal(changed.data['unit'], null);
+    assert.equal(changed.data['refLow'], null);
+    assert.equal(changed.data['note'], '공복');
 
     assert.equal((await call(`/api/labs/${id}`, { method: 'DELETE' })).status, 204);
     assert.equal((await call(`/api/labs/${id}`, { method: 'DELETE' })).status, 404);
@@ -81,13 +81,13 @@ test('the list is newest first, searchable and paged', { skip }, async () => {
     }
     await call('/api/labs', { method: 'POST', body: body({ name: `${marker}-other` }) });
     const first = await call(`/api/labs?q=${marker}-PAGE`);
-    const results = first.data.results as { date: string }[];
+    const results = first.data['results'] as { date: string }[];
     assert.equal(results.length, 20);
-    assert.equal(first.data.more, true);
+    assert.equal(first.data['more'], true);
     assert.equal(results[0]!.date, '1990-03-22');
     const second = await call(`/api/labs?q=${marker}-page&offset=20`);
-    assert.equal((second.data.results as unknown[]).length, 2);
-    assert.equal(second.data.more, false);
+    assert.equal((second.data['results'] as unknown[]).length, 2);
+    assert.equal(second.data['more'], false);
   });
 });
 
@@ -99,18 +99,18 @@ test(
   async () => {
     await withApi(pool, async (call) => {
       const visit = await call('/api/visits', { method: 'POST', body: { date: day, clinic } });
-      const visitId = visit.data.id as number;
+      const visitId = visit.data['id'] as number;
       const created = await call('/api/labs', { method: 'POST', body: body({ visitId }) });
       assert.equal(created.status, 201);
-      assert.deepEqual(created.data.visit, { id: visitId, date: day, clinic });
+      assert.deepEqual(created.data['visit'], { id: visitId, date: day, clinic });
 
       const unknown = await call('/api/labs', {
         method: 'POST',
         body: body({ visitId: 999_999_999 }),
       });
       assert.equal(unknown.status, 400);
-      assert.match(String(unknown.data.error), /could not be found/);
-      const unknownPut = await call(`/api/labs/${created.data.id}`, {
+      assert.match(String(unknown.data['error']), /could not be found/);
+      const unknownPut = await call(`/api/labs/${created.data['id']}`, {
         method: 'PUT',
         body: body({ visitId: 999_999_999 }),
       });
@@ -118,8 +118,8 @@ test(
 
       await call(`/api/visits/${visitId}`, { method: 'DELETE' });
       const after = await call(`/api/labs?q=${marker}-chol`);
-      const row = (after.data.results as { id: number; visit: unknown }[]).find(
-        (result) => result.id === created.data.id,
+      const row = (after.data['results'] as { id: number; visit: unknown }[]).find(
+        (result) => result.id === created.data['id'],
       );
       assert.equal(row?.visit, null);
     });
@@ -156,7 +156,7 @@ test(
 
       const { status, data } = await call(`/api/labs/trend?name=${encodeURIComponent(name)}`);
       assert.equal(status, 200);
-      const points = data.points as {
+      const points = data['points'] as {
         date: string;
         value: number;
         unit: string;
@@ -175,14 +175,14 @@ test(
       assert.equal(points[2]!.unit, 'mg/dL');
 
       const none = await call(`/api/labs/trend?name=${marker}-nothing`);
-      assert.deepEqual(none.data.points, []);
+      assert.deepEqual(none.data['points'], []);
     });
   },
 );
 
 test('the names list has each test once with its count and latest date', { skip }, async () => {
   await withApi(pool, async (call) => {
-    const names = (await call('/api/labs/names')).data.names as {
+    const names = (await call('/api/labs/names')).data['names'] as {
       name: string;
       count: number;
       latest: string;

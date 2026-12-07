@@ -42,11 +42,11 @@ export function createApp(
   options: {
     today?: () => string;
     requestsPerMinute?: number;
-    auth?: express.RequestHandler;
+    auth?: express.RequestHandler | undefined;
     /** shared-ai's public key (PEM); without it the AI tool routes are off (project-standards#711). */
-    toolsPublicKey?: string;
+    toolsPublicKey?: string | undefined;
     /** workout-memo's API address (WORKOUT_MEMO_URL); without it the daily screen says workout-memo cannot be reached (#333). */
-    workoutMemoUrl?: string;
+    workoutMemoUrl?: string | undefined;
     workoutMemoFetch?: Parameters<typeof workoutMemoRouter>[1];
     /** Estimates the nutrients of a typed food (#382); without it such items show "no estimate". */
     estimator?: Estimator;
@@ -58,7 +58,10 @@ export function createApp(
   app.disable('x-powered-by');
   // project-standards#658: a request ID and one JSON log line for every request, first so a 401 has them too.
   app.use(requestLog);
-  apiRateLimit(app, { limitPerMinute: options.requestsPerMinute });
+  apiRateLimit(
+    app,
+    options.requestsPerMinute === undefined ? {} : { limitPerMinute: options.requestsPerMinute },
+  );
   // The restore route reads its own, larger body (backup.ts), so this parser leaves it alone.
   const json = express.json({ limit: '256kb' });
   app.use((req, res, next) => (req.path === '/api/backup/restore' ? next() : json(req, res, next)));

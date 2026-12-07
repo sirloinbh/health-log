@@ -13,7 +13,7 @@ type Seen = { url: string; cookie: string | undefined };
 
 const call = async (
   workoutMemoFetch: (url: string, init: RequestInit) => Promise<Response>,
-  options: { url?: string; cookie?: string; date?: string } = {},
+  options: { url?: string | undefined; cookie?: string; date?: string } = {},
 ) => {
   const { server, port } = await listenForFetch(
     createApp(pool, {
@@ -50,7 +50,7 @@ test('the day is read from workout-memo with the same session cookie and summari
   const seen: Seen[] = [];
   const { status, data } = await call(
     (url, init) => {
-      seen.push({ url, cookie: (init.headers as Record<string, string>).cookie });
+      seen.push({ url, cookie: (init.headers as Record<string, string>)['cookie'] });
       return Promise.resolve(new Response(JSON.stringify(journals)));
     },
     { cookie: 'sirloinbh.session=abc' },

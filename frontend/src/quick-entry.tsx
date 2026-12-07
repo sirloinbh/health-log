@@ -5,16 +5,17 @@ import { Link } from 'react-router';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
 import { Spinner } from './components/ui/spinner';
 import { formatDate } from './daily-date';
+import { FoodNameField } from './food-name-field';
 import { type Health, healthText } from './health';
 import { AddIcon } from './lib/icons';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
+import { useFoodSuggestions } from './use-food-suggestions';
 import { useMealAdd } from './use-meal-add';
 
 const recentKey = apiKey('/api/meals/recent');
@@ -27,14 +28,18 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
   const [waiting, setWaiting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
+  const suggestions = useFoodSuggestions(typed);
 
   /** Adds one serving; resolves to whether it was recorded, so the field can clear. */
-  const addItem = async (name: string) => {
+  const addItem = async (name: string, foodId?: number) => {
     if (adding) return false;
     setError(null);
     setWaiting(name);
     try {
-      const added = await add({ servings: 1, name });
+      // A name that is exactly one stored food adds that food, with its numbers.
+      const added = await add(
+        foodId === undefined ? { servings: 1, name } : { servings: 1, foodId },
+      );
       if (added) await client.invalidateQueries({ queryKey: recentKey, exact: true });
       return added;
     } catch (cause) {
@@ -53,7 +58,8 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
       return;
     }
     // Anything typed while waiting is the next item, not this one.
-    if (await addItem(name)) setTyped((current) => (current === typed ? '' : current));
+    if (await addItem(name, suggestions.foodIdOf(name)))
+      setTyped((current) => (current === typed ? '' : current));
   };
 
   const items = recent.data?.items;
@@ -66,13 +72,14 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
         <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-2">
           <Label htmlFor="quick-item">What did you eat?</Label>
           <div className="flex gap-2">
-            <Input
-              id="quick-item"
-              value={typed}
-              maxLength={100}
-              autoComplete="off"
-              onChange={(event) => setTyped(event.target.value)}
-            />
+            <div className="flex-1">
+              <FoodNameField
+                id="quick-item"
+                value={typed}
+                onValueChange={setTyped}
+                suggestions={suggestions}
+              />
+            </div>
             <BusyButton type="submit" size="lg" busy={adding}>
               Add
             </BusyButton>

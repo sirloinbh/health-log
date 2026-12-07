@@ -1,5 +1,5 @@
 {
-  "centralSha": "38f5dc14560adff3afa79831cf1ff8ec417f8200",
+  "centralSha": "959f4e9e1acfd7d33f2a6aaf29fab26ca116d139",
   "profile": "app",
   "project": "health-log",
   "files": {
@@ -2370,7 +2370,7 @@
     },
     "frontend/tsconfig.json": {
       "mode": "full",
-      "sha256": "e41dcca13115bee1ce0e7702c00a376d463969a59f638d067f1f6429bb26efe4",
+      "sha256": "b352f19d374e762b730573e4f54aaf44cbc2b98c254e695389a8e37d26a4a5bb",
       "source": "templates/app/frontend/tsconfig.json.tmpl"
     },
     "frontend/vite.config.ts": {

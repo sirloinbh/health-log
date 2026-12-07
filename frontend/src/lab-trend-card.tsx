@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
+import { BrushChart } from './components/chart/brush-chart';
 import { LineChart } from './components/chart/chart';
+import type { BrushRange } from './components/chart/chart-data';
 import { DataTable } from './components/table/data-table';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Label } from './components/ui/label';
@@ -13,6 +15,7 @@ import {
   optionText,
   type TestName,
   type Trend,
+  type TrendPoint,
   trendRows,
   unitsOf,
 } from './lab-trend';
@@ -21,13 +24,13 @@ import { errorText } from './lib/use-notice';
 
 const statusWord = { low: 'Below range', normal: 'In range', high: 'Above range' } as const;
 
-function TrendChart({ trend }: { trend: Trend }) {
-  const chart = chartOf(trend.points);
-  const last = trend.points.at(-1);
-  const unit = last && unitsOf(trend.points).length === 1 ? ` (${last.unit})` : '';
+function TrendChart({ name, points }: { name: string; points: TrendPoint[] }) {
+  const chart = chartOf(points);
+  const last = points.at(-1);
+  const unit = last && unitsOf(points).length === 1 ? ` (${last.unit})` : '';
   return (
     <LineChart
-      title={`${trend.name}${unit}`}
+      title={`${name}${unit}`}
       valueLabel="Result"
       data={chart.data}
       band={chart.band}
@@ -39,7 +42,10 @@ function TrendChart({ trend }: { trend: Trend }) {
 }
 
 function TrendView({ trend }: { trend: Trend }) {
-  const { points } = trend;
+  // The period brush (#437): the chart, the range note and the table follow it; the brush itself always shows every result.
+  const [brush, setBrush] = useState<BrushRange | null>(null);
+  const all = trend.points;
+  const points = brush ? all.slice(brush.start, brush.end + 1) : all;
   const latest = points.at(-1);
   if (!latest) {
     return <p className="text-body-sm text-muted-foreground">No results for this test.</p>;
@@ -59,7 +65,18 @@ function TrendView({ trend }: { trend: Trend }) {
           shown only between results with the same unit.
         </p>
       ) : null}
-      <TrendChart trend={trend} />
+      {all.length > 1 ? (
+        <BrushChart
+          title={`${trend.name}: all results`}
+          variant="line"
+          showTotal={false}
+          data={all.map((item) => ({ label: item.date, value: item.value }))}
+          range={brush}
+          onRangeChange={setBrush}
+          className="max-w-xl"
+        />
+      ) : null}
+      <TrendChart name={trend.name} points={points} />
       {range ? (
         <p className="text-caption text-muted-foreground">
           The shaded band is the latest result&apos;s range. {range}.
@@ -160,7 +177,7 @@ export function LabTrendCard() {
             Loading…
           </p>
         ) : null}
-        {selected && trend.data ? <TrendView trend={trend.data} /> : null}
+        {selected && trend.data ? <TrendView key={trend.data.name} trend={trend.data} /> : null}
       </CardContent>
     </Card>
   );

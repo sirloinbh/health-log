@@ -1,8 +1,9 @@
+import { SearchTermHighlight } from './components/search-assist/search-term-highlight';
 import { Combobox } from './components/ui/combobox';
 import type { useFoodSuggestions } from './use-food-suggestions';
 
 /**
- * The food name box with suggestions (#434). Typing a name nothing matches is fine: it is added as typed, and the hint
+ * The food name box with suggestions (#434), with the typed words marked in each suggestion (#492). Typing a name nothing matches is fine: it is added as typed, and the hint
  * under the box says so.
  */
 export function FoodNameField({
@@ -27,6 +28,7 @@ export function FoodNameField({
       maxLength={100}
       options={suggestions.groups}
       listLabel="Food suggestions"
+      renderOption={(option, { query }) => <SearchTermHighlight text={option} query={query} />}
       emptyMessage={
         suggestions.searching
           ? 'Searching stored foods…'

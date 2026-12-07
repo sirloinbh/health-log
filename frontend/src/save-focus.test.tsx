@@ -110,6 +110,8 @@ const cases: {
             junk: { week: { ...week, ...noJunk }, month: { ...month, ...noJunk } },
           },
     fill: async () => {
+      // The add form is in a panel that opens from the card.
+      fireEvent.click(await screen.findByRole('button', { name: 'Add food' }));
       await screen.findByLabelText('What did you eat?');
       change('What did you eat?', '떡볶이');
       return screen.getByRole('button', { name: 'Add' });
@@ -174,7 +176,8 @@ test.each(cases)(
     fireEvent.click(save);
     await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
     // Enter in a field submits the form without pressing the button.
-    fireEvent.submit(save.closest('form') as HTMLElement);
+    // `form` also finds a form named by the button's form attribute (the add panel's button is in its footer).
+    fireEvent.submit((save as HTMLButtonElement).form as HTMLElement);
     expect(writes()).toBe(1);
   },
 );

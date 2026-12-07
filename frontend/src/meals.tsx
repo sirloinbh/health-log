@@ -1,16 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
-import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import { Checkbox } from './components/ui/checkbox';
-import { Input } from './components/ui/input';
-import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { RequestError } from './lib/api';
-import { AddIcon } from './lib/icons';
 import { useApiQuery } from './lib/query';
 import { useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue } from './lib/use-notice';
@@ -19,7 +14,14 @@ import { keyOf, pathOf } from './meal-paths';
 import { useAddItem } from './use-add-item';
 import { useMealAdd } from './use-meal-add';
 
-/** The text field, the amount and the one-tap suggestions that add an item to the day. */
+const AddFoodPanel = lazy(() =>
+  import('./add-food-panel').then((module) => ({ default: module.AddFoodPanel })),
+);
+
+/**
+ * Adds an item to the day (#434): the recent items that add one serving in one tap, and an "Add food" panel (a bottom
+ * sheet on a phone, a side drawer on a wide screen) with the food box, a servings stepper and a sticky Add button.
+ */
 function AddItem({
   adding,
   onAdd,
@@ -27,60 +29,16 @@ function AddItem({
   adding: boolean;
   onAdd: (body: object) => Promise<boolean>;
 }) {
-  const {
-    recent,
-    name,
-    setName,
-    servings,
-    setServings,
-    isJunk,
-    setIsJunk,
-    error,
-    field,
-    send,
-    submit,
-  } = useAddItem({ adding, onAdd });
+  const [open, setOpen] = useState(false);
+  const form = useAddItem({ adding, onAdd, onSaved: () => setOpen(false) });
+  const { recent, send } = form;
 
   return (
     <div className="flex flex-col gap-3">
-      <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-3">
-        <div className="grid grid-cols-[1fr_6rem] gap-3">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="meal-name">What did you eat?</Label>
-            <Input
-              id="meal-name"
-              ref={field}
-              value={name}
-              maxLength={100}
-              autoComplete="off"
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="meal-amount">Amount</Label>
-            <Input
-              id="meal-amount"
-              inputMode="decimal"
-              autoComplete="off"
-              value={servings}
-              onChange={(event) => setServings(event.target.value)}
-            />
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="meal-junk"
-            checked={isJunk}
-            onCheckedChange={(checked) => setIsJunk(checked === true)}
-          />
-          <Label htmlFor="meal-junk">Junk food</Label>
-        </div>
-        <Notice notice={error ? { kind: 'error', text: error } : undefined} />
-        <BusyButton type="submit" className="self-start" busy={adding}>
-          <AddIcon aria-hidden />
-          Add
-        </BusyButton>
-      </form>
+      {/* The panel (sheet, drawer, stepper) loads as its own chunk, so the entry chunk stays small. */}
+      <Suspense fallback={null}>
+        <AddFoodPanel form={form} adding={adding} open={open} onOpenChange={setOpen} />
+      </Suspense>
       {recent.data?.items.length ? (
         <ul aria-label="Recent items" className="flex flex-wrap gap-2">
           {recent.data.items.map(({ name: item }) => (

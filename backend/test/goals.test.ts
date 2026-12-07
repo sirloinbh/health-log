@@ -26,7 +26,7 @@ const rejects = async (path: string, body: unknown, status: number, message: str
   await withApi(pool, async (call) => {
     const { status: actual, data } = await call(path, { method: 'PUT', body });
     assert.equal(actual, status, JSON.stringify(body));
-    assert.match(String(data.error), new RegExp(message));
+    assert.match(String(data['error']), new RegExp(message));
   });
   assert.equal(queries.length, 0);
 };

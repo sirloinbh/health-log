@@ -32,7 +32,7 @@ for (const { name, query, error } of refused) {
     await withApi(untouchedPool(), async (call) => {
       const { status, data } = await call(`/api/search?${query}`);
       assert.equal(status, 400);
-      assert.equal(data.error, error);
+      assert.equal(data['error'], error);
     });
   });
 }
@@ -60,7 +60,7 @@ test('the search asks for the word patterns and answers { results } of content r
     assert.deepEqual(asked[0]?.params, [['%Oat%', '%milk%']]);
     assert.match(asked[0]?.text ?? '', /LIMIT 20/);
     assert.doesNotMatch(asked[0]?.text ?? '', /value|weight_kg|systolic/);
-    assert.deepEqual(data.results, [
+    assert.deepEqual(data['results'], [
       { title: 'Oat clinic', href: '/visits', kind: 'content', snippet: 'Clinic · 2026-11-02' },
       {
         title: `${'x'.repeat(79)}…`,

@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { inSnapshot, testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // A day no other test file uses; everything here is rolled back anyway.
@@ -33,7 +33,7 @@ test(
         const read = async (entries: number) => {
           const answer = await call(`/api/meals/${day}`);
           assert.equal(answer.status, 200);
-          assert.equal((answer.data.entries as unknown[]).length, entries);
+          assert.equal((answer.data['entries'] as unknown[]).length, entries);
         };
         // First, while no savepoint is open: a read-only REPEATABLE READ transaction (snapshotRead).
         await read(0);

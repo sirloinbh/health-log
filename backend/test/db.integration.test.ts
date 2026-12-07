@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Requires health_test with database/migrations applied. Skipped (not passed) otherwise, with the reason.
@@ -22,7 +22,7 @@ test(
     await withApi(pool, async (call) => {
       const { status, data } = await call('/api/health');
       assert.equal(status, 200);
-      assert.equal(data.ok, true);
+      assert.equal(data['ok'], true);
     });
   },
 );

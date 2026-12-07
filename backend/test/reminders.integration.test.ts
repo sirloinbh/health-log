@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record, and apart from the other 1985 tests (June to October). Made-up values only.
@@ -56,7 +56,7 @@ const visit = async (call: Call, nextVisitOn: string | null, extra: object = {})
     body: { date: '1985-11-01', clinic: `${tag}의원`, nextVisitOn, ...extra },
   });
   assert.equal(status, 201, JSON.stringify(data));
-  return Number(data.id);
+  return Number(data['id']);
 };
 
 const medicine = async (call: Call, endOn: string | null) => {
@@ -65,7 +65,7 @@ const medicine = async (call: Call, endOn: string | null) => {
     body: { name: `${tag}정`, startOn: '1985-11-01', endOn },
   });
   assert.equal(status, 201, JSON.stringify(data));
-  return Number(data.id);
+  return Number(data['id']);
 };
 
 const mine = async (call: Call) => {
@@ -218,7 +218,7 @@ test('moving the day reminds again, and an old day cannot be marked', { skip }, 
       // A screen still showing the old day must not hide the new one.
       const stale = await done(call, { kind: 'visit', id: visitId, dueOn: '1985-11-13' });
       assert.equal(stale.status, 404);
-      assert.equal(stale.data.error, 'Reminder not found');
+      assert.equal(stale.data['error'], 'Reminder not found');
       assert.equal((await mine(call)).reminders.length, 1);
 
       // Moving back to the day marked earlier keeps that mark.

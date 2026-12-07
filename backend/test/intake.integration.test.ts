@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { testDatabaseSkip, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 // Far from any real record.
@@ -47,16 +47,16 @@ test('counts go up and down, add up in mg, and stop at 0', { skip }, async () =>
       assert.equal(status, 201);
     }
     const day = (await call('/api/intake/1990-03-05')).data as unknown as Day;
-    assert.deepEqual(day.kinds.coffee, { count: 2, amount: 190 });
+    assert.deepEqual(day.kinds['coffee'], { count: 2, amount: 190 });
     assert.equal(day.caffeineMg, 230);
 
     const minus = await call('/api/intake/1990-03-05/coffee', { method: 'DELETE' });
-    assert.equal((minus.data as unknown as Day).kinds.coffee.count, 1);
+    assert.equal((minus.data as unknown as Day).kinds['coffee']?.count, 1);
 
     for (let i = 0; i < 3; i += 1)
       await call('/api/intake/1990-03-05/energy', { method: 'DELETE' });
     const after = (await call('/api/intake/1990-03-05')).data as unknown as Day;
-    assert.equal(after.kinds.energy.count, 0);
+    assert.equal(after.kinds['energy']?.count, 0);
   });
 });
 
@@ -68,7 +68,7 @@ test('a drink on a past day has no time, other days are separate', { skip }, asy
     );
     assert.equal(rows[0].consumed_at, null);
     const other = (await call('/api/intake/1990-03-07')).data as unknown as Day;
-    assert.equal(other.kinds.tea.count, 0);
+    assert.equal(other.kinds['tea']?.count, 0);
   });
 });
 
@@ -102,6 +102,6 @@ test('the count per kind is limited and bad input is a 400', { skip }, async () 
       await call('/api/intake/1990-03-09', { method: 'POST', body: { kind: 'coffee' } });
     }
     const day = (await call('/api/intake/1990-03-09')).data as unknown as Day;
-    assert.equal(day.kinds.coffee.count, 50);
+    assert.equal(day.kinds['coffee']?.count, 50);
   });
 });

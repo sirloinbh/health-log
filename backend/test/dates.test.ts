@@ -39,7 +39,7 @@ test('a date past either end is a 400 on every day route and the report, before 
       ]) {
         const { status, data } = await call(path);
         assert.equal(status, 400, path);
-        assert.match(String(data.error), /The date is not valid/, path);
+        assert.match(String(data['error']), /The date is not valid/, path);
       }
     }
   });
@@ -65,7 +65,7 @@ test('the other places that take a date use the same ends', async () => {
     ] as const) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, path);
-      assert.match(String(data.error), new RegExp(message), path);
+      assert.match(String(data['error']), new RegExp(message), path);
     }
   });
 });
@@ -88,16 +88,16 @@ test('daysBetween counts whole days, negative when the end is earlier', () => {
 });
 
 test('day arithmetic does not depend on the server time zone or daylight saving', () => {
-  const zone = process.env.TZ;
+  const zone = process.env['TZ'];
   try {
     // Los Angeles springs forward on 2026-03-08: that day is 23 hours long there.
     for (const tz of ['America/Los_Angeles', 'Asia/Seoul', 'UTC']) {
-      process.env.TZ = tz;
+      process.env['TZ'] = tz;
       assert.equal(shiftDay('2026-03-08', 1), '2026-03-09', tz);
       assert.equal(daysBetween('2026-03-01', '2026-03-15'), 14, tz);
     }
   } finally {
-    if (zone === undefined) delete process.env.TZ;
-    else process.env.TZ = zone;
+    if (zone === undefined) delete process.env['TZ'];
+    else process.env['TZ'] = zone;
   }
 });

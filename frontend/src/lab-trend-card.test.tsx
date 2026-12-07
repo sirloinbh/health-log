@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import type { TrendPoint } from './lab-trend';
+import { at } from './test/at';
 import { testQueryClient } from './test/query';
 
 // Made-up values only.
@@ -98,7 +99,7 @@ test('a column heading sorts the results table (#468)', async () => {
     'ascending',
   );
   const rows = within(table).getAllByRole('row').slice(1);
-  expect(rows.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual([
+  expect(rows.map((row) => at(within(row).getAllByRole('cell'), 0).textContent)).toEqual([
     '150 mg/dL',
     '180 mg/dL',
     '190.5 mg/dL',
@@ -131,7 +132,7 @@ test('a test recorded with different units warns and compares only like with lik
   const rows = within(screen.getByRole('table', { name: 'Results of 가상혈당 over time' }))
     .getAllByRole('row')
     .slice(1);
-  expect(rows.map((row) => within(row).getAllByRole('cell')[1].textContent)).toEqual([
+  expect(rows.map((row) => at(within(row).getAllByRole('cell'), 1).textContent)).toEqual([
     '—',
     '—',
     '+1 mmol/L',

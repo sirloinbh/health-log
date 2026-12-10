@@ -1,11 +1,11 @@
 {
-  "centralSha": "fc814b5a4f032faca5da4adb53cd0d40edbc1f60",
+  "centralSha": "37f7a83c41baf21ceb960a16a15f7758ee2b898a",
   "profile": "app",
   "project": "health-log",
   "files": {
     ".claude/hooks/block-forbidden-commands.mjs": {
       "mode": "full",
-      "sha256": "790b43ff72a29e9c9c47f29ddae893a93ab406613918f4833290cb8d1d599288",
+      "sha256": "9fc13864bd422f0912e90cb6a89939886cf6e644a829bb7a7bccd4aaae80519e",
       "source": "templates/common/.claude/hooks/block-forbidden-commands.mjs"
     },
     ".claude/hooks/block-package-installs.mjs": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "77379c07f6e074800c211d9604f989b89f3889ea5e064b5fdf32edfa17064727",
+      "sha256": "cd082d065e91b1ea6953b47ff2fd59d36472c92f7fe0b3fe3c11c0733c3945fb",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -185,7 +185,7 @@
     },
     ".standards/check.mjs": {
       "mode": "full",
-      "sha256": "bdde46d4e9c4a75813e998fd565f06a42f212b49e45c4a05003b13aabfa50f3f",
+      "sha256": "0dbf220d7582965815b11c47a80ac702ce7b203c2e3c607867bff15da66906e8",
       "source": "scripts/standards-check.mjs"
     },
     ".standards/ci-migrate.sh": {
@@ -240,7 +240,7 @@
     },
     ".standards/migration-lint.mjs": {
       "mode": "full",
-      "sha256": "c0656500744c937d8c5a7c8a6033342f0d8160b32997e6f97a5c44c4cf4856a7",
+      "sha256": "7f4e7bc6420067c343c22e9704aa582630f9f594025bc61bf8069509202cb7ac",
       "source": "scripts/migration-lint.mjs"
     },
     ".standards/migration-order.mjs": {
@@ -2205,7 +2205,7 @@
     },
     "frontend/src/lib/apps.ts": {
       "mode": "full",
-      "sha256": "c2168e7e8f77b399073e30173c6c9bbfed049fb868131fc36f002a7893aac332",
+      "sha256": "e8d80b82f4ce754f43d7a285ed5a87191fc0a04fb1206f86cbc926f6838880bd",
       "source": "design-system/delivery/ui/frontend/src/lib/apps.ts.tmpl"
     },
     "frontend/src/lib/auth-config.ts": {
@@ -2450,12 +2450,12 @@
     },
     "scripts/claude-skills.mjs": {
       "mode": "full",
-      "sha256": "76b1ede5f552f83b47df6be4128fbc3c08d5982a717601c0411e12295cd70fd2",
+      "sha256": "1b080fb38889925a6858181467a92eced0f7a5ec2385e1fad1394eb618c8dd3c",
       "source": "templates/app/scripts/claude-skills.mjs"
     },
     "scripts/contract.mjs": {
       "mode": "full",
-      "sha256": "abab9822dac0cd56188812efac00fc306e71f2a89e02d26d5393989bde578b19",
+      "sha256": "8487b5938f5501bc1532983974c853137b8ddd53357bd42449c1da676f705c43",
       "source": "templates/app/scripts/contract.mjs"
     },
     "scripts/gh-project.ps1": {

@@ -8,6 +8,7 @@ import { SwipeToDelete } from './components/touch-actions/swipe-to-delete';
 import { Button } from './components/ui/button';
 import { formatDate } from './daily-date';
 import { EditIcon } from './lib/icons';
+import { ownPress } from './own-press';
 import { groupByMonth } from './visit-groups';
 import { type Visit, visitsPagePath } from './visit-text';
 
@@ -46,7 +47,7 @@ export function VisitTimeline({
                     itemLabel={`${visit.date} ${visit.clinic}`}
                     onDelete={() => onDelete(visit)}
                   >
-                    <div className="flex flex-col gap-3 py-1">
+                    <div className="flex flex-col gap-3 py-1" onPointerDown={ownPress}>
                       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                         {visit.nextVisitOn ? (
                           <>

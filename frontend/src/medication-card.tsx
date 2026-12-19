@@ -3,6 +3,7 @@ import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { EditIcon } from './lib/icons';
 import { howText, type Medication, periodText } from './med-text';
+import { ownPress } from './own-press';
 
 export function MedicationCard({
   item,
@@ -16,7 +17,7 @@ export function MedicationCard({
   const how = howText(item);
   return (
     <SwipeToDelete itemLabel={item.name} onDelete={onDelete} className="rounded-xl">
-      <Card>
+      <Card onPointerDown={ownPress}>
         <CardHeader>
           <CardTitle asHeading="h3" className="wrap-anywhere">
             {item.name}

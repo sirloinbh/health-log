@@ -113,7 +113,9 @@ test(
       await client.query(
         `INSERT INTO body_records (record_date, weight_kg) VALUES ('2026-01-01', 71.5)`,
       );
-      await client.query(`INSERT INTO symptom_notes (note_date, note) VALUES ('2026-01-01', 'A-only-note')`);
+      await client.query(
+        `INSERT INTO symptom_notes (note_date, note) VALUES ('2026-01-01', 'A-only-note')`,
+      );
     } finally {
       await client.query('RESET app.user_id');
       client.release();

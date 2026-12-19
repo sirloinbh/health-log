@@ -87,7 +87,9 @@ function useServerHealth(): Health {
 /** The old medication address opens the merged Clinic page, keeping a visit's ?visit= link (#379). */
 function MedicationsRedirect() {
   const { search } = useLocation();
-  return <Navigate to={`${pages.visits}${search}`} replace />;
+  const params = new URLSearchParams(search);
+  params.set('view', 'medications');
+  return <Navigate to={`${pages.visits}?${params.toString()}`} replace />;
 }
 
 function Page({

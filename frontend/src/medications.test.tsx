@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
-import { toast } from './components/ui/sonner';
+import { toastWithUndo } from './components/toasts/toasts';
 import type { Medication, MedicationLists } from './med-text';
 import { MedicationsPage } from './medications';
 import { preloadPages } from './pages';
@@ -14,6 +14,18 @@ import { mainMenu } from './test/main-menu';
 import { renderWithQuery, testQueryClient, write } from './test/query';
 import { VisitsCard } from './visit-card';
 import type { Visit } from './visit-text';
+
+// The undo toast is replaced so a test can end its window by hand.
+vi.mock('./components/toasts/toasts', () => ({ toastWithUndo: vi.fn() }));
+
+const lastUndo = () => {
+  const options = vi.mocked(toastWithUndo).mock.lastCall?.[0];
+  if (!options) throw new Error('no undo toast was shown');
+  return {
+    undo: () => act(() => options.onUndo()),
+    expire: () => act(() => options.onExpire?.()),
+  };
+};
 
 // The pages are lazy chunks (#425); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -119,6 +131,7 @@ test('the Clinic page lists the medicines, split into taken now and finished', a
   const menu = mainMenu();
   fireEvent.click(within(menu).getByRole('link', { name: 'Clinic' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Clinic' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: 'Medications' }));
 
   const current = await screen.findByRole('region', { name: 'Taking now 1' });
   expect(within(current).getByRole('heading', { name: '가상정' })).toBeInTheDocument();
@@ -240,10 +253,10 @@ test('a visit’s link opens a medicine linked to it, starting on its day', asyn
   await waitFor(() =>
     expect(within(dialog()).getByLabelText('Prescribing clinic visit')).toHaveValue('7'),
   );
-  expect(window.location.search).toBe('');
+  expect(window.location.search).toBe('?view=medications');
 });
 
-test('deleting asks first, removes the medicine and keeps keyboard focus on the page', async () => {
+test('deleting hides the medicine, offers Undo, deletes when the toast ends and keeps focus', async () => {
   let deleted = false;
   const fetchMock = serve((_url, init) => {
     if (init?.method === 'DELETE') {
@@ -252,18 +265,28 @@ test('deleting asks first, removes the medicine and keeps keyboard focus on the 
     }
     return json(lists({ past: deleted ? [] : [finished] }));
   });
-  const success = vi.spyOn(toast, 'success');
   open();
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 가상캡슐' }));
-  const confirm = screen.getByRole('dialog', { name: 'Delete this medication record?' });
-  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
 
   expect(await screen.findByText('No finished medication.')).toBeInTheDocument();
-  expect(at(writes(fetchMock), 0)[0]).toBe('/api/medications/4');
-  expect(success).toHaveBeenCalledWith('Deleted');
+  expect(writes(fetchMock)).toHaveLength(0);
   await waitFor(() =>
     expect(screen.getByRole('heading', { level: 2, name: 'Medications' })).toHaveFocus(),
   );
+  lastUndo().expire();
+  await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
+  expect(at(writes(fetchMock), 0)[0]).toBe('/api/medications/4');
+});
+
+test('Undo brings the medicine back and sends no delete', async () => {
+  const fetchMock = serve(() => json(lists({ past: [finished] })));
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete 가상캡슐' }));
+  expect(await screen.findByText('No finished medication.')).toBeInTheDocument();
+
+  lastUndo().undo();
+  expect(await screen.findByRole('button', { name: 'Edit 가상캡슐' })).toBeInTheDocument();
+  expect(writes(fetchMock)).toHaveLength(0);
 });
 
 test('a failed save keeps the dialog, what was typed and the focus inside it', async () => {
@@ -310,7 +333,7 @@ test('the daily card lists the medicines taken that day', async () => {
   expect(within(part).getByText('· 500mg · twice a day after meals')).toBeInTheDocument();
   expect(within(part).getByRole('link', { name: 'View medication records' })).toHaveAttribute(
     'href',
-    '/visits',
+    '/visits?view=medications',
   );
   expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/medications?date=2026-03-12');
 });

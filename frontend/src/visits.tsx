@@ -1,18 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pill } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { toastWithUndo } from './components/toasts/toasts';
 import { Button } from './components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
 import { Input } from './components/ui/input';
 import { Notice } from './components/ui/notice';
 import { toast } from './components/ui/sonner';
-import { formatDate, inDailyRange, isValidDate } from './daily-date';
+import { inDailyRange, isValidDate } from './daily-date';
 import { RequestError, requestJson } from './lib/api';
-import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
+import { AddIcon } from './lib/icons';
 import { apiKey } from './lib/query';
 import { useApiWrite } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
@@ -22,86 +20,8 @@ import { MoreFoodsButton } from './more-foods-button';
 import { remindersPath } from './reminder-text';
 import { useReturnFocus } from './return-focus';
 import { VisitDialog } from './visit-dialog';
-import { type Visit, visitsPagePath, visitsPath } from './visit-text';
-
-function VisitCard({
-  visit,
-  onEdit,
-  onDelete,
-}: {
-  visit: Visit;
-  onEdit: (opener: HTMLElement) => void;
-  onDelete: () => Promise<unknown>;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle asHeading="h2" className="wrap-anywhere">
-          {visit.clinic}
-        </CardTitle>
-        <p className="text-body-sm text-muted-foreground">{formatDate(visit.date)}</p>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-body-sm">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-          {visit.nextVisitOn ? (
-            <>
-              <dt className="text-muted-foreground">Next appointment</dt>
-              <dd>{formatDate(visit.nextVisitOn)}</dd>
-            </>
-          ) : null}
-          {visit.reason ? (
-            <>
-              <dt className="text-muted-foreground">Reason</dt>
-              <dd className="wrap-anywhere">{visit.reason}</dd>
-            </>
-          ) : null}
-          {visit.treatment ? (
-            <>
-              <dt className="text-muted-foreground">Treatment</dt>
-              <dd className="wrap-anywhere">{visit.treatment}</dd>
-            </>
-          ) : null}
-        </dl>
-        <div className="flex flex-wrap justify-end gap-2">
-          <ConfirmDialog
-            title="Delete this clinic visit?"
-            description="This cannot be undone."
-            onConfirm={onDelete}
-            trigger={
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Delete ${visit.date} ${visit.clinic}`}
-              >
-                <DeleteIcon aria-hidden />
-                Delete
-              </Button>
-            }
-          />
-          <Button asChild variant="outline" size="sm">
-            {/* Records what was prescribed here, linked to this visit (#40). */}
-            <Link
-              to={`${visitsPagePath}?visit=${visit.id}&date=${visit.date}`}
-              aria-label={`${visit.date} ${visit.clinic} prescribed medication records`}
-            >
-              <Pill aria-hidden />
-              Prescribed medication
-            </Link>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Edit ${visit.date} ${visit.clinic}`}
-            onClick={(event) => onEdit(event.currentTarget)}
-          >
-            <EditIcon aria-hidden />
-            Edit
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+import { type Visit, visitsPath } from './visit-text';
+import { VisitTimeline } from './visit-timeline';
 
 type Page = { visits: Visit[]; more: boolean };
 
@@ -136,7 +56,10 @@ export function VisitsPage({ today }: { today: string | null | undefined }) {
   // and when that search fails.
   const [shown, setShown] = useState<{ words: string; page: Page } | null>(null);
   if (list.data && shown?.page !== list.data) setShown({ words, page: list.data });
-  const visits = shown?.page.visits ?? null;
+  // Visits whose delete can still be undone are hidden now and deleted when the undo toast ends (#438).
+  const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set());
+  const loaded = shown?.page.visits ?? null;
+  const visits = loaded && hidden.size ? loaded.filter((item) => !hidden.has(item.id)) : loaded;
   const more = shown?.page.more ?? false;
   const applied = shown?.words ?? '';
   const [loadingMore, setLoadingMore] = useState(false);
@@ -192,7 +115,14 @@ export function VisitsPage({ today }: { today: string | null | undefined }) {
     // Without a usable date, wait for the server's today rather than open on a blank one.
     // If the server cannot say, open anyway and let the date be picked.
     if (!inRange && today === undefined) return;
-    setParams({}, { replace: true });
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('new');
+        return next;
+      },
+      { replace: true },
+    );
     setEditing({ visit: null, date: inRange ? asked : (today ?? '') });
   }, [asked, setParams, today]);
 
@@ -233,25 +163,45 @@ export function VisitsPage({ today }: { today: string | null | undefined }) {
     returnFocus();
   };
 
-  const remove = async (visit: Visit) => {
+  const unhide = (id: number) =>
+    setHidden((current) => {
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+
+  /** The undo window is over: deletes the visit for good. A failure brings it back with the reason. */
+  const commitDelete = async (visit: Visit) => {
     try {
       await remover.mutateAsync({ path: `${visitsPath}/${visit.id}`, method: 'DELETE' });
     } catch (cause) {
-      // Already gone counts as deleted; anything else keeps the dialog open with the reason.
+      // Already gone counts as deleted; anything else puts the visit back with the reason.
       if (!(cause instanceof RequestError && cause.status === 404)) {
+        unhide(visit.id);
         toast.error(errorText(cause));
-        throw cause;
+        return;
       }
     }
-    toast.success('Deleted');
-    // Dropped now, so its delete button is not what the closing dialog hands focus back to.
+    const key = listKey(askedWords.current);
     client.setQueryData<Page>(
-      listKey(words),
+      key,
       (current) =>
         current && { ...current, visits: current.visits.filter((item) => item.id !== visit.id) },
     );
+    unhide(visit.id);
+    reload(client.getQueryData<Page>(key)?.visits.length ?? 0);
+  };
+
+  /** Hides the visit and offers Undo; the delete itself waits for the toast to end. */
+  const remove = (visit: Visit) => {
+    setHidden((current) => new Set(current).add(visit.id));
+    // The pressed Delete button goes away with the visit, so focus moves to the heading.
     setMoveFocus((count) => count + 1);
-    reload((visits?.length ?? 0) - 1);
+    toastWithUndo({
+      message: 'Visit deleted',
+      onUndo: () => unhide(visit.id),
+      onExpire: () => void commitDelete(visit),
+    });
   };
 
   return (
@@ -302,16 +252,11 @@ export function VisitsPage({ today }: { today: string | null | undefined }) {
         />
       ) : null}
       {visits?.length ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {visits.map((visit) => (
-            <VisitCard
-              key={visit.id}
-              visit={visit}
-              onEdit={(opener) => openDialog(opener, visit)}
-              onDelete={() => remove(visit)}
-            />
-          ))}
-        </div>
+        <VisitTimeline
+          visits={visits}
+          onEdit={(opener, visit) => openDialog(opener, visit)}
+          onDelete={remove}
+        />
       ) : null}
       {/* Always in the page: a status region added along with its text may not be read out. */}
       <p
@@ -345,7 +290,7 @@ export function VisitsPage({ today }: { today: string | null | undefined }) {
             closeDialog();
             toast.success('Saved');
             // A new visit takes a place in the list, so one more is read to keep the last one shown.
-            reload((visits?.length ?? 0) + (editing.visit ? 0 : 1));
+            reload((loaded?.length ?? 0) + (editing.visit ? 0 : 1));
           }}
         />
       ) : null}

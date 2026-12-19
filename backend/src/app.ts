@@ -26,6 +26,7 @@ import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { symptomsRouter } from './symptoms.js';
 import { rejectNul } from './text.js';
+import { scopedPool, userScope } from './user-scope.js';
 import { visitsRouter } from './visits.js';
 import { workoutMemoRouter } from './workout-memo.js';
 
@@ -38,7 +39,7 @@ setInt8Parser(types);
 types.setTypeParser(1700, (value) => Number(value));
 
 export function createApp(
-  pool: Pool,
+  basePool: Pool,
   options: {
     today?: () => string;
     requestsPerMinute?: number;
@@ -54,6 +55,9 @@ export function createApp(
 ) {
   // "Today" follows the service time zone (Asia/Seoul), not the server clock's zone.
   const today = options.today ?? (() => serviceDate());
+  // With the sign-in on, every request's queries run as the signed-in user (#422). A local run without sign-in
+  // uses the plain pool.
+  const pool = options.auth ? scopedPool(basePool) : basePool;
   const app = express();
   app.disable('x-powered-by');
   // project-standards#658: a request ID and one JSON log line for every request, first so a 401 has them too.
@@ -67,7 +71,10 @@ export function createApp(
   app.use((req, res, next) => (req.path === '/api/backup/restore' ? next() : json(req, res, next)));
   app.use(rejectNul);
   // #167: the shared sign-in guards every /api route except /api/health, before any route registers.
-  if (options.auth) app.use('/api', options.auth);
+  if (options.auth) {
+    app.use('/api', options.auth);
+    app.use('/api', userScope());
+  }
   app.get('/api/me', meHandler);
   app.get('/api/health', async (_req, res) => {
     await pool.query('SELECT 1');

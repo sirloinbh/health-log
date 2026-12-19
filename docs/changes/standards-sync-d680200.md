@@ -5,6 +5,7 @@ The sync raised shared package versions in `package.json`, but the lockfile stil
 ## Change
 
 - `package-lock.json`: regenerated with `npm install --ignore-scripts --package-lock-only`.
+- `backend/test/sign-in.test.ts`: the /me expectation includes the new auth-client 1.2.0 fields.
 
 ## Checks
 

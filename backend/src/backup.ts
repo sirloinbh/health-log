@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { type Db, inTransaction, snapshotRead } from './db.js';
 import { HttpError, MAX_ISSUES } from './standard/http.js';
+import { currentIsOwner } from './user-scope.js';
 
 // A full JSON backup of every table and a restore from it (#429). The table list is read from the database, never
 // written here, so a table a later migration adds is in the backup without a code change. Rows travel as the JSON
@@ -18,6 +19,13 @@ const skipped = ['schema_migrations'];
 
 /** A restore body can be larger than the 256 kb other routes take; the proxy in front sets its own limit. */
 const restoreLimit = '8mb';
+
+// The signed-in user of this connection (the id the request's pool set), or 'local' like the default of every user_id
+// column (#422). The backup and the restore name it themselves, so they never depend on row-level security alone.
+const me = "coalesce(nullif(current_setting('app.user_id', true), ''), 'local')";
+
+const hasUser = (columns: Column[] | undefined) =>
+  (columns ?? []).some((column) => column.name === 'user_id');
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
@@ -104,8 +112,17 @@ export async function makeBackup(pool: Pool): Promise<Backup> {
       const layout = await readLayout(client);
       const tables: Backup['tables'] = {};
       for (const table of [...layout.tables].sort()) {
+        // A table of user data holds the signed-in user's rows, without the user_id (every row belongs to whoever
+        // restores it). A shared table (the Level module) is the owner's alone (#422).
+        const scoped = hasUser(layout.columns.get(table));
+        if (!scoped && !currentIsOwner()) {
+          tables[table] = [];
+          continue;
+        }
         const { rows } = await client.query<{ rows: Record<string, unknown>[] }>(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM ${quote(table)} t`,
+          scoped
+            ? `SELECT coalesce(jsonb_agg(to_jsonb(t) - 'user_id'), '[]'::jsonb) AS rows FROM ${quote(table)} t WHERE t.user_id = ${me}`
+            : `SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM ${quote(table)} t`,
         );
         tables[table] = rows[0]?.rows ?? [];
       }
@@ -155,7 +172,9 @@ function layoutProblems(input: RestoreInput, layout: Layout, version: string) {
       problems.push(`tables.${table}: missing`);
       continue;
     }
+    // A file's own user_id is ignored: every row belongs to the user who restores it (#422).
     const known = new Set((layout.columns.get(table) ?? []).map((column) => column.name));
+    known.add('user_id');
     rows.forEach((row, index) => {
       for (const key of Object.keys(row)) {
         if (!known.has(key)) problems.push(`tables.${table}.${index}.${key}: unknown column`);
@@ -189,8 +208,9 @@ function rowsProblem(table: string, error: unknown) {
 
 async function insertRows(client: PoolClient, table: string, columns: Column[], rows: unknown[]) {
   if (rows.length === 0) return;
+  // user_id is left to its default (the signed-in user), whatever the file says.
   const list = columns
-    .filter((column) => !column.generated)
+    .filter((column) => !column.generated && column.name !== 'user_id')
     .map((column) => quote(column.name))
     .join(', ');
   const target = quote(table);
@@ -210,7 +230,15 @@ async function restoreBackup(pool: Pool, input: RestoreInput) {
     const layout = await readLayout(client);
     const problems = layoutProblems(input, layout, await schemaVersion(client));
     if (problems.length > 0) throw toProblem(problems);
-    await client.query(`TRUNCATE ${layout.tables.map(quote).join(', ')}`);
+    // Replace this user's rows, children before the tables they point to; the shared tables (the Level module, the
+    // owner's alone) are emptied as before. Other users' rows stay (#422).
+    const shared = layout.tables.filter((table) => !hasUser(layout.columns.get(table)));
+    for (const table of [...layout.tables].reverse()) {
+      if (hasUser(layout.columns.get(table))) {
+        await client.query(`DELETE FROM ${quote(table)} WHERE user_id = ${me}`);
+      }
+    }
+    if (shared.length > 0) await client.query(`TRUNCATE ${shared.map(quote).join(', ')}`);
     const counts: Record<string, number> = {};
     for (const table of layout.tables) {
       const columns = layout.columns.get(table) ?? [];
@@ -224,11 +252,14 @@ async function restoreBackup(pool: Pool, input: RestoreInput) {
         throw error;
       }
       counts[table] = rows.length;
-      // Identity and serial columns continue after the largest restored id, so the next insert cannot collide.
+      // Identity and serial columns continue after the largest restored id, so the next insert cannot collide. The
+      // sequence is only raised, never lowered: another user's rows may hold higher ids that this user cannot see.
       for (const column of columns.filter((item) => item.sequence)) {
         await client.query(
-          `SELECT setval(pg_get_serial_sequence($1, $2), coalesce(max(${quote(column.name)}), 1), max(${quote(column.name)}) IS NOT NULL)
-           FROM ${quote(table)}`,
+          `SELECT setval(seq.name::regclass, top.m) FROM (SELECT pg_get_serial_sequence($1, $2) AS name) seq,
+             (SELECT max(${quote(column.name)}) AS m FROM ${quote(table)}) top
+           WHERE top.m IS NOT NULL AND top.m >= coalesce((SELECT last_value FROM pg_sequences
+             WHERE quote_ident(schemaname) || '.' || quote_ident(sequencename) = seq.name), 0)`,
           [quote(table), column.name],
         );
       }

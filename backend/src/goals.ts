@@ -228,7 +228,7 @@ export function goalsRouter(pool: Pool, today: () => string) {
     const goals = await inTransaction(pool, async (client) => {
       await client.query(
         `INSERT INTO goals (item, effective_from, target) VALUES ($1, $2, $3)
-         ON CONFLICT (item, effective_from) DO UPDATE SET
+         ON CONFLICT (user_id, item, effective_from) DO UPDATE SET
            target = EXCLUDED.target,
            updated_at = now()`,
         [item, input.from, input.target],

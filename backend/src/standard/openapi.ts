@@ -78,7 +78,11 @@ const SESSION_COOKIE = 'sirloinbh.session_token';
 
 /** A Zod schema as OpenAPI 3.1 (JSON Schema 2020-12). A type JSON Schema cannot express throws. */
 export function schemaOf(schema: ZodType, io: 'input' | 'output' = 'input'): Json {
-  const json = toJSONSchema(schema, { target: 'draft-2020-12', io, unrepresentable: 'throw' }) as Json;
+  const json = toJSONSchema(schema, {
+    target: 'draft-2020-12',
+    io,
+    unrepresentable: 'throw',
+  }) as Json;
   delete json['$schema'];
   return json;
 }
@@ -104,13 +108,18 @@ const errorFieldsSchema = {
   items: {
     type: 'object',
     properties: {
-      path: { type: 'string', description: 'Where the field is in the input, joined by dots (items.0.name)' },
+      path: {
+        type: 'string',
+        description: 'Where the field is in the input, joined by dots (items.0.name)',
+      },
       message: { type: 'string', description: 'The message for this field' },
     },
     required: ['path', 'message'],
   },
 };
-const errorRef = { content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } };
+const errorRef = {
+  content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
+};
 
 /** Fails on a table entry the document cannot describe, naming the route, instead of writing a wrong document. */
 function checkOperation(route: string, op: Operation) {
@@ -119,17 +128,21 @@ function checkOperation(route: string, op: Operation) {
     throw new Error(`${route}: the key must be 'METHOD /path'`);
   }
   if (op.status.length === 0) throw new Error(`${route}: status needs at least the success status`);
-  if (op.response && op.produces) throw new Error(`${route}: response and produces cannot both describe the success body`);
-  if (op.response && op.status[0] === 204) throw new Error(`${route}: a 204 answer has no body, so it cannot have a response schema`);
+  if (op.response && op.produces)
+    throw new Error(`${route}: response and produces cannot both describe the success body`);
+  if (op.response && op.status[0] === 204)
+    throw new Error(`${route}: a 204 answer has no body, so it cannot have a response schema`);
   const names = [...path.matchAll(/:(\w+)/g)].map(([, name]) => name);
   const repeated = names.find((name, index) => names.indexOf(name) !== index);
   if (repeated) throw new Error(`${route}: the path parameter :${repeated} appears twice`);
   for (const name of Object.keys(op.params ?? {})) {
-    if (!names.includes(name)) throw new Error(`${route}: params lists '${name}', which is not a parameter of the path`);
+    if (!names.includes(name))
+      throw new Error(`${route}: params lists '${name}', which is not a parameter of the path`);
   }
   const headers = Object.keys(op.headers ?? {}).map((name) => name.toLowerCase());
   const twice = headers.find((name, index) => headers.indexOf(name) !== index);
-  if (twice) throw new Error(`${route}: the header '${twice}' is listed twice (header names ignore case)`);
+  if (twice)
+    throw new Error(`${route}: the header '${twice}' is listed twice (header names ignore case)`);
 }
 
 export function buildOpenApi(options: OpenApiOptions) {
@@ -138,7 +151,10 @@ export function buildOpenApi(options: OpenApiOptions) {
     Error: {
       type: 'object',
       properties: {
-        error: { type: 'string', description: options.errorDescription ?? 'A short message for the user' },
+        error: {
+          type: 'string',
+          description: options.errorDescription ?? 'A short message for the user',
+        },
         ...(options.errorFields ? { fields: errorFieldsSchema } : {}),
       },
       required: ['error'],
@@ -150,17 +166,27 @@ export function buildOpenApi(options: OpenApiOptions) {
     const op = options.operations[route];
     if (!op) continue;
     checkOperation(route, op);
-    const parameters: Json[] =[...path.matchAll(/:(\w+)/g)].map(([, name = '']) => ({
+    const parameters: Json[] = [...path.matchAll(/:(\w+)/g)].map(([, name = '']) => ({
       name,
       in: 'path',
       required: true,
-      schema: op.params?.[name] ? schemaOf(op.params[name]) : isIdName(name) ? { type: 'integer', minimum: 1 } : { type: 'string' },
+      schema: op.params?.[name]
+        ? schemaOf(op.params[name])
+        : isIdName(name)
+          ? { type: 'integer', minimum: 1 }
+          : { type: 'string' },
     }));
     if (op.query) {
-      const query = schemaOf(op.query) as { type?: unknown; properties?: Json; required?: string[] };
+      const query = schemaOf(op.query) as {
+        type?: unknown;
+        properties?: Json;
+        required?: string[];
+      };
       // A union or an intersection has no `properties`: its parameters would silently be left out of the document.
       if (query.type !== 'object' || typeof query.properties !== 'object') {
-        throw new Error(`${route}: query must be a Zod object (a union or intersection cannot be listed as parameters)`);
+        throw new Error(
+          `${route}: query must be a Zod object (a union or intersection cannot be listed as parameters)`,
+        );
       }
       for (const [name, schema] of Object.entries(query.properties)) {
         parameters.push({ name, in: 'query', required: !!query.required?.includes(name), schema });
@@ -181,7 +207,9 @@ export function buildOpenApi(options: OpenApiOptions) {
       const described = schemaOf(zodSchema, 'output');
       // The same name on two routes (a list and a create both answer `Item`) must mean the same schema.
       if (name in schemas && JSON.stringify(schemas[name]) !== JSON.stringify(described)) {
-        throw new Error(`${route}: the component name '${name}' is already used for a different schema`);
+        throw new Error(
+          `${route}: the component name '${name}' is already used for a different schema`,
+        );
       }
       schemas[name] = described;
     }
@@ -191,7 +219,13 @@ export function buildOpenApi(options: OpenApiOptions) {
       [success]: {
         description: text[success] ?? String(success),
         ...(op.produces ? { content: { [op.produces]: { schema: { type: 'string' } } } } : {}),
-        ...(op.response ? { content: { 'application/json': { schema: { $ref: `#/components/schemas/${op.response[0]}` } } } } : {}),
+        ...(op.response
+          ? {
+              content: {
+                'application/json': { schema: { $ref: `#/components/schemas/${op.response[0]}` } },
+              },
+            }
+          : {}),
       },
     };
     for (const status of errorStatuses(op)) {
@@ -207,7 +241,9 @@ export function buildOpenApi(options: OpenApiOptions) {
         ? {
             requestBody: {
               required: true,
-              content: { 'application/json': { schema: { $ref: `#/components/schemas/${op.body[0]}` } } },
+              content: {
+                'application/json': { schema: { $ref: `#/components/schemas/${op.body[0]}` } },
+              },
             },
           }
         : {}),

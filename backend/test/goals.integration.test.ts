@@ -82,7 +82,7 @@ const eat = (date: string, calories: number | null, protein: number | null, serv
 const drinks = async (date: string, drank: boolean) => {
   await pool.query(
     `INSERT INTO day_checks (record_date, drank) VALUES ($1, $2)
-     ON CONFLICT (record_date) DO UPDATE SET drank = EXCLUDED.drank`,
+     ON CONFLICT (user_id, record_date) DO UPDATE SET drank = EXCLUDED.drank`,
     [date, drank],
   );
 };

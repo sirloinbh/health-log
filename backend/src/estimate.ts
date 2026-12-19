@@ -39,7 +39,7 @@ const store = async (pool: Pool, entryId: number, name: string, estimate: Estima
       `INSERT INTO foods (name, serving_size, serving_unit, calories, carbs, protein, fat, sugars,
          sodium, source_type)
        VALUES ($1, 1, 'serving', $2, $3, $4, $5, $6, $7, 'estimate')
-       ON CONFLICT (name, (COALESCE(brand, ''))) DO NOTHING
+       ON CONFLICT (user_id, name, (COALESCE(brand, ''))) DO NOTHING
        RETURNING id`,
       [
         name,

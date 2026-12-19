@@ -26,7 +26,7 @@ import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { symptomsRouter } from './symptoms.js';
 import { rejectNul } from './text.js';
-import { scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 import { visitsRouter } from './visits.js';
 import { workoutMemoRouter } from './workout-memo.js';
 
@@ -44,6 +44,8 @@ export function createApp(
     today?: () => string;
     requestsPerMinute?: number;
     auth?: express.RequestHandler | undefined;
+    /** Who may use the API while the database does not keep users apart (#422); see user-scope.ts. Unset: everyone. */
+    access?: Access | undefined;
     /** shared-ai's public key (PEM); without it the AI tool routes are off (project-standards#711). */
     toolsPublicKey?: string | undefined;
     /** workout-memo's API address (WORKOUT_MEMO_URL); without it the daily screen says workout-memo cannot be reached (#333). */
@@ -73,7 +75,7 @@ export function createApp(
   // #167: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) {
     app.use('/api', options.auth);
-    app.use('/api', userScope());
+    app.use('/api', userScope(options.access));
   }
   app.get('/api/me', meHandler);
   app.get('/api/health', async (_req, res) => {
@@ -103,7 +105,7 @@ export function createApp(
   // call token, not the session, is the check. The token must name its tool and carry a jti (#822).
   registerToolRoutes(app, {
     app: 'health-log',
-    tools,
+    tools: options.auth ? toolsAsCaller(tools) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,

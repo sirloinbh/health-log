@@ -3,7 +3,13 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { currentUserId, scopedPool, userScope } from '../src/user-scope.js';
+import {
+  accessFromEnv,
+  currentUserId,
+  scopedPool,
+  toolsAsCaller,
+  userScope,
+} from '../src/user-scope.js';
 
 type Call = { text: string; values?: unknown[] };
 
@@ -35,7 +41,11 @@ function fakePool(options: { failReset?: boolean } = {}) {
   return { pool: pool as unknown as Pool, calls, state };
 }
 
-const runAs = (req: object, run: () => Promise<unknown>) =>
+const runAs = (
+  req: object,
+  run: () => Promise<unknown>,
+  access?: { ownerUserId: string | undefined; isolated: boolean },
+) =>
   new Promise<{ status: number | undefined; result: unknown }>((resolve, reject) => {
     let status: number | undefined;
     const res = {
@@ -47,7 +57,7 @@ const runAs = (req: object, run: () => Promise<unknown>) =>
         resolve({ status, result: undefined });
       },
     };
-    userScope()(req as never, res as never, () => {
+    userScope(access)(req as never, res as never, () => {
       run().then((result) => resolve({ status, result }), reject);
     });
   });
@@ -95,4 +105,48 @@ test('a request with no user is refused; the health check is not', async () => {
   assert.equal(refused.status, 401);
   const health = await runAs({ path: '/health' }, async () => currentUserId());
   assert.equal(health.result, undefined);
+});
+
+test('while the role skips row-level security only the owner is let in; the Level menu is the owner’s alone', async () => {
+  const open = { ownerUserId: 'owner', isolated: false };
+  const closed = { ownerUserId: 'owner', isolated: true };
+  const ask = (user: string, path: string, access: typeof open) =>
+    runAs({ path, user: { id: user } }, async () => 'ran', access).then((r) => r.status);
+  assert.equal(await ask('other', '/educations', open), 403);
+  assert.equal(await ask('owner', '/educations', open), undefined);
+  assert.equal(await ask('other', '/educations', closed), undefined);
+  for (const path of ['/level', '/backup/restore']) {
+    assert.equal(await ask('other', path, closed), 403, path);
+    assert.equal(await ask('owner', path, closed), undefined, path);
+  }
+});
+
+test('without OWNER_USER_ID the API refuses to start on a role that skips row-level security', async () => {
+  const pool = (isolated: boolean) => ({ query: async () => ({ rows: [{ isolated }] }) });
+  await assert.rejects(accessFromEnv(pool(false) as never, {}), /OWNER_USER_ID is required/);
+  assert.deepEqual(await accessFromEnv(pool(false) as never, { OWNER_USER_ID: 'owner' }), {
+    ownerUserId: 'owner',
+    isolated: false,
+  });
+  assert.deepEqual(await accessFromEnv(pool(true) as never, {}), {
+    ownerUserId: undefined,
+    isolated: true,
+  });
+});
+
+test('a read tool runs as the caller; a write tool is left to the transaction that already names the caller', async () => {
+  const seen: Array<string | undefined> = [];
+  const make = (access: 'read' | 'write') => ({
+    access,
+    run: async () => {
+      seen.push(currentUserId());
+      return { result: 'ok' };
+    },
+  });
+  const [read, write] = toolsAsCaller([make('read'), make('write')]);
+  const context = { db: {}, caller: { owner: 'user-7' } };
+  type Run = (input: unknown, context: unknown) => Promise<unknown>;
+  await (read?.run as unknown as Run)({}, context);
+  await (write?.run as unknown as Run)({}, context);
+  assert.deepEqual(seen, ['user-7', undefined]);
 });

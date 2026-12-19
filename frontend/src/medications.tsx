@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { toastWithUndo } from './components/toasts/toasts';
 import { Button } from './components/ui/button';
 import { toast } from './components/ui/sonner';
 import { inDailyRange, isValidDate } from './daily-date';
@@ -26,6 +27,16 @@ const sections = [
   { key: 'past', title: 'Past medication', empty: 'No finished medication.' },
 ] as const;
 
+function hideMedicines(lists: MedicationLists, hidden: ReadonlySet<number>): MedicationLists {
+  const keep = (items: Medication[]) => items.filter((item) => !hidden.has(item.id));
+  return {
+    ...lists,
+    current: keep(lists.current),
+    upcoming: keep(lists.upcoming),
+    past: keep(lists.past),
+  };
+}
+
 /**
  * A new medicine starts on today in the service time zone by this device's clock, so adding never
  * waits for the server (user decision on #204, #306). The date stays editable.
@@ -34,7 +45,10 @@ export function MedicationsPage() {
   const [params, setParams] = useSearchParams();
   const query = useApiQuery<MedicationLists>(listsKey, medicationsPath);
   // A failed read keeps the lists already shown.
-  const lists = query.data ?? null;
+  // Medicines whose delete can still be undone are hidden now and deleted when the undo toast ends (#438).
+  const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set());
+  const loaded = query.data ?? null;
+  const lists = loaded && hidden.size ? hideMedicines(loaded, hidden) : loaded;
   const everyMedicine = lists ? [...lists.current, ...lists.upcoming, ...lists.past] : [];
   // The recent visits offered as where a medicine was prescribed; without them it can still be saved.
   const recent = useApiQuery<{ visits: Visit[] }>(recentVisitsKey, visitsPath);
@@ -64,7 +78,8 @@ export function MedicationsPage() {
   useEffect(() => {
     if (askedVisit === null) return;
     const inRange = askedDate !== null && isValidDate(askedDate) && inDailyRange(askedDate);
-    setParams({}, { replace: true });
+    // Keeps the Medications view in the address, drops only the link's own words.
+    setParams({ view: 'medications' }, { replace: true });
     setEditing({
       item: null,
       start: {
@@ -84,20 +99,50 @@ export function MedicationsPage() {
     returnFocus();
   };
 
-  const removeMedication = (item: Medication) =>
-    remove(`${medicationsPath}/${item.id}`, () => {
-      // Dropped now, so its delete button is not what the closing dialog hands focus back to.
-      client.setQueryData<MedicationLists>(listsKey, (current) =>
-        current
-          ? {
-              ...current,
-              current: current.current.filter((other) => other.id !== item.id),
-              upcoming: current.upcoming.filter((other) => other.id !== item.id),
-              past: current.past.filter((other) => other.id !== item.id),
-            }
-          : current,
-      );
+  const unhide = (id: number) =>
+    setHidden((current) => {
+      const next = new Set(current);
+      next.delete(id);
+      return next;
     });
+
+  /** The undo window is over: deletes the medicine for good. A failure brings it back (the reason is toasted). */
+  const commitDelete = async (item: Medication) => {
+    try {
+      await remove(
+        `${medicationsPath}/${item.id}`,
+        () => {
+          client.setQueryData<MedicationLists>(listsKey, (current) =>
+            current
+              ? {
+                  ...current,
+                  current: current.current.filter((other) => other.id !== item.id),
+                  upcoming: current.upcoming.filter((other) => other.id !== item.id),
+                  past: current.past.filter((other) => other.id !== item.id),
+                }
+              : current,
+          );
+          unhide(item.id);
+        },
+        true,
+      );
+    } catch {
+      // `remove` already showed the reason; the medicine comes back.
+      unhide(item.id);
+    }
+  };
+
+  /** Hides the medicine and offers Undo; the delete itself waits for the toast to end. */
+  const removeMedication = (item: Medication) => {
+    setHidden((current) => new Set(current).add(item.id));
+    // The pressed Delete button goes away with the card, so focus moves to the heading.
+    refocus();
+    toastWithUndo({
+      message: 'Medication deleted',
+      onUndo: () => unhide(item.id),
+      onExpire: () => void commitDelete(item),
+    });
+  };
 
   return (
     <section aria-labelledby="medications-title" className="flex flex-col gap-6">

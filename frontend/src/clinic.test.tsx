@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
@@ -36,14 +36,30 @@ test('the main menu has one Clinic item and no Medication item', () => {
   expect(within(menu).queryByRole('link', { name: 'Medication' })).not.toBeInTheDocument();
 });
 
-test('the Clinic page shows the visits and the medicines, each with its add button', async () => {
+test('the Clinic page shows the visits first, with a switch for the medicines in the address', async () => {
   serve();
   open('/visits');
   expect(await screen.findByRole('heading', { level: 1, name: 'Clinic' })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Visits' })).toBeInTheDocument();
-  expect(screen.getByRole('region', { name: 'Medications' })).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Medications' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Add visit' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Medications' }));
+  expect(await screen.findByRole('region', { name: 'Medications' })).toBeInTheDocument();
+  expect(window.location.search).toBe('?view=medications');
+  expect(screen.queryByRole('region', { name: 'Visits' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Add medication' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Visits' }));
+  expect(await screen.findByRole('region', { name: 'Visits' })).toBeInTheDocument();
+  expect(window.location.search).toBe('');
+});
+
+test('an address with view=medications opens the medicines', async () => {
+  serve();
+  open('/visits?view=medications');
+  expect(await screen.findByRole('region', { name: 'Medications' })).toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: 'Medications' })).toBeChecked();
 });
 
 test('the old medication address opens the Clinic page', async () => {
@@ -51,6 +67,7 @@ test('the old medication address opens the Clinic page', async () => {
   open('/medications');
   expect(await screen.findByRole('heading', { level: 1, name: 'Clinic' })).toBeInTheDocument();
   expect(window.location.pathname).toBe('/visits');
+  expect(window.location.search).toBe('?view=medications');
   expect(screen.getByRole('region', { name: 'Medications' })).toBeInTheDocument();
 });
 

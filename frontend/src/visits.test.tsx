@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { toastWithUndo } from './components/toasts/toasts';
 import { toast } from './components/ui/sonner';
 import { preloadPages } from './pages';
 import { nextTask } from './test/answered';
@@ -12,6 +13,20 @@ import { renderWithQuery, testQueryClient, write } from './test/query';
 import { VisitsCard } from './visit-card';
 import type { Visit } from './visit-text';
 import { VisitsPage } from './visits';
+
+// The undo toast is replaced so a test can end its window by hand.
+vi.mock('./components/toasts/toasts', () => ({ toastWithUndo: vi.fn() }));
+
+// The last undo toast asked for: `undo()` presses Undo, `expire()` lets its time run out.
+const lastUndo = () => {
+  const options = vi.mocked(toastWithUndo).mock.lastCall?.[0];
+  if (!options) throw new Error('no undo toast was shown');
+  return {
+    message: options.message,
+    undo: () => act(() => options.onUndo()),
+    expire: () => act(() => options.onExpire?.()),
+  };
+};
 
 // The pages are lazy chunks (#425); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -74,9 +89,9 @@ test('the main menu opens the clinic page, which lists visits with reason and tr
   fireEvent.click(within(menu).getByRole('link', { name: 'Clinic' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Clinic' })).toBeInTheDocument();
 
-  const card = (
-    await screen.findByRole('heading', { level: 2, name: '가상피부과' })
-  ).closest<HTMLElement>('[data-slot=card]')!;
+  const card = (await screen.findByText('가상피부과')).closest<HTMLElement>(
+    '[data-slot=timeline-item]',
+  )!;
   expect(within(card).getByText('Tuesday, March 10, 2026')).toBeInTheDocument();
   expect(within(card).getByText('가상 기침')).toBeInTheDocument();
   expect(within(card).getByText('가상 레이저')).toBeInTheDocument();
@@ -104,7 +119,7 @@ test('a new visit is sent with its reason and treatment, and a blank next appoin
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(await screen.findByRole('heading', { level: 2, name: '가상피부과' })).toBeInTheDocument();
+  expect(await screen.findByText('가상피부과')).toBeInTheDocument();
   const post = at(writes(fetchMock), 0);
   expect(post[0]).toBe('/api/visits');
   expect(sentBody(post)).toEqual({
@@ -172,7 +187,7 @@ test('searching sends the encoded words and says when nothing matches', async ()
   expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('/api/visits?q=100%25');
 });
 
-test('deleting asks first, removes the visit and keeps keyboard focus on the page', async () => {
+test('deleting hides the visit at once, offers Undo and deletes when the toast ends', async () => {
   let deleted = false;
   const fetchMock = serve((_url, init) => {
     if (init?.method === 'DELETE') {
@@ -181,19 +196,59 @@ test('deleting asks first, removes the visit and keeps keyboard focus on the pag
     }
     return json({ visits: deleted ? [] : [visit], more: false });
   });
-  const success = vi.spyOn(toast, 'success');
   open();
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 2026-03-10 가상피부과' }));
-  const confirm = screen.getByRole('dialog', { name: 'Delete this clinic visit?' });
-  expect(writes(fetchMock)).toHaveLength(0);
-  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
 
   expect(await screen.findByText('No clinic records')).toBeInTheDocument();
-  expect(at(writes(fetchMock), 0)[0]).toBe('/api/visits/7');
-  expect(success).toHaveBeenCalledWith('Deleted');
+  expect(writes(fetchMock)).toHaveLength(0);
+  const toastOptions = lastUndo();
+  expect(toastOptions.message).toBe('Visit deleted');
   await waitFor(() =>
     expect(screen.getByRole('heading', { level: 2, name: 'Visits' })).toHaveFocus(),
   );
+
+  toastOptions.expire();
+  await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
+  expect(at(writes(fetchMock), 0)[0]).toBe('/api/visits/7');
+  expect(screen.getByText('No clinic records')).toBeInTheDocument();
+});
+
+test('Undo brings the visit back and sends no delete', async () => {
+  const fetchMock = serve(() => json({ visits: [visit], more: false }));
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete 2026-03-10 가상피부과' }));
+  expect(await screen.findByText('No clinic records')).toBeInTheDocument();
+
+  lastUndo().undo();
+  expect(await screen.findByText('가상피부과')).toBeInTheDocument();
+  expect(writes(fetchMock)).toHaveLength(0);
+});
+
+test('a failed delete after the undo window puts the visit back with the reason', async () => {
+  serve((_url, init) =>
+    init?.method === 'DELETE'
+      ? json({ error: 'The server could not delete it.' }, 500)
+      : json({ visits: [visit], more: false }),
+  );
+  const error = vi.spyOn(toast, 'error');
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete 2026-03-10 가상피부과' }));
+  expect(await screen.findByText('No clinic records')).toBeInTheDocument();
+
+  lastUndo().expire();
+  await waitFor(() => expect(error).toHaveBeenCalled());
+  expect(await screen.findByText('가상피부과')).toBeInTheDocument();
+});
+
+test('visits sit on a timeline under a heading for each month', async () => {
+  const earlier: Visit = { ...visit, id: 6, date: '2026-02-20', clinic: '가상내과' };
+  serve(() => json({ visits: [visit, earlier], more: false }));
+  open();
+  expect(await screen.findByRole('heading', { level: 3, name: /March 2026/ })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 3, name: /February 2026/ })).toBeInTheDocument();
+  const march = screen.getByRole('heading', { level: 3, name: /March 2026/ }).closest('section');
+  expect(within(march as HTMLElement).getByText('가상피부과')).toBeInTheDocument();
+  expect(within(march as HTMLElement).queryByText('가상내과')).not.toBeInTheDocument();
 });
 
 /** Made-up visits served 20 to a page, as the server does; `list` can change between reads. */
@@ -226,11 +281,9 @@ test('saving a visit on the second page keeps both pages shown', async () => {
   fill('Clinic name', '가상의원 수정');
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
 
-  expect(
-    await screen.findByRole('heading', { level: 2, name: '가상의원 수정' }),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('가상의원 수정')).toBeInTheDocument();
   expect(screen.getByText('21 visits')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 2, name: '가상의원 1' })).toBeInTheDocument();
+  expect(screen.getByText('가상의원 1')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Show more results' })).not.toBeInTheDocument();
   // The reload read page one again and then the page after it.
   const reads = fetchMock.mock.calls
@@ -258,7 +311,7 @@ test('adding a visit after loading more keeps every loaded visit shown', async (
 
   // Reading only as many as before would leave the old last visit behind "Show more results".
   expect(await screen.findByText('41 visits')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 2, name: '가상의원 40' })).toBeInTheDocument();
+  expect(screen.getByText('가상의원 40')).toBeInTheDocument();
 });
 
 test('deleting a visit on the second page reads both pages again', async () => {
@@ -278,12 +331,11 @@ test('deleting a visit on the second page reads both pages again', async () => {
   expect(await screen.findByText('Showing 40 visits. There are more.')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete 2026-03-10 가상의원 30' }));
-  const confirm = screen.getByRole('dialog', { name: 'Delete this clinic visit?' });
-  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+  lastUndo().expire();
 
   // 40 left, all read again: page one alone would say "Showing 20 visits".
   expect(await screen.findByText('40 visits')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 2, name: '가상의원 41' })).toBeInTheDocument();
+  expect(screen.getByText('가상의원 41')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { level: 2, name: '가상의원 30' })).not.toBeInTheDocument();
 });
 

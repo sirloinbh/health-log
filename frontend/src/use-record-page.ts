@@ -49,8 +49,11 @@ export function useRecordPage({
     for (const queryKey of invalidate) void client.invalidateQueries({ queryKey });
   };
 
-  /** Deletes the record at `path`; `dropped` runs once it is gone, before the lists read again. */
-  const remove = async (path: string, dropped?: () => void) => {
+  /**
+   * Deletes the record at `path`; `dropped` runs once it is gone, before the lists read again.
+   * `quiet` skips the "Deleted" toast and the focus move, for a delete the page already announced.
+   */
+  const remove = async (path: string, dropped?: () => void, quiet = false) => {
     try {
       await remover.mutateAsync({ path, method: 'DELETE' });
     } catch (cause) {
@@ -60,9 +63,9 @@ export function useRecordPage({
         throw cause;
       }
     }
-    toast.success('Deleted');
+    if (!quiet) toast.success('Deleted');
     dropped?.();
-    refocus();
+    if (!quiet) refocus();
     reload();
   };
 

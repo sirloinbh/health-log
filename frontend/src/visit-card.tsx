@@ -144,7 +144,7 @@ export function VisitsCard({ date }: { date: string }) {
               <p className="text-muted-foreground">No medication records for this day.</p>
             )}
             <Button asChild variant="ghost" size="sm" className="self-start">
-              <Link to={visitsPagePath}>View medication records</Link>
+              <Link to={`${visitsPagePath}?view=medications`}>View medication records</Link>
             </Button>
           </section>
         ) : null}

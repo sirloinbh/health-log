@@ -42,7 +42,7 @@ type Level = 'good' | 'normal' | 'short';
 const sleep = (date: string, level: Level) =>
   pool.query(
     `INSERT INTO day_checks (record_date, sleep_level) VALUES ($1, $2)
-     ON CONFLICT (user_id, record_date) DO UPDATE SET sleep_level = EXCLUDED.sleep_level`,
+     ON CONFLICT (record_date) DO UPDATE SET sleep_level = EXCLUDED.sleep_level`,
     [date, level],
   );
 
@@ -58,7 +58,7 @@ const meal = (date: string, calories: number | null, servings = 1) =>
 const habit = async (date: string, cigarettes: number | null, drinks: number | null) => {
   await pool.query(
     `INSERT INTO day_checks (record_date, smoked, drank) VALUES ($1, $2, $3)
-     ON CONFLICT (user_id, record_date) DO UPDATE SET smoked = EXCLUDED.smoked, drank = EXCLUDED.drank`,
+     ON CONFLICT (record_date) DO UPDATE SET smoked = EXCLUDED.smoked, drank = EXCLUDED.drank`,
     [date, cigarettes === null ? null : cigarettes > 0, drinks === null ? null : drinks > 0],
   );
 };
@@ -78,7 +78,7 @@ const intake = async (date: string, kind: string, ...amounts: number[]) => {
 const waterChecked = (date: string) =>
   pool.query(
     `INSERT INTO day_checks (record_date, water_level) VALUES ($1, 'normal')
-     ON CONFLICT (user_id, record_date) DO UPDATE SET water_level = 'normal'`,
+     ON CONFLICT (record_date) DO UPDATE SET water_level = 'normal'`,
     [date],
   );
 
@@ -89,7 +89,7 @@ const check = (
 ) =>
   pool.query(
     `INSERT INTO day_checks (record_date, diet_level, sleep_level) VALUES ($1, $2, $3)
-     ON CONFLICT (user_id, record_date) DO UPDATE SET diet_level = EXCLUDED.diet_level,
+     ON CONFLICT (record_date) DO UPDATE SET diet_level = EXCLUDED.diet_level,
        sleep_level = coalesce(EXCLUDED.sleep_level, day_checks.sleep_level)`,
     [date, dietLevel, sleepLevel],
   );
@@ -389,7 +389,7 @@ test(
 const score = (date: string, mood: number | null, energy: number | null, stress: number | null) =>
   pool.query(
     `INSERT INTO day_checks (record_date, mood, energy, stress) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (user_id, record_date) DO UPDATE
+     ON CONFLICT (record_date) DO UPDATE
        SET mood = EXCLUDED.mood, energy = EXCLUDED.energy, stress = EXCLUDED.stress`,
     [date, mood, energy, stress],
   );

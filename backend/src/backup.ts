@@ -105,6 +105,9 @@ type Backup = {
 };
 
 /** Reads every table at one moment (a repeatable-read snapshot), so related tables agree. */
+/** The shared table that other users' rows point at: restored by adding, never by emptying it. */
+const sharedCatalog = 'foods';
+
 export async function makeBackup(pool: Pool): Promise<Backup> {
   return inTransaction(
     pool,
@@ -206,7 +209,13 @@ function rowsProblem(table: string, error: unknown) {
   return null;
 }
 
-async function insertRows(client: PoolClient, table: string, columns: Column[], rows: unknown[]) {
+async function insertRows(
+  client: PoolClient,
+  table: string,
+  columns: Column[],
+  rows: unknown[],
+  upsertById = false,
+) {
   if (rows.length === 0) return;
   // user_id is left to its default (the signed-in user), whatever the file says.
   const list = columns
@@ -216,7 +225,15 @@ async function insertRows(client: PoolClient, table: string, columns: Column[], 
   const target = quote(table);
   await client.query(
     `INSERT INTO ${target} (${list}) OVERRIDING SYSTEM VALUE
-     SELECT ${list} FROM jsonb_populate_recordset(NULL::${target}, $1::jsonb)`,
+     SELECT ${list} FROM jsonb_populate_recordset(NULL::${target}, $1::jsonb)${
+       upsertById
+         ? ` ON CONFLICT (id) DO UPDATE SET ${list
+             .split(', ')
+             .filter((c) => c !== '"id"')
+             .map((c) => `${c} = EXCLUDED.${c}`)
+             .join(', ')}`
+         : ''
+     }`,
     [JSON.stringify(rows)],
   );
 }
@@ -232,7 +249,11 @@ async function restoreBackup(pool: Pool, input: RestoreInput) {
     if (problems.length > 0) throw toProblem(problems);
     // Replace this user's rows, children before the tables they point to; the shared tables (the Level module, the
     // owner's alone) are emptied as before. Other users' rows stay (#422).
-    const shared = layout.tables.filter((table) => !hasUser(layout.columns.get(table)));
+    // foods is shared too, but other users' meals point at it, so it is never emptied: the file's foods are written by
+    // id (added, or overwritten when the id exists).
+    const shared = layout.tables.filter(
+      (table) => !hasUser(layout.columns.get(table)) && table !== sharedCatalog,
+    );
     for (const table of [...layout.tables].reverse()) {
       if (hasUser(layout.columns.get(table))) {
         await client.query(`DELETE FROM ${quote(table)} WHERE user_id = ${me}`);
@@ -245,7 +266,7 @@ async function restoreBackup(pool: Pool, input: RestoreInput) {
       const rows = input.tables[table] ?? [];
       // A refused table becomes one named problem; the transaction's rollback undoes everything before it.
       try {
-        await insertRows(client, table, columns, rows);
+        await insertRows(client, table, columns, rows, table === sharedCatalog);
       } catch (error) {
         const problem = rowsProblem(table, error);
         if (problem) throw new HttpError(400, problem);

@@ -3,12 +3,12 @@
 --
 -- The rows that exist today belong to the owner. Their id is the database setting app.owner_id, set once on the server
 -- (ALTER DATABASE health SET app.owner_id = '<shared-auth user id>'); this file fails, and changes nothing, when rows
--- exist and it is not set (the seeded foods alone do not count: on a database with nothing else they go to 'local', the
--- same user a local run and the tests use). The default of user_id is the connection's app.user_id, so an INSERT needs no change; outside
+-- exist and it is not set. The default of user_id is the connection's app.user_id, so an INSERT needs no change; outside
 -- a request (tests, local runs) the default is 'local'.
 --
--- Shared on purpose, no user_id: the Level module tables (central module, owner only in the API). The foods table
--- (the seeded catalog and the user's own foods) is per user for now: a new user starts with no foods.
+-- Shared on purpose, no user_id: the Level module tables (central module, owner only in the API), and foods, the food
+-- catalog (seeded, researched and typed foods, one list for everyone; the older seed files name its key in their
+-- ON CONFLICT, and CI runs every file twice, so the key stays as it is).
 DO $$
 DECLARE
   owner text := nullif(current_setting('app.owner_id', true), '');
@@ -16,16 +16,16 @@ DECLARE
   missing bigint;
 BEGIN
   FOREACH tbl IN ARRAY ARRAY[
-    'app_settings', 'audit_log', 'body_records', 'clinic_visits', 'day_checks', 'foods', 'goals', 'intake_entries',
+    'app_settings', 'audit_log', 'body_records', 'clinic_visits', 'day_checks', 'goals', 'intake_entries',
     'lab_results', 'meal_combo_items', 'meal_combos', 'meal_entries', 'meal_request_keys', 'medications',
     'reminders_done', 'symptom_notes'
   ] LOOP
     EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS user_id text', tbl);
     EXECUTE format('SELECT count(*) FROM %I WHERE user_id IS NULL', tbl) INTO missing;
-    IF missing > 0 AND owner IS NULL AND tbl <> 'foods' THEN
+    IF missing > 0 AND owner IS NULL THEN
       RAISE EXCEPTION 'app.owner_id is not set, but % has % rows to give to the owner', tbl, missing;
     END IF;
-    EXECUTE format('UPDATE %I SET user_id = $1 WHERE user_id IS NULL', tbl) USING coalesce(owner, 'local');
+    EXECUTE format('UPDATE %I SET user_id = $1 WHERE user_id IS NULL', tbl) USING owner;
     EXECUTE format(
       'ALTER TABLE %I ALTER COLUMN user_id SET DEFAULT coalesce(nullif(current_setting(''app.user_id'', true), ''''), ''local'')',
       tbl);
@@ -46,13 +46,11 @@ ALTER TABLE app_settings DROP CONSTRAINT app_settings_pkey;
 ALTER TABLE app_settings ADD PRIMARY KEY (user_id, key);
 ALTER TABLE body_records DROP CONSTRAINT body_records_pkey;
 ALTER TABLE body_records ADD PRIMARY KEY (user_id, record_date);
-ALTER TABLE day_checks DROP CONSTRAINT day_checks_pkey;
-ALTER TABLE day_checks ADD PRIMARY KEY (user_id, record_date);
+-- day_checks keeps PRIMARY KEY (record_date) for now: 032_habit_checks.sql names it in an ON CONFLICT, CI applies every
+-- file twice, and an applied file cannot be edited (checksum). Per-user day checks need that file to change first.
 ALTER TABLE goals DROP CONSTRAINT goals_pkey;
 ALTER TABLE goals ADD PRIMARY KEY (user_id, item, effective_from);
 ALTER TABLE meal_request_keys DROP CONSTRAINT meal_request_keys_pkey;
 ALTER TABLE meal_request_keys ADD PRIMARY KEY (user_id, key);
-DROP INDEX IF EXISTS foods_name_brand_key;
-CREATE UNIQUE INDEX foods_name_brand_key ON foods (user_id, name, COALESCE(brand, ''));
 DROP INDEX IF EXISTS meal_combos_name_key;
 CREATE UNIQUE INDEX meal_combos_name_key ON meal_combos (user_id, lower(name));

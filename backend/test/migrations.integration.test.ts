@@ -108,21 +108,12 @@ test(
       });
 
       // An empty Docker volume runs every file from /docker-entrypoint-initdb.d without a history
-      // table, and the first deploy then runs the runner on top of it. Files before the per-user migration (038)
-      // can run again on such a database; the files from 038 on are applied once, on top (#422): the seed files before
-      // it name the old key of foods in their ON CONFLICT, which 038 replaces.
+      // table, and the first deploy then runs the runner on top of it.
       await t.test('a database set up before the history takes every file once more', async () => {
-        const perUser = names.indexOf('038_user_scope.sql');
-        const legacy = files.slice(0, perUser);
-        await withEmptySchema('legacy', async (old, oldSchema) => {
-          await migrate(old, legacy);
-          await old.query('DROP TABLE schema_migrations');
-          const first = await snapshot(old, oldSchema);
-          assert.deepEqual(await migrate(old, files), names);
-          assert.deepEqual(await recorded(old), names);
-          const after = await snapshot(old, oldSchema);
-          assert.equal(after['foods']?.length, first['foods']?.length);
-        });
+        await client.query('DROP TABLE schema_migrations');
+        assert.deepEqual(await migrate(client, files), names);
+        assert.deepEqual(await snapshot(client, schema), before);
+        assert.deepEqual(await recorded(client), names);
       });
 
       await t.test('a changed file stops before anything runs', async () => {

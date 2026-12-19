@@ -42,6 +42,7 @@ async function withUsers(
 // migration bookkeeping.
 const shared = [
   'schema_migrations',
+  'foods',
   'goal_settings',
   'goal_metrics',
   'goal_links',
@@ -72,7 +73,7 @@ test(
     const ownerPool = new Pool({ connectionString: url });
     t.after(async () => {
       await ownerPool.query(`DELETE FROM body_records WHERE user_id IN ('user-a', 'user-b')`);
-      await ownerPool.query(`DELETE FROM foods WHERE user_id IN ('user-a', 'user-b')`);
+      await ownerPool.query(`DELETE FROM symptom_notes WHERE user_id IN ('user-a', 'user-b')`);
       await rolePool.end();
       await ownerPool.end();
       await admin.query(`DROP OWNED BY ${role}`);
@@ -112,9 +113,7 @@ test(
       await client.query(
         `INSERT INTO body_records (record_date, weight_kg) VALUES ('2026-01-01', 71.5)`,
       );
-      await client.query(
-        `INSERT INTO foods (name, serving_size, serving_unit) VALUES ('A-only-food', 1, 'serving')`,
-      );
+      await client.query(`INSERT INTO symptom_notes (note_date, note) VALUES ('2026-01-01', 'A-only-note')`);
     } finally {
       await client.query('RESET app.user_id');
       client.release();
@@ -131,9 +130,9 @@ test(
       assert.equal(b.record, null);
       // B's backup holds none of A's rows and no user_id; A's holds them.
       const backupOfB = JSON.stringify(await (await call('user-b', '/api/backup')).json());
-      assert.doesNotMatch(backupOfB, /A-only-food|71\.5|user_id/);
+      assert.doesNotMatch(backupOfB, /A-only-note|71\.5|user_id/);
       const backupOfA = JSON.stringify(await (await call('user-a', '/api/backup')).json());
-      assert.match(backupOfA, /A-only-food/);
+      assert.match(backupOfA, /A-only-note/);
       assert.doesNotMatch(backupOfA, /user_id/);
       // The Level menu and the whole-file restore are the owner's alone.
       for (const [path, method] of [

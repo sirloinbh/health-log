@@ -50,7 +50,7 @@ What happens to a value fixed on the screen after a rerun depends on what was fi
 INSERT INTO foods (name, brand, category, serving_size, serving_unit, calories, carbs, protein, fat, sugars, sodium, source_type, source_url, checked_on, is_junk, search_alias)
 VALUES
   ('Example', 'Brand', NULL, 100, 'g', 250, NULL, 10, 8, NULL, 500, 'official', 'https://example.com/nutrition', '2026-10-31', true, U&'\BE0C\B79C\B4DC \C608\C2DC')
-ON CONFLICT (user_id, name, COALESCE(brand, '')) DO UPDATE SET
+ON CONFLICT (name, COALESCE(brand, '')) DO UPDATE SET
   category = EXCLUDED.category,
   serving_size = EXCLUDED.serving_size,
   serving_unit = EXCLUDED.serving_unit,
@@ -68,7 +68,6 @@ WHERE EXCLUDED.checked_on > foods.checked_on;
 ```
 
 - **The junk food flag (`is_junk`, #38) is set only on the first insert.** Franchise fast food menu items (burger, pizza, and chicken franchises and so on) go in as `true`, and other foods as `false`. Do not put it in `DO UPDATE SET`. That way a flag the user changed on the screen stays when a new research updates the food. A meal record keeps its own flag from when it was recorded, so changing the flag does not change the totals of past records.
-- **Foods belong to a user (#422).** A food has a `user_id`, and a name is unique per user. A migration runs with no signed-in user, so a food it inserts takes the default `'local'` and the owner does not see it. When a research migration adds foods, put the owner in the row: add `user_id` to the column list and `coalesce(nullif(current_setting('app.owner_id', true), ''), 'local')` to each row (the same value 038_user_scope.sql used). A shared catalog for new users is a follow-up.
 - `backend/test/foods.integration.test.ts` runs the example above as it is and checks it. If you change the form, check the test too.
 - **Write a checked date in research data whatever the source type is.** Without a date, a later research cannot update it.
 - **A food with no date is not changed by research data.** This protects values entered by hand on the screen. To change it to the research value, use the correction method below.

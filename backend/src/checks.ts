@@ -197,7 +197,7 @@ export function checksRouter(pool: Pool) {
         `INSERT INTO day_checks (record_date, diet_level, water_level, smoked, drank, much_sugar, sleep_level,
            mood, energy, stress, memo)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-         ON CONFLICT (user_id, record_date) DO UPDATE SET
+         ON CONFLICT (record_date) DO UPDATE SET
            diet_level = EXCLUDED.diet_level,
            water_level = EXCLUDED.water_level,
            smoked = EXCLUDED.smoked,

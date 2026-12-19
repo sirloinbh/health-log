@@ -109,11 +109,19 @@ test('a zip holds every file with the right name, size and checksum', () => {
 // A stand-in pool: each query answers with one fixed row under the given columns.
 const standIn = (columns: string[], rows: unknown[][]) => {
   const queries: { text: string; values: unknown[] }[] = [];
+  const query = async (config: { text: string; values: unknown[] }) => {
+    queries.push(config);
+    return { fields: columns.map((name) => ({ name })), rows };
+  };
+  // With the sign-in on, a request's queries run on a connection that is told the user (#422); that setting is not
+  // a read, so it is answered without being recorded.
   const pool = {
-    query: async (config: { text: string; values: unknown[] }) => {
-      queries.push(config);
-      return { fields: columns.map((name) => ({ name })), rows };
-    },
+    query,
+    connect: async () => ({
+      query: async (config: string | { text: string; values: unknown[] }) =>
+        typeof config === 'string' ? { rows: [] } : query(config),
+      release: () => undefined,
+    }),
   } as unknown as Pool;
   return { pool, queries };
 };
@@ -186,10 +194,14 @@ test('all kinds come as one zip with a CSV file per kind', async () => {
 test('a request without a session is 401 and reads nothing', async () => {
   const { pool, queries } = standIn(['date'], []);
   const auth = (
-    req: { headers: { cookie?: string } },
+    req: { headers: { cookie?: string }; user?: { id: string } },
     res: { status: (code: number) => { json: (body: unknown) => void } },
     next: () => void,
-  ) => (req.headers.cookie ? next() : res.status(401).json({ error: 'Sign in first' }));
+  ) => {
+    if (!req.headers.cookie) return res.status(401).json({ error: 'Sign in first' });
+    req.user = { id: 'user-1' };
+    return next();
+  };
   const path = '/api/export?kind=all&from=2026-03-01&to=2026-03-31';
   const options = { auth } as unknown as Parameters<typeof createApp>[1];
   assert.equal((await get(pool, path, options)).response.status, 401);

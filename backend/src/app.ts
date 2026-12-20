@@ -20,6 +20,7 @@ import { medicationsRouter } from './medications.js';
 import { remindersRouter } from './reminders.js';
 import { reportRouter } from './report.js';
 import { setInt8Parser } from './standard/db.js';
+import { appCommit } from './standard/health.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
@@ -78,7 +79,7 @@ export function createApp(
   app.get('/api/me', meHandler);
   app.get('/api/health', async (_req, res) => {
     await pool.query('SELECT 1');
-    res.json({ ok: true, service: 'health-log', today: today() });
+    res.json({ ok: true, service: 'health-log', today: today(), commit: appCommit() });
   });
   app.use('/api/foods', foodsRouter(pool, today));
   app.use('/api/meals', mealsRouter(pool, options.estimator));

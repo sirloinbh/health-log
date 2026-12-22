@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@sirloinbh/auth-client": "1.1.1",
+    "@sirloinbh/auth-client": "1.2.0",
     "@sirloinbh/design-tokens": "1.1.1",
     "@sirloinbh/goal-levels": "1.0.0",
     "@tanstack/react-query": "5.104.1",
@@ -39,7 +39,7 @@
     "jsdom": "30.1.2",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
-    "vite": "6.4.5",
+    "vite": "6.4.6",
     "vitest": "5.0.3",
     "@testing-library/user-event": "14.6.8"
   },

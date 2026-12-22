@@ -107,7 +107,7 @@ export function bodyRouter(pool: Pool) {
     const { rows } = await pool.query<BodyRow>(
       `INSERT INTO body_records (record_date, weight_kg, body_fat_percent, waist_cm, systolic_mmhg, diastolic_mmhg, memo)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (record_date) DO UPDATE SET
+       ON CONFLICT (user_id, record_date) DO UPDATE SET
          weight_kg = EXCLUDED.weight_kg,
          body_fat_percent = EXCLUDED.body_fat_percent,
          waist_cm = EXCLUDED.waist_cm,

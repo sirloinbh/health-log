@@ -37,6 +37,9 @@ export function toCsv(columns: readonly string[], rows: readonly (readonly unkno
   return `${bom}${lines.join('\r\n')}\r\n`;
 }
 
+// The signed-in user of this connection (the id the request's pool set), or 'local' like the default of every user_id
+// column (#422). The export names it itself, so it never depends on row-level security alone.
+const me = "coalesce(nullif(current_setting('app.user_id', true), ''), 'local')";
 const zone = "'Asia/Seoul'";
 const clock = (column: string) => `to_char(${column} AT TIME ZONE ${zone}, 'YYYY-MM-DD HH24:MI')`;
 
@@ -56,7 +59,7 @@ export const kinds = {
         trim_scale(round(e.sodium * e.servings, 2)) AS sodium,
         e.is_junk AS junk_food
       FROM meal_entries e
-      WHERE e.entry_date BETWEEN $1 AND $2
+      WHERE e.user_id = ${me} AND e.entry_date BETWEEN $1 AND $2
       ORDER BY e.entry_date, e.id`,
   },
   body: {
@@ -64,27 +67,27 @@ export const kinds = {
     sql: `SELECT record_date AS date, trim_scale(weight_kg) AS weight_kg,
         trim_scale(body_fat_percent) AS body_fat_percent, trim_scale(waist_cm) AS waist_cm,
         systolic_mmhg, diastolic_mmhg, memo
-      FROM body_records WHERE record_date BETWEEN $1 AND $2 ORDER BY record_date`,
+      FROM body_records WHERE user_id = ${me} AND record_date BETWEEN $1 AND $2 ORDER BY record_date`,
   },
   checks: {
     file: 'daily-checks',
     sql: `SELECT record_date AS date, diet_level, water_level, smoked, drank, much_sugar, sleep_level, mood, energy, stress, memo
-      FROM day_checks WHERE record_date BETWEEN $1 AND $2 ORDER BY record_date`,
+      FROM day_checks WHERE user_id = ${me} AND record_date BETWEEN $1 AND $2 ORDER BY record_date`,
   },
   intake: {
     file: 'intake',
     sql: `SELECT record_date AS date, kind, amount, ${clock('consumed_at')} AS consumed_at
-      FROM intake_entries WHERE record_date BETWEEN $1 AND $2 ORDER BY record_date, id`,
+      FROM intake_entries WHERE user_id = ${me} AND record_date BETWEEN $1 AND $2 ORDER BY record_date, id`,
   },
   symptoms: {
     file: 'symptoms',
     sql: `SELECT id, note_date AS date, note
-      FROM symptom_notes WHERE note_date BETWEEN $1 AND $2 ORDER BY note_date, id`,
+      FROM symptom_notes WHERE user_id = ${me} AND note_date BETWEEN $1 AND $2 ORDER BY note_date, id`,
   },
   visits: {
     file: 'visits',
     sql: `SELECT id, visit_date AS date, clinic, reason, treatment, next_visit_on
-      FROM clinic_visits WHERE visit_date BETWEEN $1 AND $2 ORDER BY visit_date, id`,
+      FROM clinic_visits WHERE user_id = ${me} AND visit_date BETWEEN $1 AND $2 ORDER BY visit_date, id`,
   },
   medications: {
     file: 'medications',
@@ -92,7 +95,7 @@ export const kinds = {
     sql: `SELECT m.id, m.name, m.dose, m.directions, m.start_on, m.end_on, m.note,
         m.visit_id, v.visit_date AS visit_date, v.clinic AS visit_clinic
       FROM medications m LEFT JOIN clinic_visits v ON v.id = m.visit_id
-      WHERE m.start_on <= $2 AND (m.end_on IS NULL OR m.end_on >= $1)
+      WHERE m.user_id = ${me} AND m.start_on <= $2 AND (m.end_on IS NULL OR m.end_on >= $1)
       ORDER BY m.start_on, m.id`,
   },
   labs: {
@@ -101,7 +104,7 @@ export const kinds = {
         trim_scale(l.ref_low) AS ref_low, trim_scale(l.ref_high) AS ref_high, l.note,
         l.visit_id, v.visit_date AS visit_date, v.clinic AS visit_clinic
       FROM lab_results l LEFT JOIN clinic_visits v ON v.id = l.visit_id
-      WHERE l.test_date BETWEEN $1 AND $2 ORDER BY l.test_date, l.id`,
+      WHERE l.user_id = ${me} AND l.test_date BETWEEN $1 AND $2 ORDER BY l.test_date, l.id`,
   },
 } as const;
 

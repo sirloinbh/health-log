@@ -25,6 +25,7 @@ import { errorHandler, notFound, requestLog, serviceDate } from './standard/http
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { settingsHandlers } from './standard/user-settings.js';
 import { symptomsRouter } from './symptoms.js';
 import { rejectNul } from './text.js';
 import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
@@ -100,6 +101,10 @@ export function createApp(
   app.use('/api/medications', medicationsRouter(pool, today));
   app.use('/api/reminders', remindersRouter(pool, today));
   app.use('/api/workout-memo', workoutMemoRouter(options.workoutMemoUrl, options.workoutMemoFetch));
+  // #499: per-user time zone, weight unit and currency; `saved: false` tells the first-run guide to show.
+  const settings = settingsHandlers(pool);
+  app.get('/api/settings', settings.get);
+  app.put('/api/settings', settings.put);
   // #415: the Level menu (central module, project-standards#1268).
   registerLevelRoutes(app, pool);
   // AI tools for shared-ai on /internal/tools: outside /api, so nginx never forwards them and the signed

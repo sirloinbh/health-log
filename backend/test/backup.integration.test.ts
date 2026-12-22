@@ -41,6 +41,7 @@ const emptyInSeed = [
   'plan_revisions',
   'reminders_done',
   'sub_goals',
+  'user_settings',
 ];
 
 before(async () => {

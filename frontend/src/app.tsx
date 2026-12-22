@@ -8,6 +8,7 @@ import { EmptyState } from './components/ui/empty-state';
 import { Skeleton } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
 import { DailyPage, TodayRedirect } from './daily';
+import { FirstRunGuide } from './first-run-guide';
 import { goalSettingsPath } from './goal-text';
 import { type Health, healthText } from './health';
 import { labsPagePath } from './lab-text';
@@ -165,62 +166,64 @@ function Routed() {
   return (
     <BrowserRouter>
       <SignInGate>
-        <AppShell
-          appName="Diet, Sleep and Health Log"
-          nav={nav}
-          navigation="adaptive"
-          actions={<AccountActions />}
-          searchContent={searchContent}
-        >
-          <Suspense
-            fallback={
-              <div role="status" aria-label="Loading the page">
-                <Skeleton className="h-40 w-full" />
-              </div>
-            }
+        <FirstRunGuide>
+          <AppShell
+            appName="Diet, Sleep and Health Log"
+            nav={nav}
+            navigation="adaptive"
+            actions={<AccountActions />}
+            searchContent={searchContent}
           >
-            <Routes>
-              <Route
-                path={pages.quick}
-                element={<QuickEntryPage health={health} dailyPath={pages.daily} />}
-              />
-              <Route path={pages.start} element={<Start health={health} />} />
-              <Route
-                path={pages.daily}
-                element={<TodayRedirect basePath={pages.daily} health={health} />}
-              />
-              <Route
-                path={`${pages.daily}/:date`}
-                element={<DailyPage basePath={pages.daily} health={health} />}
-              />
-              <Route
-                path="/week"
-                element={<Navigate to={`${pages.dashboard}?period=week`} replace />}
-              />
-              <Route
-                path="/weeks"
-                element={<Navigate to={`${pages.dashboard}?period=weeks12`} replace />}
-              />
-              <Route path={pages.dashboard} element={<ReportPage health={health} />} />
-              <Route path={pages.visits} element={<ClinicPage today={pageToday} />} />
-              <Route path={medicationsPagePath} element={<MedicationsRedirect />} />
-              <Route path={pages.labs} element={<LabsPage />} />
-              <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
-              <Route
-                path={pages.settings}
-                element={
-                  <Page title="Settings" health={health}>
-                    <GoalsSettings />
-                    <ExportCard />
-                    <BackupCard />
-                  </Page>
-                }
-              />
-              <Route path="*" element={<Navigate to={pages.start} replace />} />
-            </Routes>
-          </Suspense>
-        </AppShell>
-        <Toaster />
+            <Suspense
+              fallback={
+                <div role="status" aria-label="Loading the page">
+                  <Skeleton className="h-40 w-full" />
+                </div>
+              }
+            >
+              <Routes>
+                <Route
+                  path={pages.quick}
+                  element={<QuickEntryPage health={health} dailyPath={pages.daily} />}
+                />
+                <Route path={pages.start} element={<Start health={health} />} />
+                <Route
+                  path={pages.daily}
+                  element={<TodayRedirect basePath={pages.daily} health={health} />}
+                />
+                <Route
+                  path={`${pages.daily}/:date`}
+                  element={<DailyPage basePath={pages.daily} health={health} />}
+                />
+                <Route
+                  path="/week"
+                  element={<Navigate to={`${pages.dashboard}?period=week`} replace />}
+                />
+                <Route
+                  path="/weeks"
+                  element={<Navigate to={`${pages.dashboard}?period=weeks12`} replace />}
+                />
+                <Route path={pages.dashboard} element={<ReportPage health={health} />} />
+                <Route path={pages.visits} element={<ClinicPage today={pageToday} />} />
+                <Route path={medicationsPagePath} element={<MedicationsRedirect />} />
+                <Route path={pages.labs} element={<LabsPage />} />
+                <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
+                <Route
+                  path={pages.settings}
+                  element={
+                    <Page title="Settings" health={health}>
+                      <GoalsSettings />
+                      <ExportCard />
+                      <BackupCard />
+                    </Page>
+                  }
+                />
+                <Route path="*" element={<Navigate to={pages.start} replace />} />
+              </Routes>
+            </Suspense>
+          </AppShell>
+          <Toaster />
+        </FirstRunGuide>
       </SignInGate>
     </BrowserRouter>
   );

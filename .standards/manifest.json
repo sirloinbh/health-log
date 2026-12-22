@@ -1,5 +1,5 @@
 {
-  "centralSha": "d9b05ba1b515e3e85e04b4ef010042a8eb1c72f4",
+  "centralSha": "bfe62b3c7de09df428d228623a95038f374a1c05",
   "profile": "app",
   "project": "health-log",
   "files": {
@@ -150,7 +150,7 @@
     },
     ".github/workflows/dependabot-auto-merge.yml": {
       "mode": "full",
-      "sha256": "3fb11b426456003afabb0de73843f9087c4f06f9765b77d268beaaf1c7290e85",
+      "sha256": "0d4b0a2f41c355798a0a26a8fadde48abbb5190a437dfe3a23b7f508fd760216",
       "source": "templates/app/.github/workflows/dependabot-auto-merge.yml"
     },
     ".gitignore": {
@@ -324,6 +324,11 @@
       "sha256": "14c9830c0d4fa071016c5e2ac134f331bad410f31e109e607a57ad8814e55a51",
       "source": "templates/app/backend/src/standard/db.ts"
     },
+    "backend/src/standard/files.ts": {
+      "mode": "full",
+      "sha256": "9083fe36dc335cda2e44a068cbc368a322805151a1484bddf828ca7a40768cfe",
+      "source": "templates/app/backend/src/standard/files.ts"
+    },
     "backend/src/standard/health.ts": {
       "mode": "full",
       "sha256": "033b913bc09cad18d90dffc2e86055490075b2e41d71cc7de564ed87919c9544",
@@ -378,6 +383,11 @@
       "mode": "full",
       "sha256": "e9263c5d581e3ce0c2bb68d0efac6a369b34520f1425f60521902dc1cd9b27cd",
       "source": "templates/user-data/backend/src/standard/user-data.ts"
+    },
+    "backend/src/standard/user-settings.ts": {
+      "mode": "full",
+      "sha256": "a9a2bbcc02cb87b8958dada5cdde29e3585ac522ae1949a4cd7abb7a1d1d471b",
+      "source": "templates/user-settings/backend/src/standard/user-settings.ts"
     },
     "backend/test/standard-api.test.ts": {
       "mode": "full",
@@ -2343,6 +2353,11 @@
       "sha256": "4758a460316072c88f1533809529f70ec35ec2a1ea0abf0bdfdc6ed25fd224c4",
       "source": "design-system/delivery/ui/frontend/src/lib/use-url-param.ts"
     },
+    "frontend/src/lib/user-settings.ts": {
+      "mode": "full",
+      "sha256": "480fad604b8d96f54c18f66daa05e36b17f61404bf6b4a6176c72e49bf531c51",
+      "source": "templates/user-settings/frontend/src/lib/user-settings.ts"
+    },
     "frontend/src/lib/utils.test.ts": {
       "mode": "full",
       "sha256": "79f23e1896053d5c3318820991ae3ce096e56d5259a47c5b39339a06e3410aaf",
@@ -2415,7 +2430,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "a363c79cb7d4d42dd8ebd3a7ce706bc30de78fcf5f51f5dcc4c1bfc2cc32f206",
+      "sha256": "6a050e220ee9308c3747365e89c3c580eab2333e7c093da6427a0c0388388ba9",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {

@@ -1,5 +1,5 @@
 {
-  "centralSha": "5c025fedb2b6f934540311f31f8a9fc1312f1423",
+  "centralSha": "1045131e47cb9f5e20c4115c113d2f18b06fc3ac",
   "profile": "app",
   "project": "health-log",
   "files": {
@@ -556,7 +556,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "ea97e493934cccb0da5d21d97f20ada30b242402848143f4126d58ea3551bcfe",
+      "sha256": "7d17b48f08cc588fed5d52f13e7b79767794e065413f4f5169818f77f67936e8",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {

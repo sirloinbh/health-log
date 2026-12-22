@@ -66,21 +66,29 @@ const noIntake = {
   caffeineMg: 0,
 };
 
+// The first-run guide asks once at start (#499); a user who has saved their settings goes straight to the app.
+const savedSettings = {
+  settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' },
+  saved: true,
+};
+
 // The other reads the pages make. Anything else fails the test (#214).
 const otherRead = (url: string) =>
   url === '/api/goals'
     ? noGoals
-    : url === '/api/reminders'
-      ? noReminders
-      : url.startsWith('/api/report?period=')
-        ? noReport
-        : url === '/api/meals/recent'
-          ? { items: [] }
-          : url.startsWith('/api/intake/')
-            ? noIntake
-            : url.startsWith('/api/symptoms/')
-              ? { date: '2026-10-26', notes: [] }
-              : null;
+    : url === '/api/settings'
+      ? savedSettings
+      : url === '/api/reminders'
+        ? noReminders
+        : url.startsWith('/api/report?period=')
+          ? noReport
+          : url === '/api/meals/recent'
+            ? { items: [] }
+            : url.startsWith('/api/intake/')
+              ? noIntake
+              : url.startsWith('/api/symptoms/')
+                ? { date: '2026-10-26', notes: [] }
+                : null;
 
 const answerOther = (url: string, init?: RequestInit) => {
   const body = otherRead(url);

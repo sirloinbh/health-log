@@ -1,5 +1,5 @@
 {
-  "centralSha": "bfe62b3c7de09df428d228623a95038f374a1c05",
+  "centralSha": "70bbcc9473a535bfd633521a342061a66ea2bf52",
   "profile": "app",
   "project": "health-log",
   "files": {
@@ -326,7 +326,7 @@
     },
     "backend/src/standard/files.ts": {
       "mode": "full",
-      "sha256": "9083fe36dc335cda2e44a068cbc368a322805151a1484bddf828ca7a40768cfe",
+      "sha256": "9ef73f5e36b7e01584961dc5db14522b24a94eb4117767c30485095640dd7ee8",
       "source": "templates/app/backend/src/standard/files.ts"
     },
     "backend/src/standard/health.ts": {
@@ -446,7 +446,7 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "3e56cddc095fcad82fbb884d9428ae54258f9bf17f4b624a5db17dd7ffb0d528",
+      "sha256": "34def64a33eb89a8bc794cd9b225690b2254dfaf9e9d35f74d201fb2045bfb65",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
@@ -461,7 +461,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "f935cc0226591b235e5f2a09aa1f05b8a8d098bc8f8fedaca18e96083af9c3bb",
+      "sha256": "ee60e2d1a8831cbf52a472117adba646958c0cf611a74702b3f3ac770549d5c4",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {

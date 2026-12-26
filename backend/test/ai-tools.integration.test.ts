@@ -49,6 +49,11 @@ test('AI tools: list_meals with scopes, signatures and audit rows', { skip }, as
       [date, name],
     );
 
+    await pool.query('DELETE FROM day_checks WHERE record_date = $1', [date]);
+    await pool.query("INSERT INTO day_checks (record_date, sleep_level) VALUES ($1, 'short')", [
+      date,
+    ]);
+
     const listed = await fetch(base, {
       headers: { authorization: `Bearer ${token('health-log:read', '@list')}` },
     });
@@ -98,6 +103,20 @@ test('AI tools: list_meals with scopes, signatures and audit rows', { skip }, as
       400,
     );
 
+    // #524: the tool runs its real queries on the migrated tables, not only the formatter.
+    const today = await call('today_summary', token('health-log:read', 'today_summary'), { date });
+    assert.equal(today.status, 200);
+    assert.deepEqual(((await today.json()) as { result: unknown }).result, {
+      date,
+      headline: '1 meal item',
+      items: [
+        { label: 'Calories', value: '300 kcal' },
+        { label: 'Sleep', value: 'Slept little' },
+      ],
+      empty: false,
+      path: '/',
+    });
+
     const rows = (
       await pool.query(
         "SELECT action,result,tool,entity,client,actor_type FROM audit_log WHERE actor_type='ai-tool' AND actor_id=$1 ORDER BY id",
@@ -110,12 +129,14 @@ test('AI tools: list_meals with scopes, signatures and audit rows', { skip }, as
         ['list_meals', 'read', 'denied'],
         ['list_meals', 'read', 'ok'],
         ['list_meals', 'read', 'error'],
+        ['today_summary', 'read', 'ok'],
       ],
     );
     assert.equal(rows[1].entity, 'meal_entry');
     assert.equal(rows[1].client, 'stdio');
   } finally {
     await pool.query('DELETE FROM meal_entries WHERE entry_date = $1', [date]);
+    await pool.query('DELETE FROM day_checks WHERE record_date = $1', [date]);
     server.close();
     await pool.end();
   }

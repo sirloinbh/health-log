@@ -1,5 +1,5 @@
 {
-  "centralSha": "70bbcc9473a535bfd633521a342061a66ea2bf52",
+  "centralSha": "9d93baf2219f2568ce36f11dc2897a65378524e4",
   "profile": "app",
   "project": "health-log",
   "files": {
@@ -461,7 +461,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "ee60e2d1a8831cbf52a472117adba646958c0cf611a74702b3f3ac770549d5c4",
+      "sha256": "e61d400854975a97f5c73d3aa8ce9c35cfbe54e8be65e94d452a8373cc828a5d",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {

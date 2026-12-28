@@ -139,7 +139,9 @@ test(
       // The Level menu and the whole-file restore are the owner's alone.
       for (const [path, method] of [
         ['/api/level', 'GET'],
+        ['/api/LEVEL', 'GET'],
         ['/api/backup/restore', 'POST'],
+        ['/api/Backup/Restore', 'POST'],
       ] as const) {
         assert.equal((await call('user-b', path, method)).status, 403, path);
       }

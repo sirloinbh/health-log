@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { isRealDate } from './dates.js';
+import { csvCell as sharedCsvCell } from './standard/files.js';
 
 // Download my records for a date range as CSV files (#332): one file per kind, or all of them in one
 // zip. Medical details are sensitive, so nothing here logs a request's content, and the files are
@@ -17,17 +18,11 @@ const bom = '﻿';
 const plainNumber = /^-?\d+(\.\d+)?$/;
 
 /**
- * One cell. Text with a comma, quote or line break is quoted. Text that starts like a spreadsheet
- * formula (= + - @, or a tab or carriage return) gets a leading apostrophe, so a note typed as
- * "=1+1" is shown as text and not run when the file is opened. Plain numbers are left alone.
+ * One cell, escaped by the shared helper (#517, standard/files.ts): text that starts like a spreadsheet formula gets a
+ * leading apostrophe. The database sends decimals as text, so a plain negative number is left alone, not marked.
  */
 export function csvCell(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  let text = typeof value === 'string' ? value : String(value);
-  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text) && !plainNumber.test(text)) {
-    text = `'${text}`;
-  }
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  return typeof value === 'string' && plainNumber.test(value) ? value : sharedCsvCell(value);
 }
 
 /** A whole CSV file: the byte order mark, the header and the rows, with CRLF line ends. */

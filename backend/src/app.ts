@@ -72,7 +72,9 @@ export function createApp(
   );
   // The restore route reads its own, larger body (backup.ts), so this parser leaves it alone.
   const json = express.json({ limit: '256kb' });
-  app.use((req, res, next) => (req.path === '/api/backup/restore' ? next() : json(req, res, next)));
+  app.use((req, res, next) =>
+    /^\/api\/backup\/restore\/?$/i.test(req.path) ? next() : json(req, res, next),
+  );
   app.use(rejectNul);
   // #167: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) {
@@ -111,7 +113,7 @@ export function createApp(
   // call token, not the session, is the check. The token must name its tool and carry a jti (#822).
   registerToolRoutes(app, {
     app: 'health-log',
-    tools: options.auth ? toolsAsCaller(tools) : tools,
+    tools: options.auth ? toolsAsCaller(tools, options.access) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,

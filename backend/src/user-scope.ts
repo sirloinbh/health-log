@@ -7,6 +7,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { Pool, PoolClient } from 'pg';
 
+import { HttpError } from './standard/http.js';
+
 /** The setting the row-level security policies read. */
 const USER_SETTING = 'app.user_id';
 
@@ -22,6 +24,11 @@ export type Access = { ownerUserId: string | undefined; isolated: boolean };
 // Paths that stay the owner's alone: the Level module (a central module with its own single-owner tables) and the
 // whole-file restore (it replaces every table, shared ones included).
 const ownerOnlyPaths = ['/level', '/backup/restore'];
+// Express matches routes without regard to letter case, so the comparison does too.
+const isOwnerOnlyPath = (requestPath: string) => {
+  const path = requestPath.toLowerCase();
+  return ownerOnlyPaths.some((prefix) => path.startsWith(prefix));
+};
 
 /** True when the running request is the owner's (or when no access rule is set, as in tests and local runs). */
 export function currentIsOwner(): boolean {
@@ -88,11 +95,7 @@ export function userScope(access?: Access): RequestHandler {
       return;
     }
     const owner = access === undefined || userId === access.ownerUserId;
-    if (
-      access &&
-      !owner &&
-      (!access.isolated || ownerOnlyPaths.some((path) => req.path.startsWith(path)))
-    ) {
+    if (access && !owner && (!access.isolated || isOwnerOnlyPath(req.path))) {
       res.status(403).json({ error: 'This account has no access to this yet' });
       return;
     }
@@ -156,26 +159,30 @@ export function scopedPool(pool: Pool): Pool {
 }
 
 /** Runs `fn` as `userId`: every query of a `scopedPool` inside it uses that user. For the AI tool calls. */
-function runAsUser<T>(userId: string, fn: () => Promise<T>): Promise<T> {
-  return current.run({ userId, owner: true }, fn);
+function runAsUser<T>(userId: string, fn: () => Promise<T>, owner = true): Promise<T> {
+  return current.run({ userId, owner }, fn);
 }
 
 /**
  * The AI tools run for the user the signed call names (`caller.owner`). A read tool queries the pool, so it runs
  * inside `runAsUser`. A write tool gets a transaction client on which standard/tools.ts already sets the caller for
- * that transaction only, so it is left as it is.
+ * that transaction only, so it only passes the check below.
+ * While the role skips row-level security, a call for anyone but the owner is refused, as `userScope` does on /api.
  */
 export function toolsAsCaller<
   T extends { access: 'read' | 'write'; run: (...args: never[]) => Promise<unknown> },
->(list: readonly T[]): T[] {
-  return list.map((tool) => {
-    if (tool.access !== 'read') return tool;
-    return {
-      ...tool,
-      run: (input: unknown, context: { caller: { owner: string } }) => {
-        const run = tool.run as unknown as (i: unknown, c: unknown) => Promise<unknown>;
-        return runAsUser(context.caller.owner, () => run(input, context));
-      },
-    };
-  });
+>(list: readonly T[], access?: Access): T[] {
+  return list.map((tool) => ({
+    ...tool,
+    run: async (input: unknown, context: { caller: { owner: string } }) => {
+      const caller = context.caller.owner;
+      const owner = access === undefined || caller === access.ownerUserId;
+      if (access && !owner && !access.isolated) {
+        throw new HttpError(403, 'This account has no access to this yet');
+      }
+      const run = tool.run as unknown as (i: unknown, c: unknown) => Promise<unknown>;
+      if (tool.access !== 'read') return run(input, context);
+      return runAsUser(caller, () => run(input, context), owner);
+    },
+  }));
 }

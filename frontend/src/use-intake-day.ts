@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { toast } from './components/ui/sonner';
 import { type IntakeDay, type IntakeKind } from './intake-text';
 import { apiKey, useApiQuery } from './lib/query';
-import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
+import { putAnswer, refreshAfter, useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText } from './lib/use-notice';
 
 const pathOf = (date: string) => `/api/intake/${date}`;
@@ -28,8 +28,9 @@ export function useIntakeDay(date: string) {
     },
     onError: (error) => {
       toast.error(errorText(error));
-      // Only the answer may be lost, so show what the server holds.
+      // Only the answer may be lost, so show what the server holds, here and in the report.
       void client.invalidateQueries({ queryKey: keyOf(date) });
+      refreshAfter(client, pathOf(date));
     },
   });
 

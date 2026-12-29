@@ -11,7 +11,7 @@ Two overlapping taps could be answered out of order and leave the older count on
 - `backend/src/intake.ts`: the add runs once per `Idempotency-Key`, with the helper the other records use (#538). A retry adds nothing. It answers the day as it is now, not the stored first answer, because other taps may have changed the day since.
 - `backend/src/openapi.ts`, `docs/openapi.json`: the header and the 409 on this route.
 - `frontend/src/lib/query-writes.ts`: `useApiWrite` has two new options. `inOrder` runs the writes of one key one after another. `attempt` separates a retry from the same request sent as a new action.
-- `frontend/src/use-intake-day.ts`: taps of a day run in order, and a failed tap reads the day again.
+- `frontend/src/use-intake-day.ts`: taps of a day run in order, and a failed tap reads the day again and marks the report old.
 
 ## Decisions
 

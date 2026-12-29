@@ -185,7 +185,7 @@ export function LabsPage() {
           ))}
         </div>
       ) : null}
-      {results?.length && more ? (
+      {more ? (
         <Button
           variant="outline"
           className="self-start"

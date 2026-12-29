@@ -8,7 +8,7 @@ Issue: [#563](https://github.com/sirloinbh/health-log/issues/563)
 
 ## Changes
 
-- New `frontend/src/leave-guard.tsx` and `use-leave-guard.ts`: while a page asks for it, every move to another address waits for an answer. It wraps the navigator of `BrowserRouter`, which all links, the main menu and the search go through, and it catches the browser's popstate event for Back and Forward: it returns to the page first and then asks.
+- New `frontend/src/leave-guard.tsx` and `use-leave-guard.ts`: while a page asks for it, every move to another address waits for an answer. It wraps the navigator of `BrowserRouter`, which all links, the main menu and the search go through, and it catches the browser's popstate event for Back and Forward: it returns to the page first and then asks. It is the direct child of the router, so that its popstate listener is added, and called, before the router's own.
 - `frontend/src/daily.tsx`: while a form holds unsaved input, the shared "Discard unsaved changes?" dialog is that question. Keep editing stays on the day; Discard goes on to where the person was heading.
 - `frontend/src/daily-nav.tsx`: the day links no longer ask by themselves, because the guard now does it for them.
 
@@ -20,6 +20,7 @@ Issue: [#563](https://github.com/sirloinbh/health-log/issues/563)
 ## Verification
 
 - `frontend/src/daily.test.tsx`: the main menu, the page's own menu item, Back and a page picked in the search ask first, with Keep editing and (for the first three) Discard; Back leaves in one step without a question once nothing is unsaved. The tests of #534 pass unchanged.
+- Real Chrome against a local test database, at 390x844 and 1440x900 (2026-12-29): the menu, Back, a day link and a search result ask and Keep editing keeps the answer; Discard goes on; after a save Back is one silent step; a swipe over unsaved answers keeps the day. This run found that Back was not held at first: Chrome calls the window's listeners in the order they were added, which jsdom did not show.
 - The commands and results are in the pull request. The full `npm run check` was not run locally, because the PC is short of memory. CI runs the full set.
 
 ## Limits

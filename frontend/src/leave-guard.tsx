@@ -1,4 +1,12 @@
-import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { type To, UNSAFE_NavigationContext as NavigationContext, useLocation } from 'react-router';
 
 import { type Ask, LeaveGuardContext } from './use-leave-guard';
@@ -10,7 +18,7 @@ const historyIndex = () => (window.history.state as { idx?: number } | null)?.id
  * Lets the page inside hold back every move to another address (#563): links, the main menu, the search, Back and
  * Forward. React Router's own `useBlocker` needs its data router, which adds about 20 KiB to the app. So this wraps
  * the two ways a `BrowserRouter` moves: its navigator, which all links and `useNavigate` go through, and the browser's
- * popstate event.
+ * popstate event. It has to be the direct child of the router and mount together with it.
  */
 export function LeaveGuardProvider({ children }: { children: ReactNode }) {
   const navigation = useContext(NavigationContext);
@@ -26,7 +34,9 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
     shown.current = { index: historyIndex(), pathname: location.pathname };
   }, [location]);
 
-  useEffect(() => {
+  // Browsers call the window's popstate listeners in the order they were added. The layout effect of a child runs before
+  // its parent's, so this one comes before the router's own and can keep the move from it.
+  useLayoutEffect(() => {
     // Set while the browser goes back to the entry on screen: the move to ask about once it is there.
     let returning: (() => void) | null = null;
     let agreed = false;
@@ -56,9 +66,8 @@ export function LeaveGuardProvider({ children }: { children: ReactNode }) {
       };
       window.history.go(-steps);
     };
-    // In the capture phase, so it runs before the router's own listener and can keep the move from it.
-    window.addEventListener('popstate', onPop, true);
-    return () => window.removeEventListener('popstate', onPop, true);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, []);
 
   const guarded = useMemo(() => {

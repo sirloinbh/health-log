@@ -185,9 +185,9 @@ function Routed() {
     health.state === 'ok' ? health.today : health.state === 'loading' ? undefined : null;
   return (
     <BrowserRouter>
-      <SignInGate>
-        <FirstRunGuide>
-          <LeaveGuardProvider>
+      <LeaveGuardProvider>
+        <SignInGate>
+          <FirstRunGuide>
             <AppShell
               appName="Diet, Sleep and Health Log"
               nav={nav}
@@ -237,10 +237,10 @@ function Routed() {
                 </Routes>
               </PageArea>
             </AppShell>
-          </LeaveGuardProvider>
-          <Toaster />
-        </FirstRunGuide>
-      </SignInGate>
+            <Toaster />
+          </FirstRunGuide>
+        </SignInGate>
+      </LeaveGuardProvider>
     </BrowserRouter>
   );
 }

@@ -1,15 +1,7 @@
 import { type QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { FlaskConical, Milestone, Stethoscope, Zap } from 'lucide-react';
 import { type ReactNode, Suspense, useEffect, useState } from 'react';
-import {
-  createBrowserRouter,
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-  useRouteError,
-} from 'react-router';
-import { RouterProvider } from 'react-router/dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { EmptyState } from './components/ui/empty-state';
@@ -20,6 +12,7 @@ import { FirstRunGuide } from './first-run-guide';
 import { goalSettingsPath } from './goal-text';
 import { type Health, healthText } from './health';
 import { labsPagePath } from './lab-text';
+import { LeaveGuardProvider } from './leave-guard';
 import { requestJson } from './lib/api';
 import { DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { apiKey, createQueryClient } from './lib/query';
@@ -151,28 +144,13 @@ function Start({ health }: { health: Health }) {
   return <TodayRedirect basePath={pages.daily} health={health} />;
 }
 
-/** Hands an error on, as without a data router: its own error screen is meant for developers. */
-function Rethrow(): never {
-  throw useRouteError();
-}
-
-/**
- * One route around the whole app, whose pages stay in `Routes`. Only a data router can hold back a navigation, which the
- * day needs for Back, the main menu and the search (#563).
- */
-const createAppRouter = () =>
-  createBrowserRouter([{ path: '*', element: <Routed />, errorElement: <Rethrow /> }]);
-
 /** `queryClient` is for tests that start with data already loaded; the app makes its own. */
 export function App({ queryClient: given }: { queryClient?: QueryClient } = {}) {
   // One cache per mounted app, with the shared defaults (ADR-0027).
   const [queryClient] = useState(() => given ?? createQueryClient());
-  const [router] = useState(createAppRouter);
-  // The router listens to the browser's history from the moment it is made.
-  useEffect(() => () => router.dispose(), [router]);
   return (
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <Routed />
     </QueryClientProvider>
   );
 }
@@ -206,59 +184,63 @@ function Routed() {
   const pageToday =
     health.state === 'ok' ? health.today : health.state === 'loading' ? undefined : null;
   return (
-    <SignInGate>
-      <FirstRunGuide>
-        <AppShell
-          appName="Diet, Sleep and Health Log"
-          nav={nav}
-          navigation="adaptive"
-          actions={<AccountActions />}
-          searchContent={searchContent}
-        >
-          <PageArea>
-            <Routes>
-              <Route
-                path={pages.quick}
-                element={<QuickEntryPage health={health} dailyPath={pages.daily} />}
-              />
-              <Route path={pages.start} element={<Start health={health} />} />
-              <Route
-                path={pages.daily}
-                element={<TodayRedirect basePath={pages.daily} health={health} />}
-              />
-              <Route
-                path={`${pages.daily}/:date`}
-                element={<DailyPage basePath={pages.daily} health={health} />}
-              />
-              <Route
-                path="/week"
-                element={<Navigate to={`${pages.dashboard}?period=week`} replace />}
-              />
-              <Route
-                path="/weeks"
-                element={<Navigate to={`${pages.dashboard}?period=weeks12`} replace />}
-              />
-              <Route path={pages.dashboard} element={<ReportPage health={health} />} />
-              <Route path={pages.visits} element={<ClinicPage today={pageToday} />} />
-              <Route path={medicationsPagePath} element={<MedicationsRedirect />} />
-              <Route path={pages.labs} element={<LabsPage />} />
-              <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
-              <Route
-                path={pages.settings}
-                element={
-                  <Page title="Settings" health={health}>
-                    <GoalsSettings />
-                    <ExportCard />
-                    <BackupCard />
-                  </Page>
-                }
-              />
-              <Route path="*" element={<Navigate to={pages.start} replace />} />
-            </Routes>
-          </PageArea>
-        </AppShell>
-        <Toaster />
-      </FirstRunGuide>
-    </SignInGate>
+    <BrowserRouter>
+      <SignInGate>
+        <FirstRunGuide>
+          <LeaveGuardProvider>
+            <AppShell
+              appName="Diet, Sleep and Health Log"
+              nav={nav}
+              navigation="adaptive"
+              actions={<AccountActions />}
+              searchContent={searchContent}
+            >
+              <PageArea>
+                <Routes>
+                  <Route
+                    path={pages.quick}
+                    element={<QuickEntryPage health={health} dailyPath={pages.daily} />}
+                  />
+                  <Route path={pages.start} element={<Start health={health} />} />
+                  <Route
+                    path={pages.daily}
+                    element={<TodayRedirect basePath={pages.daily} health={health} />}
+                  />
+                  <Route
+                    path={`${pages.daily}/:date`}
+                    element={<DailyPage basePath={pages.daily} health={health} />}
+                  />
+                  <Route
+                    path="/week"
+                    element={<Navigate to={`${pages.dashboard}?period=week`} replace />}
+                  />
+                  <Route
+                    path="/weeks"
+                    element={<Navigate to={`${pages.dashboard}?period=weeks12`} replace />}
+                  />
+                  <Route path={pages.dashboard} element={<ReportPage health={health} />} />
+                  <Route path={pages.visits} element={<ClinicPage today={pageToday} />} />
+                  <Route path={medicationsPagePath} element={<MedicationsRedirect />} />
+                  <Route path={pages.labs} element={<LabsPage />} />
+                  <Route path={pages.level} element={<LevelPage goal={levelGoal} />} />
+                  <Route
+                    path={pages.settings}
+                    element={
+                      <Page title="Settings" health={health}>
+                        <GoalsSettings />
+                        <ExportCard />
+                        <BackupCard />
+                      </Page>
+                    }
+                  />
+                  <Route path="*" element={<Navigate to={pages.start} replace />} />
+                </Routes>
+              </PageArea>
+            </AppShell>
+          </LeaveGuardProvider>
+          <Toaster />
+        </FirstRunGuide>
+      </SignInGate>
+    </BrowserRouter>
   );
 }

@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router';
+import { type ReactNode, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 
 import { BodyCard } from './body';
 import { ChecksCard } from './checks';
@@ -21,6 +21,7 @@ import { MealCard } from './meals';
 import { RemindersCard } from './reminders';
 import { SymptomsCard } from './symptoms';
 import { UnsavedFormsContext, useUnsavedForms } from './unsaved-forms';
+import { useLeaveGuard } from './use-leave-guard';
 import { VisitsCard } from './visit-card';
 import { WorkoutsCard } from './workouts';
 
@@ -78,14 +79,8 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
   // Every card starts again on another day, so its unsaved input would be lost (#534).
   const { unsaved, report } = useUnsavedForms();
   const { guard, dialogProps } = useUnsavedChanges({ dirty: unsaved });
-  // Every way out of the day goes through the router: links, the menu, the search, Back and Forward (#563).
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      unsaved && currentLocation.pathname !== nextLocation.pathname,
-  );
-  useEffect(() => {
-    if (blocker.state === 'blocked') guard(() => blocker.proceed());
-  }, [blocker, guard]);
+  // Every other way out as well: the menu, links in a card, the search, Back and Forward (#563).
+  useLeaveGuard(unsaved, guard);
   const page = useRef<HTMLElement>(null);
   const keepEditing = () => {
     // A day picked in the calendar is gone with it, and Back has no control, so focus goes to the page instead.
@@ -93,7 +88,6 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
     if (!opener?.isConnected || opener === document.body)
       dialogProps.returnFocusRef.current = page.current;
     dialogProps.onKeepEditing();
-    blocker.reset?.();
   };
   const swipe = useDaySwipe((step) => {
     // Not asked about: a sideways move of the thumb while answering is rarely meant as a swipe.

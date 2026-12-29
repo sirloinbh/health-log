@@ -709,6 +709,61 @@ test.each([
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
+/** Comes from the day before inside the app, so Back has an entry of the app to go to. */
+const answerAfterDayBefore = async () => {
+  health({ today: '2026-03-15' });
+  open('/daily/2026-03-14');
+  fireEvent.click(await screen.findByRole('link', { name: 'Next day' }));
+  await waitFor(() => expect(dayShown()).toBe('/daily/2026-03-15'));
+  const water = await screen.findByRole('group', { name: 'How was your water?' });
+  fireEvent.click(within(water).getByRole('button', { name: 'Enough' }));
+  return within(water).getByRole('button', { name: 'Enough' });
+};
+const menuLink = (name: string) => within(mainMenu()).getByRole('link', { name });
+
+test.each([
+  ['the main menu', () => fireEvent.click(menuLink('Clinic')), '/visits'],
+  // The menu item of the page itself opens today's day again, with every card new.
+  ['its own menu item', () => fireEvent.click(menuLink('Daily record')), '/daily/2026-03-15'],
+  ['the Back button', () => window.history.back(), '/daily/2026-03-14'],
+])('%s asks before unsaved input is dropped (#563)', async (_, leave, target) => {
+  const answer = await answerAfterDayBefore();
+  leave();
+  await screen.findByRole('dialog', question);
+  await waitFor(() => expect(dayShown()).toBe('/daily/2026-03-15'));
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(dayShown()).toBe('/daily/2026-03-15');
+  expect(answer).toBeInTheDocument();
+  expect(answer).toHaveAttribute('aria-pressed', 'true');
+
+  leave();
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(answer).not.toBeInTheDocument());
+  await waitFor(() => expect(dayShown()).toBe(target));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('a page picked in the search asks as well (#563)', async () => {
+  const answer = await answerOneCheck();
+  fireEvent.click(screen.getByRole('button', { name: 'Search this app' }));
+  fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'Lab results' } });
+  fireEvent.click(await screen.findByRole('option', { name: /Lab results/ }));
+  await screen.findByRole('dialog', question);
+  expect(dayShown()).toBe('/daily/2026-03-15');
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(answer).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Back leaves in one step and without a question once nothing is unsaved (#563)', async () => {
+  await answerAfterDayBefore();
+  const water = screen.getByRole('group', { name: 'How was your water?' });
+  fireEvent.click(at(within(water).getAllByRole('button'), 0));
+  window.history.back();
+  await waitFor(() => expect(dayShown()).toBe('/daily/2026-03-14'));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
 test('a typed date asks too, and the field shows the day on screen again (#534)', async () => {
   await answerOneCheck();
   const field = screen.getByLabelText('Choose date');

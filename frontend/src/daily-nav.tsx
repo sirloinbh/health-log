@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { Button } from './components/ui/button';
@@ -12,9 +12,6 @@ import { NextIcon, PreviousIcon } from './lib/icons';
 // and only a year of four digits is worth a word about the range.
 const typedYear = (value: string) => value >= '1000';
 
-/** Runs before a link to another day is followed, and may ask about unsaved input first. */
-type LeaveByLink = (event: MouseEvent, to: string) => void;
-
 const weekdayInitials = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /**
@@ -27,13 +24,11 @@ function DayLink({
   to,
   here,
   icon,
-  onLeave,
 }: {
   label: string;
   to: string | null;
   here: string;
   icon: ReactNode;
-  onLeave: LeaveByLink;
 }) {
   return (
     <Button asChild variant="outline" size="icon">
@@ -45,7 +40,7 @@ function DayLink({
         title={to ? undefined : dailyRangeText}
         // Not pointer-events-none: that would also hide the title that says why.
         className={to ? undefined : 'cursor-default opacity-50 hover:bg-background'}
-        onClick={(event) => (to ? onLeave(event, to) : event.preventDefault())}
+        onClick={to ? undefined : (event) => event.preventDefault()}
       >
         {icon}
       </Link>
@@ -54,15 +49,7 @@ function DayLink({
 }
 
 /** The seven days (Sunday to Saturday) around `date`, as links; the day shown is the current one. */
-function WeekStrip({
-  date,
-  pathOf,
-  onLeave,
-}: {
-  date: string;
-  pathOf: (value: string) => string;
-  onLeave: LeaveByLink;
-}) {
+function WeekStrip({ date, pathOf }: { date: string; pathOf: (value: string) => string }) {
   const start = addDays(date, -weekdayOf(date));
   return (
     <nav aria-label="Days of this week" className="grid grid-cols-7 gap-1">
@@ -82,11 +69,7 @@ function WeekStrip({
               to={reachable ? pathOf(day) : pathOf(date)}
               aria-current={here ? 'date' : undefined}
               aria-disabled={reachable ? undefined : true}
-              onClick={(event) => {
-                if (!reachable) event.preventDefault();
-                // The day shown stays, and so does its input.
-                else if (!here) onLeave(event, pathOf(day));
-              }}
+              onClick={reachable ? undefined : (event) => event.preventDefault()}
               className={reachable ? undefined : 'cursor-default opacity-50'}
             >
               <span className="text-caption">{weekdayInitials[index]}</span>
@@ -102,20 +85,18 @@ function WeekStrip({
 /**
  * Date navigation of the daily page: previous and next day, a date field with a calendar, Today and
  * Yesterday chips and a strip of the week. `today` is the server's today, or null while unknown.
- * While `unsaved`, every move to another day goes through `guard`, which asks first (#534).
+ * While `unsaved`, the page asks before any move to another day (#534, #563).
  */
 export function DailyNav({
   date,
   today,
   basePath,
   unsaved,
-  guard,
 }: {
   date: string;
   today: string | null;
   basePath: string;
   unsaved: boolean;
-  guard: (leave: () => void) => void;
 }) {
   const navigate = useNavigate();
   const pathOf = (value: string) => `${basePath}/${value}`;
@@ -150,13 +131,7 @@ export function DailyNav({
     editing.current = false;
     setDraft(null);
     setLeftOutOfRange(false);
-    if (value !== date) guard(() => void navigate(pathOf(value)));
-  };
-  const leaveByLink: LeaveByLink = (event, to) => {
-    // A click that opens a new tab leaves this page as it is.
-    if (!unsaved || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    guard(() => void navigate(to));
+    if (value !== date) void navigate(pathOf(value));
   };
 
   return (
@@ -168,7 +143,6 @@ export function DailyNav({
             to={date > earliestDate ? pathOf(addDays(date, -1)) : null}
             here={pathOf(date)}
             icon={<PreviousIcon aria-hidden />}
-            onLeave={leaveByLink}
           />
           <DateField
             label="Choose date"
@@ -201,7 +175,6 @@ export function DailyNav({
             to={date < latestDate ? pathOf(addDays(date, 1)) : null}
             here={pathOf(date)}
             icon={<NextIcon aria-hidden />}
-            onLeave={leaveByLink}
           />
         </div>
         {/* The server counts today; until it has answered, no chip guesses from the browser's clock. */}
@@ -216,7 +189,7 @@ export function DailyNav({
             onPick={(range) => open(range.from)}
           />
         ) : null}
-        <WeekStrip date={date} pathOf={pathOf} onLeave={leaveByLink} />
+        <WeekStrip date={date} pathOf={pathOf} />
       </div>
       {/* Always in the page: a live region added along with its text may not be read out. */}
       <p aria-live="polite" className="text-body-sm text-destructive empty:hidden">

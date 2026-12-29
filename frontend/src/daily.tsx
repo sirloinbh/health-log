@@ -1,5 +1,5 @@
-import { type ReactNode, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router';
 
 import { BodyCard } from './body';
 import { ChecksCard } from './checks';
@@ -78,12 +78,22 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
   // Every card starts again on another day, so its unsaved input would be lost (#534).
   const { unsaved, report } = useUnsavedForms();
   const { guard, dialogProps } = useUnsavedChanges({ dirty: unsaved });
+  // Every way out of the day goes through the router: links, the menu, the search, Back and Forward (#563).
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      unsaved && currentLocation.pathname !== nextLocation.pathname,
+  );
+  useEffect(() => {
+    if (blocker.state === 'blocked') guard(() => blocker.proceed());
+  }, [blocker, guard]);
   const page = useRef<HTMLElement>(null);
   const keepEditing = () => {
-    // A day picked in the calendar is gone with it, so focus goes back to the page instead.
-    if (!dialogProps.returnFocusRef.current?.isConnected)
+    // A day picked in the calendar is gone with it, and Back has no control, so focus goes to the page instead.
+    const opener = dialogProps.returnFocusRef.current;
+    if (!opener?.isConnected || opener === document.body)
       dialogProps.returnFocusRef.current = page.current;
     dialogProps.onKeepEditing();
+    blocker.reset?.();
   };
   const swipe = useDaySwipe((step) => {
     // Not asked about: a sideways move of the thumb while answering is rarely meant as a swipe.
@@ -121,7 +131,7 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
       {health.state === 'error' ? (
         <Notice notice={{ kind: 'error', text: health.message }} />
       ) : null}
-      <DailyNav date={date} today={today} basePath={basePath} unsaved={unsaved} guard={guard} />
+      <DailyNav date={date} today={today} basePath={basePath} unsaved={unsaved} />
       <UnsavedChangesDialog {...dialogProps} onKeepEditing={keepEditing} />
       <DaySummaryBlock key={`summary-${date}`} date={date} />
       {/* An explicit column: an implicit one grows with its content, past the edge of a phone. */}

@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { cardIds } from './daily-card-ids';
 import { DaySummaryBlock } from './daily-summary';
+import { refreshAfter } from './lib/query-writes';
 
 afterEach(() => {
   cleanup();
@@ -76,15 +77,7 @@ test('a save of a record reads the summary again without a reload', async () => 
   );
   await screen.findByText('0 of 4 records for this day');
   saved = true;
-  await act(async () => {
-    await client
-      .getMutationCache()
-      .build(client, {
-        mutationKey: ['/api/meals/2026-03-15'],
-        mutationFn: () => Promise.resolve(null),
-      })
-      .execute(undefined);
-  });
+  act(() => refreshAfter(client, '/api/meals/2026-03-15'));
   expect(await screen.findByText('1 of 4 records for this day')).toBeInTheDocument();
   expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2);
 });
@@ -95,12 +88,7 @@ test('a save that is not a record does not read it again', async () => {
   );
   await screen.findByText('0 of 4 records for this day');
   const before = fetchMock.mock.calls.length;
-  await act(async () => {
-    await client
-      .getMutationCache()
-      .build(client, { mutationKey: ['/api/foods'], mutationFn: () => Promise.resolve(null) })
-      .execute(undefined);
-  });
+  act(() => refreshAfter(client, '/api/symptoms/2026-03-15'));
   await waitFor(() => expect(fetchMock.mock.calls.length).toBe(before));
 });
 

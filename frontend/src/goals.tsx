@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { dietText } from './check-text';
-import { addDays } from './components/period-nav/periods';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
@@ -21,7 +20,7 @@ import {
 import { StatusBadge } from './goals-settings';
 import { dayKey, goalsPath } from './goals-shared';
 import { useApiQuery } from './lib/query';
-import { useReadAfterWrites } from './lib/query-writes';
+import { useReadAfterWrites, weekOf } from './lib/query-writes';
 import { errorText, type NoticeValue } from './lib/use-notice';
 
 const groups: {
@@ -63,14 +62,11 @@ function Verdict({ day }: { day: GoalDayItem }) {
 // The daily page gives this a key per date, so nothing here outlives the day it was loaded for.
 // Every write that can change this day's verdicts. Sober days count the Monday-to-Sunday week, so
 // any day of that week's alcohol check can.
-const judgedPaths = (date: string) => {
-  const sinceMonday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const week = Array.from(
-    { length: 7 },
-    (_, day) => `/api/checks/${addDays(date, day - sinceMonday)}`,
-  );
-  return [`/api/meals/${date}`, `/api/checks/${date}`, ...week, goalsPath];
-};
+const judgedPaths = (date: string) => [
+  `/api/meals/${date}`,
+  ...weekOf(date).map((day) => `/api/checks/${day}`),
+  goalsPath,
+];
 
 export function GoalsCard({ date }: { date: string }) {
   // Only a read the person asked for says so. Saving each meal would otherwise have a screen reader

@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 
 import { apiKey, createQueryClient } from '../lib/query';
-import { refreshGoalsAfter } from '../lib/query-writes';
+import { refreshAfter } from '../lib/query-writes';
 
 /**
  * A query client for screen tests: the shared defaults without retries, so a failure a test serves shows at once.
@@ -44,7 +44,7 @@ export function write(path: string, answer: Promise<unknown> = Promise.resolve({
     .build(current, {
       mutationKey: [path],
       mutationFn: () => answer,
-      onSuccess: () => refreshGoalsAfter(client, path),
+      onSuccess: () => refreshAfter(client, path),
     })
     .execute({ path, method: 'PUT' });
 }

@@ -1,7 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import { toast } from './components/ui/sonner';
+import { GoalsCard } from './goals';
 import { MealCard } from './meals';
 import { at } from './test/at';
 import { findLive, queryLive } from './test/live';
@@ -369,6 +371,64 @@ test('an item waiting for its estimate shows it, and the day is read again until
     // Nothing is waiting any more, so the reading stops.
     await vi.advanceTimersByTimeAsync(6000);
     expect(sent.filter(({ url }) => url === `/api/meals/${date}`)).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('the goals are judged again when the estimate arrives, with no save in between (#541)', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    serve({
+      day: [
+        { body: estimated({ estimate: 'pending', calories: null }) },
+        { body: estimated({ estimate: 'pending', calories: null }) },
+        { body: estimated() },
+      ],
+    });
+    const meals = vi.mocked(fetch).getMockImplementation()!;
+    const goalReads = vi.fn();
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (input !== `/api/goals/days/${date}`) return meals(input, init);
+      goalReads();
+      const known = goalReads.mock.calls.length > 1;
+      const nothing = { entries: 0, total: null, missing: 0 };
+      const day = {
+        date,
+        items: [
+          {
+            item: 'calories',
+            goal: { from: date, target: 2000 },
+            status: known ? 'met' : 'unknown',
+            actual: { entries: 1, total: known ? 1000 : null, missing: known ? 0 : 1 },
+          },
+          { item: 'protein', goal: null, status: null, actual: nothing },
+          {
+            item: 'sober_days',
+            goal: null,
+            status: null,
+            actual: { from: '2026-03-09', to: date, recordedDays: 0, soberDays: 0 },
+          },
+        ],
+        checks: null,
+      };
+      return Promise.resolve(new Response(JSON.stringify(day)));
+    });
+    renderWithQuery(
+      <MemoryRouter>
+        <MealCard date={date} />
+        <GoalsCard date={date} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Estimating…/)).toBeInTheDocument();
+    await waitFor(() => expect(goalReads).toHaveBeenCalledTimes(1));
+    // Still waiting: nothing to judge again yet.
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(goalReads).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(await screen.findByText(/≈ 1,000kcal/)).toBeInTheDocument();
+    expect(await screen.findByText(/1,000kcal · Goal/)).toBeInTheDocument();
+    expect(goalReads).toHaveBeenCalledTimes(2);
   } finally {
     vi.useRealTimers();
   }

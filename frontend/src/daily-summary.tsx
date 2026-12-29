@@ -1,6 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
-
 import { Streak } from './components/achievement/streak';
 import { SetupChecklist, type SetupStep } from './components/onboarding/setup-checklist';
 import { SuccessCheckmark } from './components/success/success-checkmark';
@@ -20,8 +17,6 @@ type DaySummary = {
 };
 
 const summaryPath = '/api/day-summary';
-// A save to one of these changes what the day has (and so the streak), whichever day it is for.
-const recordPaths = ['/api/meals', '/api/body', '/api/checks'];
 
 const steps = [
   { id: 'meals', label: 'Meals', description: 'What you ate', card: cardIds.meals },
@@ -55,24 +50,11 @@ function streakNote(summary: DaySummary) {
 
 /**
  * What the day has so far (#435): the four records as a checklist with links to their cards, and the days in a row with
- * all four. It reads again after any save that changes a record, so it follows the cards without a reload.
+ * all four. A save that changes a record marks it old (lib/query-writes), so it follows the cards without a reload.
  */
 export function DaySummaryBlock({ date }: { date: string }) {
-  const client = useQueryClient();
   const reduced = useReducedMotion();
   const summary = useApiQuery<DaySummary>(apiKey(summaryPath, date), `${summaryPath}/${date}`);
-
-  useEffect(
-    () =>
-      client.getMutationCache().subscribe((event) => {
-        if (event.type !== 'updated' || event.action.type !== 'success') return;
-        const path = event.mutation.options.mutationKey?.[0];
-        if (typeof path === 'string' && recordPaths.some((prefix) => path.startsWith(prefix))) {
-          void client.invalidateQueries({ queryKey: apiKey(summaryPath) });
-        }
-      }),
-    [client],
-  );
 
   if (summary.isError) {
     return <Notice notice={{ kind: 'error', text: errorText(summary.error) }} />;

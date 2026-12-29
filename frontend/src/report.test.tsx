@@ -1,11 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { ReportPage } from './report';
+import { SymptomsCard } from './symptoms';
 import { answered } from './test/answered';
 import { at } from './test/at';
 import { findLive, getLive } from './test/live';
-import { testQueryClient } from './test/query';
+import { renderWithQuery, testQueryClient } from './test/query';
 
 // Without the app's one retry after a server error, so each failure a test serves shows at once.
 // The dashboard lives at /dashboard; "/" is the day log (#350).
@@ -872,4 +875,45 @@ test('the next-day condition is compared per input, and a side with too few days
   const junk = screen.getByRole('region', { name: 'Sugar' });
   expect(within(junk).queryByRole('table')).not.toBeInTheDocument();
   expect(within(junk).getByText(/Too few days to compare/)).toHaveTextContent('0 and 5 so far');
+});
+
+test('opening the dashboard right after a save reads the report again (#541)', async () => {
+  const reportReads = vi.fn();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (url.startsWith('/api/report')) reportReads();
+      const body = url.startsWith('/api/report')
+        ? reportOf()
+        : url.startsWith('/api/symptoms')
+          ? { date: today, notes: [] }
+          : noReminders;
+      return Promise.resolve(new Response(JSON.stringify(body)));
+    }),
+  );
+  const openDashboard = () =>
+    renderWithQuery(
+      <MemoryRouter>
+        <ReportPage health={{ state: 'ok', today }} />
+      </MemoryRouter>,
+    );
+  const first = openDashboard();
+  await waitFor(() => expect(reportReads).toHaveBeenCalledTimes(1));
+  await screen.findAllByText(/1,850kcal/);
+  first.unmount();
+  // With nothing saved in between, the report it has is still fresh.
+  const again = openDashboard();
+  await screen.findAllByText(/1,850kcal/);
+  again.unmount();
+  expect(reportReads).toHaveBeenCalledTimes(1);
+
+  const card = renderWithQuery(<SymptomsCard date={today} />);
+  fireEvent.change(await screen.findByLabelText('Add a pain or symptom'), {
+    target: { value: 'made-up ache' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(screen.getByLabelText('Add a pain or symptom')).toHaveValue(''));
+  card.unmount();
+  openDashboard();
+  await waitFor(() => expect(reportReads).toHaveBeenCalledTimes(2));
 });

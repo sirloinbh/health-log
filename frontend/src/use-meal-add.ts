@@ -3,13 +3,10 @@ import { useEffect, useRef } from 'react';
 
 import { toast } from './components/ui/sonner';
 import { RequestError } from './lib/api';
-import { apiKey } from './lib/query';
 import { putAnswer, useApiWrite } from './lib/query-writes';
 import { errorText } from './lib/use-notice';
 import type { MealDay } from './meal-parts';
-
-const pathOf = (date: string) => `/api/meals/${date}`;
-const keyOf = (date: string) => apiKey(pathOf(date));
+import { keyOf, pathOf } from './meal-paths';
 
 /**
  * A change to one day's meals. Every change answers with the whole day, which goes into the cache even after the card

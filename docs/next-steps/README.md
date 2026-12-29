@@ -1,23 +1,26 @@
 # Next steps
 
-Last updated: **2026-11-29 (Asia/Seoul)**.
+Last updated: **2026-12-30 (Asia/Seoul)**.
 
-Requirements are registered as GitHub issues. Choose later work with the selection rules of std-backlog. What happened on 2026-11-29 is in the [daily log](../daily/2026-11-29.md), and from 2026-11-23 to 2026-11-27 in [that log](../daily/2026-11-27.md).
+Requirements are registered as GitHub issues. Choose later work with the selection rules of std-backlog. The newest daily log is [2026-12-30](../daily/2026-12-30.md).
 
 ## In progress
 
-- **Lanes:** none. Every issue is closed; the three lanes of 2026-11-29 were removed.
-- **Deploy:** health-log deploys itself from `main` (`health-autodeploy.timer`), so a merge to `main` reaches the server. Migrations up to 036 are in `main`. The after-deploy check of 2026-11-22 is in the [#74 change record](../changes/74-proxy-access.md#after-deploy-check-2026-11-22).
-- **Recently finished (2026-11-29):** 12 cards from three Orca lanes (simple day judgments, a daily food list with estimated calories, short hospital and symptom records) and #408 (the Claude key reaches the API), listed in the [daily log](../daily/2026-11-29.md#what-was-done). Epics #367, #368, #369 and #82 are closed.
+- **Audit findings (epic #527):** open cards are #540, #548, #549, #550 and #551. #562 waits for the user (below).
+- **Per-user scope (#523):** `day_checks` is still keyed by date alone, stored foods are shared, and only the owner can restore a backup. Its migration re-keys existing rows, so it needs the user's OK, a fresh dump and written rollback steps first.
+- **Deploy:** health-log deploys itself from `main` (`health-autodeploy.timer`), so a merge to `main` reaches the server and runs its migrations on the real records. Migrations up to 039 are in `main`: 037 adds the Level tables, 038 gives every table of user data a `user_id` and row-level security (#422), 039 adds the user settings (#499).
+- **Settings 038 needs:** the database setting `app.owner_id` (`ALTER DATABASE health SET app.owner_id = '<id>'`) and `OWNER_USER_ID=<the same id>` in the server `.env`. A new server, or a restore into a new database, needs both before the migrations and the API run; without the first, 038 fails when rows exist, and without the second the API refuses to start. The order is in the [#422 change record](../changes/422-user-scope-tables.md).
 
 ## User actions
 
 | Order | Action                                                                                                                                                         | Issue      |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| 1     | Check that a typed food with no stored match gets an estimate after the #408 deploy; if not, the server role cannot read `/sirloinbh/shared/anthropic-api-key` | #408       |
-| 2     | Check the new cards at 390x844 and 1440x900 (What I ate, Symptoms, the Daily check levels, the merged Clinic page); memory stopped every local attempt         | #375, #380 |
-| 3     | Optional: remove `FOOD_NTR_SERVICE_KEY` from the server `.env` or SSM; nothing reads it since #376                                                             | #376       |
-| 4     | Optional: delete the split GitHub sub-repos. They are already archived, and the project docs no longer mention them                                            | #310       |
+| 1     | Choose how a stored food without the junk food mark can get it: option A, B or C in the issue                                                                  | #562       |
+| 2     | Give the API a database role that is not a superuser and has no `BYPASSRLS`. Until then only the owner can use the app; other accounts get 403                 | #422, #523 |
+| 3     | Check that a typed food with no stored match gets an estimate after the #408 deploy; if not, the server role cannot read `/sirloinbh/shared/anthropic-api-key` | #408       |
+| 4     | Look once at the Symptoms card and the Daily check levels at 390x844 and 1440x900; no browser check of them is on record                                       | #375, #380 |
+| 5     | Optional: remove `FOOD_NTR_SERVICE_KEY` from the server `.env` or SSM; nothing reads it since #376                                                             | #376       |
+| 6     | Optional: delete the split GitHub sub-repos. They are already archived, and the project docs no longer mention them                                            | #310       |
 
 Backups:
 
@@ -47,11 +50,11 @@ Closed:
 
 ## Issues that need the user
 
-None. #28 (Garmin) was closed as not planned on 2026-11-29; #47 and #118 are closed.
+#562 (see User actions).
 
 ## Open epics
 
-None.
+- #527: findings from the scheduled agent audit.
 
 ## User decisions
 

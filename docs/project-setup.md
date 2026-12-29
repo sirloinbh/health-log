@@ -21,7 +21,7 @@ The placeholders below differ from project to project. If a value is not decided
 | `<timezone>`         | The time zone of the service                                    | `Asia/Seoul`                                                                             |
 | `<region>`           | AWS region                                                      | `ap-northeast-2` (Seoul)                                                                 |
 | `<budget-usd>`       | Monthly AWS budget alert threshold                              | `20`                                                                                     |
-| Users and login      | Number of users, whether login is needed                        | One user, no login, so no public exposure                                                |
+| Users and login      | Number of users, whether login is needed                        | One owner behind the shared sign-in, open only to the IPs we name                        |
 | Domain rules         | Core rules such as dates, units, and unknown values             | Date `YYYY-MM-DD`, weight is total weight in kg, a value that is not confirmed is NULL   |
 | GitHub account split | Whether work and personal accounts are mixed                    | The default `gh` is the work account, and this project uses the personal account wrapper |
 
@@ -720,7 +720,7 @@ provider "aws" { region = var.region }
 | 3. Managed scale-up                      | ECS Fargate + ECR + RDS + ALB                                  | High fixed cost                                                              | When traffic and availability are needed                                        |
 | Static frontend only                     | Amplify and the like                                           | Calculated separately                                                        | The API and DB are needed separately                                            |
 
-- **Do not expose an app with no login to the public internet as it is.** Design a VPN, private access, or authentication first. This app allows only the IPs we name ([Protecting external access](access-protection.md)).
+- **Do not expose an app with no login to the public internet as it is.** Design a VPN, private access, or authentication first. This app allows only the IPs we name and needs the shared sign-in ([Protecting external access](access-protection.md)).
 - What to prepare together when you deploy: HTTPS, remote state (S3 + locking), a GitHub OIDC deploy role (no long-lived keys), image version tags, a health check, the CloudWatch log retention period, backup and restore steps, and how to go back to the previous image.
 - Detailed cost calculation: `docs/shared-hosting-costs.md` of workout-memo.
 

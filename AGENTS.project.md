@@ -14,4 +14,5 @@ This file holds the rules that apply only to health-log. The shared instructions
 
 ## Service rules
 
+- **Sign-in and users:** `AGENTS.md` still says there is no login; that is out of date. The app is deployed, every API path except `/api/health` needs the shared sign-in (#167), and every table of user data has a `user_id` and row-level security (#422).
 - **External access:** allow access only from the IPs we name (office, home). The real boundary is `allowed_cidrs` in the firewall of the shared server. Do not expose the DB and API ports outside the server. When you open a port in the firewall, use only `allowed_cidrs`, and do not allow everyone or a wide range. Do not write the real IPs in this repository. The details are in [Protecting external access](docs/access-protection.md).

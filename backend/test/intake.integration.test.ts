@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 
 import { Pool } from 'pg';
@@ -105,3 +106,32 @@ test('the count per kind is limited and bad input is a 400', { skip }, async () 
     assert.equal(day.kinds['coffee']?.count, 50);
   });
 });
+
+test(
+  'an add with the same key is stored once and answers the day as it is now',
+  { skip },
+  async () => {
+    await withApi(pool, async (call) => {
+      const path = '/api/intake/1990-03-10';
+      const add = (kind: string, key: string) =>
+        call(path, { method: 'POST', body: { kind }, headers: { 'Idempotency-Key': key } });
+      const coffee = async () => ((await call(path)).data as unknown as Day).kinds['coffee']?.count;
+      const key = randomUUID();
+      // The same tap twice at one moment, then once more.
+      const both = await Promise.all([add('coffee', key), add('coffee', key)]);
+      assert.deepEqual(
+        both.map(({ status }) => status),
+        [201, 201],
+      );
+      assert.equal(await coffee(), 1);
+      assert.equal((await add('coffee', randomUUID())).status, 201);
+      const late = await add('coffee', key);
+      assert.equal(late.status, 201);
+      assert.equal((late.data as unknown as Day).kinds['coffee']?.count, 2);
+      assert.equal(await coffee(), 2);
+
+      assert.equal((await add('tea', key)).status, 409);
+      assert.equal((await add('coffee', 'not-a-uuid')).status, 400);
+    });
+  },
+);

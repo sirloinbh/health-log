@@ -52,8 +52,11 @@ export function IntakeCard({ date }: { date: string }) {
                       variant="outline"
                       size="icon"
                       aria-label={`Remove one ${label.toLowerCase()}`}
-                      disabled={count === 0}
-                      onClick={() => change(kind, 'remove')}
+                      // Not `disabled`, which would drop the focus of the button that removed the last drink.
+                      aria-disabled={count === 0 || undefined}
+                      onClick={() => {
+                        if (count > 0) change(kind, 'remove');
+                      }}
                     >
                       <RemoveIcon aria-hidden />
                     </Button>

@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Button } from './components/ui/button';
@@ -11,13 +10,13 @@ import { apiKey, useApiQuery } from './lib/query';
 import { useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { howText, type Medication, medicationsPath } from './med-text';
+import { useHeadingFocus } from './use-heading-focus';
 import { type Visit, visitsPagePath, visitsPath } from './visit-text';
 
 // The daily page gives this a key per date, so nothing here outlives the day it was loaded for.
 // Visits are written on the clinic page; this card shows the day's and links there (#39).
 export function VisitsCard({ date }: { date: string }) {
-  const [moveFocus, setMoveFocus] = useState(0);
-  const heading = useRef<HTMLDivElement>(null);
+  const { heading, focusHeading } = useHeadingFocus();
   // A save from the clinic or medicine page may still be on its way; read after it lands (#71).
   const ready = useReadAfterWrites(visitsPath, medicationsPath);
   // The clinic and medicine pages invalidate these after each change (#282).
@@ -47,13 +46,6 @@ export function VisitsCard({ date }: { date: string }) {
     }
   };
 
-  // The pressed button is gone by now.
-  useEffect(() => {
-    if (!moveFocus) return;
-    const timer = setTimeout(() => heading.current?.focus(), 0);
-    return () => clearTimeout(timer);
-  }, [moveFocus]);
-
   return (
     <Card>
       <CardHeader>
@@ -70,7 +62,7 @@ export function VisitsCard({ date }: { date: string }) {
             onClick={() => {
               load();
               // Trying again removes this button, which would drop keyboard focus to the page (#65).
-              setMoveFocus((count) => count + 1);
+              focusHeading();
             }}
           >
             Try again

@@ -43,6 +43,7 @@ import { apiKey, useApiQuery } from './lib/query';
 import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { formChanged, useReportUnsaved } from './unsaved-forms';
+import { useHeadingFocus } from './use-heading-focus';
 
 const pathOf = (date: string) => `/api/checks/${date}`;
 const keyOf = (date: string) => apiKey(pathOf(date));
@@ -350,8 +351,7 @@ function PeriodRates({ title, summary }: { title: string; summary: CheckSummary 
 // The daily page gives this a key per date, so nothing here outlives the day it was loaded for.
 export function ChecksCard({ date }: { date: string }) {
   const [editing, setEditing] = useState(false);
-  const [moveFocus, setMoveFocus] = useState(0);
-  const heading = useRef<HTMLDivElement>(null);
+  const { heading, focusHeading } = useHeadingFocus();
   const client = useQueryClient();
   const remover = useApiWrite<unknown>(keyOf(date));
   // A save from before leaving this day may still be on its way; read after it lands.
@@ -366,16 +366,9 @@ export function ChecksCard({ date }: { date: string }) {
   // One read at a time: pressing again while it is on its way does not start another.
   const load = () => void query.refetch({ cancelRefetch: false });
 
-  // The button that was pressed is gone by now, and a closing dialog restores focus on a timer first.
-  useEffect(() => {
-    if (!moveFocus) return;
-    const timer = setTimeout(() => heading.current?.focus(), 0);
-    return () => clearTimeout(timer);
-  }, [moveFocus]);
-
   const finish = () => {
     setEditing(false);
-    setMoveFocus((count) => count + 1);
+    focusHeading();
   };
 
   const remove = async () => {
@@ -390,7 +383,7 @@ export function ChecksCard({ date }: { date: string }) {
     }
     toast.success('Deleted');
     setEditing(false);
-    setMoveFocus((count) => count + 1);
+    focusHeading();
     // The rates changed too; until they arrive the old ones would be wrong.
     void client.resetQueries({ queryKey: keyOf(date) });
   };
@@ -413,7 +406,7 @@ export function ChecksCard({ date }: { date: string }) {
             onClick={() => {
               load();
               // Trying again removes this button, which would drop keyboard focus to the page.
-              setMoveFocus((count) => count + 1);
+              focusHeading();
             }}
           >
             Try again
@@ -440,7 +433,7 @@ export function ChecksCard({ date }: { date: string }) {
             record={record}
             onEdit={() => {
               setEditing(true);
-              setMoveFocus((count) => count + 1);
+              focusHeading();
             }}
             onDelete={remove}
           />

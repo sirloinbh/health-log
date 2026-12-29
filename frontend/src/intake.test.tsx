@@ -42,12 +42,16 @@ const call = (fetchMock: ReturnType<typeof server>, index: number) => {
 };
 
 test('shows the counts and totals of the day, minus is off at 0', async () => {
-  server({ body: dayOf({ tea: 2, coffee: 1 }) });
+  const fetchMock = server({ body: dayOf({ tea: 2, coffee: 1 }) });
   renderWithQuery(<IntakeCard date={date} />);
   expect(await screen.findByText('Caffeine 175 mg')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Remove one coffee' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: /water/i })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Remove one energy drink' })).toBeDisabled();
+  const none = screen.getByRole('button', { name: 'Remove one energy drink' });
+  expect(none).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(none);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
 test('plus adds a drink, minus removes one, and the answer replaces the counts', async () => {
@@ -70,7 +74,10 @@ test('plus adds a drink, minus removes one, and the answer replaces the counts',
     url: `/api/intake/${date}/coffee`,
     method: 'DELETE',
   });
-  expect(screen.getByRole('button', { name: 'Remove one coffee' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Remove one coffee' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 });
 
 test('a failed tap shows the reason and keeps the counts', async () => {

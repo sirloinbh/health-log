@@ -24,6 +24,7 @@ import {
   reminderTitle,
   whenText,
 } from './reminder-text';
+import { useHeadingFocus } from './use-heading-focus';
 import { visitsPath } from './visit-text';
 
 const remindersKey = apiKey(remindersPath);
@@ -36,8 +37,7 @@ const remindersKey = apiKey(remindersPath);
 export function RemindersCard() {
   const [marking, setMarking] = useState<string | null>(null);
   const { notice, status, error, clear } = useNotice();
-  const [moveFocus, setMoveFocus] = useState(0);
-  const heading = useRef<HTMLDivElement>(null);
+  const { heading, focusHeading } = useHeadingFocus();
   const live = useRef(true);
   const client = useQueryClient();
   const marker = useApiWrite<unknown>(remindersKey);
@@ -66,13 +66,6 @@ export function RemindersCard() {
     };
   }, []);
 
-  // The pressed button is gone by now.
-  useEffect(() => {
-    if (!moveFocus) return;
-    const timer = setTimeout(() => heading.current?.focus(), 0);
-    return () => clearTimeout(timer);
-  }, [moveFocus]);
-
   const markDone = async (item: Reminder) => {
     if (marking) return;
     const key = reminderKey(item);
@@ -97,7 +90,7 @@ export function RemindersCard() {
           },
       );
       status(`${reminderTitle(item)} reminder marked as done.`);
-      setMoveFocus((count) => count + 1);
+      focusHeading();
     } catch (cause) {
       if (!live.current) return;
       if (!(cause instanceof RequestError && cause.status === 404)) {
@@ -111,7 +104,7 @@ export function RemindersCard() {
       if (await load()) {
         if (!live.current) return;
         status('The date was changed or the item was removed elsewhere, so the list was reloaded.');
-        setMoveFocus((count) => count + 1);
+        focusHeading();
       }
     } finally {
       if (live.current) setMarking(null);
@@ -141,7 +134,7 @@ export function RemindersCard() {
               clear();
               void load();
               // Trying again removes this button, which would drop keyboard focus to the page (#65).
-              setMoveFocus((count) => count + 1);
+              focusHeading();
             }}
           >
             Try again

@@ -11,6 +11,10 @@
 - Backup and restore pick the table up on their own (they read every table of the schema); `backup.integration.test.ts` lists it as empty in the seed.
 - Tests: `backend/test/user-settings.integration.test.ts` (defaults, per-user isolation, 400 on a bad value; needs the test DB), `frontend/src/first-run-guide.test.tsx`; `app.test.tsx` answers `/api/settings`.
 
+## Later change
+
+Since #549 the guide shows only the welcome screen and asks for no settings.
+
 ## Not done
 
 - The body weight screens do not use the weight unit yet, and dates do not use the time zone: the values are stored for the app to adopt (own card).

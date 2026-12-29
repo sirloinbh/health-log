@@ -1,7 +1,7 @@
 import { SwipeToDelete } from './components/touch-actions/swipe-to-delete';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import { EditIcon } from './lib/icons';
+import { DeleteIcon, EditIcon } from './lib/icons';
 import { howText, type Medication, periodText } from './med-text';
 
 export function MedicationCard({
@@ -40,6 +40,15 @@ export function MedicationCard({
             >
               <EditIcon aria-hidden />
               Edit
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Delete ${item.name}`}
+              onClick={onDelete}
+            >
+              <DeleteIcon aria-hidden />
+              Delete
             </Button>
           </div>
         </CardContent>

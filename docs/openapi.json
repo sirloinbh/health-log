@@ -953,7 +953,7 @@
         }
       },
       "patch": {
-        "summary": "Set the numbers of a food item by hand (per serving), replacing an estimate",
+        "summary": "Change the servings, the junk-food mark or the numbers (per serving) of a food item; typed calories replace an estimate",
         "parameters": [
           {
             "name": "date",
@@ -980,7 +980,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MealNutrients"
+                "$ref": "#/components/schemas/MealEntryEdit"
               }
             }
           }
@@ -4135,9 +4135,17 @@
         ],
         "additionalProperties": false
       },
-      "MealNutrients": {
+      "MealEntryEdit": {
         "type": "object",
         "properties": {
+          "servings": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 999
+          },
+          "isJunk": {
+            "type": "boolean"
+          },
           "calories": {
             "anyOf": [
               {

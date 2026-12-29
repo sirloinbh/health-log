@@ -1,3 +1,5 @@
+import { hasTwoDecimalsAtMost } from '../../shared/contract';
+
 // A double holds 15 significant decimal digits exactly (#209).
 const maxSignificantDigits = 15;
 
@@ -25,5 +27,13 @@ export function parseAmount(text: string) {
 export const unreadableAmount = (label: string) =>
   `${label}: enter digits only. Use a period for the decimal point (for example 70.5)`;
 
+/** How many servings the text means, or what to tell someone who typed something else. */
+export function parseServings(text: string) {
+  const amount = parseAmount(text);
+  if (amount === undefined) return unreadableAmount('Amount');
+  if (!amount) return 'The amount must be greater than 0';
+  return hasTwoDecimalsAtMost(amount) ? amount : 'The amount can have at most 2 decimal places';
+}
+
 // The two-decimal rule of the server, from the shared contract (#215).
-export { hasTwoDecimalsAtMost } from '../../shared/contract';
+export { hasTwoDecimalsAtMost };

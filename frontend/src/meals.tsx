@@ -13,7 +13,8 @@ import { useApiQuery } from './lib/query';
 import { refreshAfter, useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { LoadBoundary } from './load-boundary';
-import { EntryRow, JunkSummary, MealDay, NutrientKey, Totals } from './meal-parts';
+import type { EntryEdit } from './meal-entry';
+import { EntryRow, JunkSummary, type MealDay, Totals } from './meal-parts';
 import { keyOf, pathOf } from './meal-paths';
 import { useAddItem } from './use-add-item';
 import { againItem } from './use-food-suggestions';
@@ -143,11 +144,10 @@ export function MealCard({ date }: { date: string }) {
     setMoveFocus((count) => count + 1);
   };
 
-  const saveNumbers = async (id: number, body: Partial<Record<NutrientKey, number | null>>) => {
+  const saveItem = async (id: number, body: EntryEdit) => {
     try {
       await write.mutateAsync({ path: `${pathOf(date)}/entries/${id}`, method: 'PATCH', body });
-      toast.success('Numbers saved');
-      return true;
+      toast.success('Item saved');
     } catch (cause) {
       toast.error(errorText(cause));
       throw cause;
@@ -198,7 +198,7 @@ export function MealCard({ date }: { date: string }) {
                     entry={entry}
                     disabled={adding}
                     onDelete={() => remove(entry.id)}
-                    onSaveNumbers={(body) => saveNumbers(entry.id, body)}
+                    onSave={(body) => saveItem(entry.id, body)}
                   />
                 ))}
               </ul>

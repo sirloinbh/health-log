@@ -364,7 +364,7 @@ test('an item waiting for its estimate shows it, and the day is read again until
     });
     renderWithQuery(<MealCard date={date} />);
     expect(await screen.findByText(/Estimating…/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit numbers of Ramen' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Edit Ramen' })).toBeDisabled();
     await vi.advanceTimersByTimeAsync(2600);
     expect(await screen.findByText(/≈ 1,000kcal/)).toBeInTheDocument();
     expect(sent.filter(({ url }) => url === `/api/meals/${date}`)).toHaveLength(2);
@@ -441,18 +441,57 @@ test('numbers typed by hand are sent per serving and replace the estimate', asyn
   });
   const success = vi.spyOn(toast, 'success').mockImplementation(() => '');
   renderWithQuery(<MealCard date={date} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit numbers of Ramen' }));
-  const form = screen.getByRole('form', { name: 'Numbers for Ramen' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Ramen' }));
+  const form = screen.getByRole('form', { name: 'Edit Ramen' });
   fireEvent.change(within(form).getByLabelText('Calories (kcal)'), { target: { value: '800' } });
-  fireEvent.click(within(form).getByRole('button', { name: 'Save numbers' }));
+  fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(sent.some(({ method }) => method === 'PATCH')).toBe(true));
   const patch = sent.find(({ method }) => method === 'PATCH')!;
   expect(patch.url).toBe(`/api/meals/${date}/entries/1`);
   // 800 for two servings is 400 each; only the changed number is sent.
   expect(patch.body).toEqual({ calories: 400 });
-  await waitFor(() => expect(success).toHaveBeenCalledWith('Numbers saved'));
-  expect(screen.queryByRole('form', { name: 'Numbers for Ramen' })).not.toBeInTheDocument();
+  await waitFor(() => expect(success).toHaveBeenCalledWith('Item saved'));
+  expect(screen.queryByRole('form', { name: 'Edit Ramen' })).not.toBeInTheDocument();
   success.mockRestore();
+});
+
+test('the amount and the junk mark of an item can be changed, and its numbers follow the amount (#545)', async () => {
+  const sent = serve({
+    day: [{ body: estimated() }],
+    write: [{ body: estimated({ servings: 3, isJunk: true, calories: 1500 }) }],
+  });
+  renderWithQuery(<MealCard date={date} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Ramen' }));
+  const form = within(screen.getByRole('form', { name: 'Edit Ramen' }));
+  expect(form.getByLabelText('Calories (kcal)')).toHaveValue('1000');
+  fireEvent.click(form.getByRole('button', { name: 'Increase amount' }));
+  fireEvent.click(form.getByRole('button', { name: 'Increase amount' }));
+  expect(form.getByLabelText('Amount')).toHaveValue('3');
+  // Two servings were 1,000 kcal, so three are 1,500; it was not typed, so it is not sent.
+  expect(form.getByLabelText('Calories (kcal)')).toHaveValue('1500');
+  fireEvent.click(form.getByRole('checkbox', { name: 'Junk food' }));
+  // A number typed for the whole item is divided by the new amount.
+  fireEvent.change(form.getByLabelText('Protein (g)'), { target: { value: '30' } });
+  fireEvent.click(form.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(sent.find(({ method }) => method === 'PATCH')?.body).toEqual({
+      servings: 3,
+      isJunk: true,
+      protein: 10,
+    }),
+  );
+  expect(await screen.findByText(/3 servings/)).toBeInTheDocument();
+});
+
+test('an amount of zero is explained and nothing is sent (#545)', async () => {
+  const sent = serve({ day: [{ body: estimated() }] });
+  renderWithQuery(<MealCard date={date} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Ramen' }));
+  const form = within(screen.getByRole('form', { name: 'Edit Ramen' }));
+  fireEvent.change(form.getByLabelText('Amount'), { target: { value: '0' } });
+  fireEvent.click(form.getByRole('button', { name: 'Save' }));
+  expect(await findLive('alert')).toHaveTextContent('The amount must be greater than 0');
+  expect(sent.some(({ method }) => method === 'PATCH')).toBe(false);
 });
 
 test('changed item numbers count as unsaved input until they are put back (#534)', async () => {
@@ -464,7 +503,7 @@ test('changed item numbers count as unsaved input until they are put back (#534)
       <MealCard date={date} />
     </UnsavedFormsContext>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit numbers of Ramen' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Ramen' }));
   const calories = screen.getByLabelText<HTMLInputElement>('Calories (kcal)');
   const first = calories.value;
   expect(report).not.toHaveBeenCalled();
@@ -478,10 +517,10 @@ test('changed item numbers count as unsaved input until they are put back (#534)
 test('a number that cannot be read is explained and nothing is sent', async () => {
   const sent = serve({ day: [{ body: estimated() }] });
   renderWithQuery(<MealCard date={date} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit numbers of Ramen' }));
-  const form = screen.getByRole('form', { name: 'Numbers for Ramen' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Ramen' }));
+  const form = screen.getByRole('form', { name: 'Edit Ramen' });
   fireEvent.change(within(form).getByLabelText('Fat (g)'), { target: { value: 'lots' } });
-  fireEvent.click(within(form).getByRole('button', { name: 'Save numbers' }));
+  fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
   expect(await findLive('alert')).toHaveTextContent('Fat: enter digits only');
   expect(sent.some(({ method }) => method === 'PATCH')).toBe(false);
 });

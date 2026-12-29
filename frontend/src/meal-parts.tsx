@@ -1,46 +1,17 @@
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 
 import { calorieText, kcalText } from './calorie-text';
-import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
-import { Input } from './components/ui/input';
-import { Label } from './components/ui/label';
-import { Notice } from './components/ui/notice';
 import { Spinner } from './components/ui/spinner';
+import { EditItem } from './edit-item';
 import { fullName } from './food-name';
 import { spanText } from './habit-text';
 import { JunkBadge } from './junk-badge';
 import { type JunkPeriod, junkText } from './junk-text';
 import { plural } from './lib/format';
 import { DeleteIcon, EditIcon } from './lib/icons';
-import { errorText } from './lib/use-notice';
-import { hasTwoDecimalsAtMost, parseAmount, unreadableAmount } from './number-input';
-import { useReportUnsaved } from './unsaved-forms';
-
-const nutrients = [
-  { key: 'calories', label: 'Calories', unit: 'kcal' },
-  { key: 'carbs', label: 'Carbs', unit: 'g' },
-  { key: 'protein', label: 'Protein', unit: 'g' },
-  { key: 'fat', label: 'Fat', unit: 'g' },
-  { key: 'sugars', label: 'Sugars', unit: 'g' },
-  { key: 'sodium', label: 'Sodium', unit: 'mg' },
-] as const;
-
-export type NutrientKey = (typeof nutrients)[number]['key'];
-
-type Entry = Record<NutrientKey, number | null> & {
-  id: number;
-  name: string;
-  brand: string | null;
-  servings: number;
-  servingSize: number | null;
-  servingUnit: string | null;
-  /** The mark when it was recorded; changing the food later leaves it as it was. */
-  isJunk: boolean;
-  /** Where the numbers came from: null when not estimated (a stored food, or an older item). */
-  estimate: 'pending' | 'estimated' | 'failed' | 'manual' | null;
-};
+import { type Entry, type EntryEdit, type NutrientKey, nutrients } from './meal-entry';
 
 export type MealDay = {
   entries: Entry[];
@@ -136,99 +107,16 @@ const nutrientLine = (entry: Entry) =>
     .map(({ key, label, unit }) => `${label} ${entry[key]!.toLocaleString('en-US')}${unit}`)
     .join(' · ');
 
-const wholeItem = (entry: Entry, key: NutrientKey) =>
-  entry[key] === null ? '' : String(entry[key]);
-
-/** The item's numbers typed by hand, for the whole item; they replace an estimate. */
-function EditNumbers({
-  entry,
-  onSave,
-  onClose,
-}: {
-  entry: Entry;
-  onSave: (body: Partial<Record<NutrientKey, number | null>>) => Promise<boolean>;
-  onClose: () => void;
-}) {
-  const [values, setValues] = useState(() =>
-    Object.fromEntries(nutrients.map(({ key }) => [key, wholeItem(entry, key)])),
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  useReportUnsaved(!saving && nutrients.some(({ key }) => values[key] !== wholeItem(entry, key)));
-
-  const save = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const body: Partial<Record<NutrientKey, number | null>> = {};
-    for (const { key, label } of nutrients) {
-      if (values[key] === wholeItem(entry, key)) continue;
-      const amount = parseAmount(values[key] ?? '');
-      if (amount === undefined) return setError(unreadableAmount(label));
-      // The server keeps one serving; a number typed for the whole item is divided by the servings.
-      const perServing = amount === null ? null : Math.round((amount / entry.servings) * 100) / 100;
-      if (perServing !== null && !hasTwoDecimalsAtMost(perServing)) {
-        return setError(`${label} can have at most 2 decimal places`);
-      }
-      body[key] = perServing;
-    }
-    if (Object.keys(body).length === 0) return onClose();
-    setError(null);
-    setSaving(true);
-    try {
-      if (await onSave(body)) onClose();
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form
-      onSubmit={(event) => void save(event)}
-      noValidate
-      aria-label={`Numbers for ${fullName(entry)}`}
-      className="col-span-2 flex flex-col gap-3 rounded-md border p-3"
-    >
-      <p className="text-caption text-muted-foreground">
-        Numbers for the whole item ({plural(entry.servings, 'serving')}). They replace the estimate.
-      </p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {nutrients.map(({ key, label, unit }) => (
-          <div key={key} className="flex flex-col gap-1">
-            <Label htmlFor={`item-${entry.id}-${key}`}>{`${label} (${unit})`}</Label>
-            <Input
-              id={`item-${entry.id}-${key}`}
-              inputMode="decimal"
-              autoComplete="off"
-              value={values[key]}
-              onChange={(event) => setValues({ ...values, [key]: event.target.value })}
-            />
-          </div>
-        ))}
-      </div>
-      <Notice notice={error ? { kind: 'error', text: error } : undefined} />
-      <div className="flex gap-2">
-        <BusyButton type="submit" busy={saving}>
-          Save numbers
-        </BusyButton>
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 export function EntryRow({
   entry,
   disabled,
   onDelete,
-  onSaveNumbers,
+  onSave,
 }: {
   entry: Entry;
   disabled: boolean;
   onDelete: () => Promise<unknown>;
-  onSaveNumbers: (body: Partial<Record<NutrientKey, number | null>>) => Promise<boolean>;
+  onSave: (body: EntryEdit) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const serving =
@@ -252,7 +140,7 @@ export function EntryRow({
           variant="ghost"
           size="icon"
           disabled={disabled || entry.estimate === 'pending'}
-          aria-label={`Edit numbers of ${fullName(entry)}`}
+          aria-label={`Edit ${fullName(entry)}`}
           aria-expanded={editing}
           onClick={() => setEditing((open) => !open)}
         >
@@ -277,7 +165,7 @@ export function EntryRow({
         />
       </div>
       {editing ? (
-        <EditNumbers entry={entry} onSave={onSaveNumbers} onClose={() => setEditing(false)} />
+        <EditItem entry={entry} onSave={onSave} onClose={() => setEditing(false)} />
       ) : null}
     </li>
   );

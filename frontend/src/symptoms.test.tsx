@@ -91,6 +91,34 @@ test('a failed add says why, keeps the text and leaves the button enabled', asyn
   expect(add).toHaveFocus();
 });
 
+test('adding again after a failure sends the same key, and the next note a new one (#538)', async () => {
+  vi.spyOn(toast, 'success').mockImplementation(() => '');
+  const fetchMock = server(
+    { body: dayOf() },
+    { status: 502, body: { error: 'Bad gateway' } },
+    { status: 201, body: dayOf('made-up ache') },
+    { status: 201, body: dayOf('made-up ache', 'made-up ache') },
+  );
+  renderWithQuery(<SymptomsCard date={date} />);
+  const field = await screen.findByLabelText('Add a pain or symptom');
+  const add = () => fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  fireEvent.change(field, { target: { value: 'made-up ache' } });
+  add();
+  expect(await screen.findByText('Bad gateway')).toBeInTheDocument();
+  add();
+  await waitFor(() => expect(field).toHaveValue(''));
+  fireEvent.change(field, { target: { value: 'made-up ache' } });
+  add();
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+  const keys = [1, 2, 3].map((index) => {
+    const [, init] = fetchMock.mock.calls[index] as unknown as [string, RequestInit];
+    return new Headers(init.headers).get('Idempotency-Key');
+  });
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[0]);
+});
+
 test('a note is edited in place with PUT and the new text shows', async () => {
   vi.spyOn(toast, 'success').mockImplementation(() => '');
   const fetchMock = server({ body: dayOf('made-up ache') }, { body: dayOf('ache, better now') });

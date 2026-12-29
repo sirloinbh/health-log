@@ -22,7 +22,7 @@ import { buildOpenApi, type Operation } from './standard/openapi.js';
 import { symptomInput } from './symptoms.js';
 import { listQuery, visitInput } from './visits.js';
 
-// The meal adding routes take a retry key (#196).
+// The routes that add a record take a retry key (#196, #538).
 const retryKey = {
   [requestKeyHeader]: {
     description:
@@ -152,6 +152,7 @@ export const operations: Record<string, Operation> = {
     summary:
       'Add a symptom note to a day (1 to 500 characters, at most 50 per day); answers the day',
     body: ['Symptom', symptomInput],
+    headers: retryKey,
     status: [201, 400, 409],
   },
   'PUT /api/symptoms/:date/:id': {
@@ -215,7 +216,8 @@ export const operations: Record<string, Operation> = {
   'POST /api/visits': {
     summary: 'Add a clinic visit',
     body: ['Visit', visitInput],
-    status: [201, 400],
+    headers: retryKey,
+    status: [201, 400, 409],
   },
   'PUT /api/visits/:id': {
     summary: 'Replace a clinic visit',
@@ -270,7 +272,8 @@ export const operations: Record<string, Operation> = {
   'POST /api/labs': {
     summary: 'Add a test result',
     body: ['LabResult', labInput],
-    status: [201, 400],
+    headers: retryKey,
+    status: [201, 400, 409],
   },
   'PUT /api/labs/:id': {
     summary: 'Replace a test result',
@@ -287,7 +290,8 @@ export const operations: Record<string, Operation> = {
   'POST /api/medications': {
     summary: 'Add a medicine',
     body: ['Medication', medicationInput],
-    status: [201, 400],
+    headers: retryKey,
+    status: [201, 400, 409],
   },
   'PUT /api/medications/:id': {
     summary: 'Replace a medicine',

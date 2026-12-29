@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Button } from './components/ui/button';
 import { Combobox } from './components/ui/combobox';
@@ -14,9 +14,7 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { earliestDate, latestDate } from './daily-date';
-import { apiKey } from './lib/query';
-import { useApiWrite } from './lib/query-writes';
-import { useNotice } from './lib/use-notice';
+import { useRecordSave } from './use-record-save';
 import { type Draft, draftOf, readDraft } from './visit-form';
 import { type Visit, visitsPath } from './visit-text';
 
@@ -141,35 +139,16 @@ export function VisitDialog({
   onSaved: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(visit, date));
-  const [saving, setSaving] = useState(false);
-  const write = useApiWrite<unknown>(apiKey(visitsPath));
-  const { notice, error, clear } = useNotice();
+  const { notice, saving, submit } = useRecordSave({
+    read: () => readDraft(draft),
+    path: visit ? `${visitsPath}/${visit.id}` : visitsPath,
+    method: visit ? 'PUT' : 'POST',
+    onSaved,
+  });
   const set =
     (key: DraftField): OnText =>
     (event) =>
       setDraft((current) => ({ ...current, [key]: event.target.value }));
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    // The button stays pressable while saving, and Enter in a field submits too (#98).
-    if (saving) return;
-    const body = readDraft(draft);
-    if (typeof body === 'string') {
-      error(body);
-      return;
-    }
-    // Cleared first, so the same failure twice is announced again.
-    clear();
-    setSaving(true);
-    try {
-      const path = visit ? `${visitsPath}/${visit.id}` : visitsPath;
-      await write.mutateAsync({ path, method: visit ? 'PUT' : 'POST', body });
-      onSaved();
-    } catch (cause) {
-      error(cause);
-      setSaving(false);
-    }
-  };
 
   return (
     // Closing during a save would not cancel it, and its late reply would close whatever opened next.

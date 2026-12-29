@@ -16,11 +16,15 @@ const untouched = {
   },
 } as unknown as Pool;
 
-test('a retry key that is not a UUID is a 400 on the adding route', async () => {
+test('a retry key that is not a UUID is a 400 on every adding route', async () => {
   const { server, port } = await listenForFetch(createApp(untouched));
   try {
     const routes: [string, object][] = [
       ['/api/meals/2026-03-01', { servings: 1, name: 'rice', calories: 1 }],
+      ['/api/visits', { date: '2026-03-01', clinic: 'made-up clinic' }],
+      ['/api/medications', { name: 'made-up pill', startOn: '2026-03-01' }],
+      ['/api/labs', { date: '2026-03-01', name: 'made-up test', value: 1 }],
+      ['/api/symptoms/2026-03-01', { note: 'made-up ache' }],
     ];
     for (const [path, body] of routes) {
       const response = await fetch(`http://127.0.0.1:${port}${path}`, {

@@ -3,7 +3,9 @@ import { after, before, test } from 'node:test';
 
 import { Pool } from 'pg';
 
-import { testDatabaseSkip, withApi } from './helpers.js';
+import { operations } from '../src/openapi.js';
+import { testDatabaseSkip, withApi as withPlainApi } from './helpers.js';
+import { expectResponse } from './standard/response.js';
 
 const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
@@ -28,6 +30,23 @@ type Day = {
 };
 
 let pool: Pool;
+
+/** `withApi`, with every answer of a meal route checked against the published contract (#547). */
+const withApi: typeof withPlainApi = (db, run, options) =>
+  withPlainApi(
+    db,
+    (call) =>
+      run(async (path, init) => {
+        const answer = await call(path, init);
+        const [, , , day, entries] = path.split('/');
+        if (path.startsWith('/api/meals/') && day !== 'recent') {
+          const route = `/api/meals/:date${entries ? '/entries/:id' : ''}`;
+          expectResponse(operations, `${init?.method ?? 'GET'} ${route}`, answer);
+        }
+        return answer;
+      }),
+    options,
+  );
 
 const clean = async () => {
   await pool.query('DELETE FROM meal_entries WHERE entry_date = ANY($1)', [days]);

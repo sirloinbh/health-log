@@ -884,7 +884,7 @@
     },
     "/api/meals/{date}/entries/{id}": {
       "delete": {
-        "summary": "Delete a food item of a day",
+        "summary": "Delete a food item of a day; answers with the day without it",
         "parameters": [
           {
             "name": "date",
@@ -907,8 +907,15 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "Success, no content"
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealDay"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -987,7 +994,14 @@
         },
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealDay"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -2383,7 +2397,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealDay"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -2454,7 +2475,14 @@
         },
         "responses": {
           "201": {
-            "description": "Created"
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealDay"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid input",
@@ -4041,6 +4069,389 @@
         "required": [
           "error"
         ]
+      },
+      "MealDay": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "foodId": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "servings": {
+                  "type": "number"
+                },
+                "servingSize": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "servingUnit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "isJunk": {
+                  "type": "boolean"
+                },
+                "estimate": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "estimated",
+                        "failed",
+                        "manual"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "calories": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "carbs": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "protein": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "fat": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sugars": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sodium": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "foodId",
+                "name",
+                "brand",
+                "servings",
+                "servingSize",
+                "servingUnit",
+                "isJunk",
+                "estimate",
+                "calories",
+                "carbs",
+                "protein",
+                "fat",
+                "sugars",
+                "sodium"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "calories": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "missing": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "value",
+                  "missing"
+                ],
+                "additionalProperties": false
+              },
+              "carbs": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "missing": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "value",
+                  "missing"
+                ],
+                "additionalProperties": false
+              },
+              "protein": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "missing": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "value",
+                  "missing"
+                ],
+                "additionalProperties": false
+              },
+              "fat": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "missing": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "value",
+                  "missing"
+                ],
+                "additionalProperties": false
+              },
+              "sugars": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "missing": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "value",
+                  "missing"
+                ],
+                "additionalProperties": false
+              },
+              "sodium": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "missing": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "value",
+                  "missing"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "calories",
+              "carbs",
+              "protein",
+              "fat",
+              "sugars",
+              "sodium"
+            ],
+            "additionalProperties": false
+          },
+          "junk": {
+            "type": "object",
+            "properties": {
+              "week": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "times": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "calories": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "missing": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "missing"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "from",
+                  "to",
+                  "times",
+                  "days",
+                  "calories"
+                ],
+                "additionalProperties": false
+              },
+              "month": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "times": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "calories": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "missing": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "missing"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "from",
+                  "to",
+                  "times",
+                  "days",
+                  "calories"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "week",
+              "month"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "entries",
+          "totals",
+          "junk"
+        ],
+        "additionalProperties": false
       },
       "DaySummary": {
         "type": "object",

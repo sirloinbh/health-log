@@ -12,7 +12,7 @@ import { exportQuery } from './export.js';
 import { foodInput, searchQuery } from './foods.js';
 import { intakeInput } from './intake.js';
 import { labInput, labListQuery, trendQuery } from './labs.js';
-import { entryEditInput, entryInput } from './meals.js';
+import { entryEditInput, entryInput, mealDay } from './meals.js';
 import { dayQuery, medicationInput } from './medications.js';
 import { doneInput } from './reminders.js';
 import { reportQuery } from './report.js';
@@ -75,12 +75,14 @@ export const operations: Record<string, Operation> = {
   'GET /api/meals/:date': {
     params: { date: z.iso.date() },
     summary: 'Get the food items eaten on a day, totals, and junk-food counts of a day',
+    response: ['MealDay', mealDay],
     status: [200, 400],
   },
   'POST /api/meals/:date': {
     params: { date: z.iso.date() },
     summary: 'Add a food item to a day, from a stored food or typed in',
     body: ['MealEntry', entryInput],
+    response: ['MealDay', mealDay],
     headers: retryKey,
     status: [201, 400, 404, 409],
   },
@@ -89,12 +91,14 @@ export const operations: Record<string, Operation> = {
     summary:
       'Change the servings, the junk-food mark or the numbers (per serving) of a food item; typed calories replace an estimate',
     body: ['MealEntryEdit', entryEditInput],
+    response: ['MealDay', mealDay],
     status: [200, 400, 404],
   },
   'DELETE /api/meals/:date/entries/:id': {
     params: { date: z.iso.date() },
-    summary: 'Delete a food item of a day',
-    status: [204, 400, 404],
+    summary: 'Delete a food item of a day; answers with the day without it',
+    response: ['MealDay', mealDay],
+    status: [200, 400, 404],
   },
 
   'GET /api/body': {

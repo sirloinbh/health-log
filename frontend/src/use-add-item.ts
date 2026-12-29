@@ -3,7 +3,7 @@ import { type FormEvent, useRef, useState } from 'react';
 
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
-import { hasTwoDecimalsAtMost, parseAmount, unreadableAmount } from './number-input';
+import { parseServings } from './number-input';
 import { type NamedItem, type RecentItem, useFoodSuggestions } from './use-food-suggestions';
 
 // #427: the form state, validation and requests of the meal's add-item form, without markup.
@@ -50,11 +50,8 @@ export function useAddItem({
       setError('Enter what you ate');
       return;
     }
-    const amount = parseAmount(servings);
-    if (amount === undefined) return setError(unreadableAmount('Amount'));
-    if (amount === null || !(amount > 0)) return setError('The amount must be greater than 0');
-    if (!hasTwoDecimalsAtMost(amount))
-      return setError('The amount can have at most 2 decimal places');
+    const amount = parseServings(servings);
+    if (typeof amount === 'string') return setError(amount);
     const saved = await send(
       known.stored || junkChoice === null
         ? suggestions.itemOf(trimmed)

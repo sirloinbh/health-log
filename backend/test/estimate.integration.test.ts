@@ -295,6 +295,68 @@ test(
   },
 );
 
+test(
+  'the amount and the junk mark can be changed, and leave the numbers and the estimate alone (#545)',
+  { skip },
+  async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await withApi(
+      pool,
+      async (call) => {
+        const added = await add(call, days[7]!, `${prefix}second bowl`);
+        const { id } = (added.data as unknown as Day).entries.at(-1)!;
+        const path = `/api/meals/${days[7]}/entries/${id}`;
+        const read = (answer: Awaited<ReturnType<typeof call>>) => {
+          assert.equal(answer.status, 200);
+          const item = (answer.data as unknown as Day).entries.find((entry) => entry.id === id)!;
+          return [item.estimate, item['servings'], item['isJunk'], item['calories']];
+        };
+        // Changed while the estimate is on its way: the item keeps waiting for it.
+        assert.deepEqual(read(await call(path, { method: 'PATCH', body: { servings: 3 } })), [
+          'pending',
+          3,
+          false,
+          null,
+        ]);
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        const one = ramen.calories!;
+        assert.deepEqual(read(await call(path, { method: 'PATCH', body: { isJunk: true } })), [
+          'estimated',
+          3,
+          true,
+          one * 3,
+        ]);
+        const both = { servings: 0.5, isJunk: false };
+        assert.deepEqual(read(await call(path, { method: 'PATCH', body: both })), [
+          'estimated',
+          0.5,
+          false,
+          one / 2,
+        ]);
+        // An amount together with typed calories, which are per serving.
+        const typed = { servings: 2, calories: 300 };
+        assert.deepEqual(read(await call(path, { method: 'PATCH', body: typed })), [
+          'manual',
+          2,
+          false,
+          600,
+        ]);
+        for (const body of [
+          { servings: 0 },
+          { servings: 1.234 },
+          { servings: 1000 },
+          { isJunk: 1 },
+        ]) {
+          assert.equal((await call(path, { method: 'PATCH', body })).status, 400);
+        }
+      },
+      { estimator: () => gate.then(() => ramen) },
+    );
+  },
+);
+
 test('a hand edit needs a number, on an item of that day', { skip }, async () => {
   await withApi(pool, async (call) => {
     const path = `/api/meals/${days[0]}/entries`;

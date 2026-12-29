@@ -1,12 +1,11 @@
 import { AdaptivePanel } from './components/adaptive-panel/adaptive-panel';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
-import { Checkbox } from './components/ui/checkbox';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
-import { NumberInput } from './components/ui/number-input';
 import { FoodNameField } from './food-name-field';
 import { AddIcon } from './lib/icons';
+import { ServingFields } from './serving-fields';
 import type { useAddItem } from './use-add-item';
 
 /**
@@ -25,19 +24,7 @@ export function AddFoodPanel({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const {
-    suggestions,
-    storedFood,
-    name,
-    setName,
-    servings,
-    setServings,
-    isJunk,
-    setIsJunk,
-    error,
-    field,
-    submit,
-  } = form;
+  const { suggestions, name, setName, error, field, submit } = form;
   return (
     <AdaptivePanel
       title="Add food"
@@ -84,29 +71,7 @@ export function AddFoodPanel({
             ))}
           </ul>
         ) : null}
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="meal-amount">Amount</Label>
-          <NumberInput
-            id="meal-amount"
-            label="Amount"
-            value={servings}
-            onValueChange={setServings}
-            step={0.5}
-            min={0.5}
-            autoComplete="off"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="meal-junk"
-            checked={isJunk}
-            disabled={storedFood}
-            onCheckedChange={(checked) => setIsJunk(checked === true)}
-          />
-          <Label htmlFor="meal-junk">
-            Junk food{storedFood ? ' (set by the stored food)' : ''}
-          </Label>
-        </div>
+        <ServingFields id="meal" {...form} />
         <Notice notice={error ? { kind: 'error', text: error } : undefined} />
       </form>
     </AdaptivePanel>

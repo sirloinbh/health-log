@@ -22,6 +22,8 @@ const servingsInput = z
   .max(999, 'The quantity is too large')
   .refine(hasTwoDecimalsAtMost, 'The quantity can have at most 2 decimal places');
 
+const junkInput = z.boolean({ error: 'The junk food flag is not valid' });
+
 export const entryInput = z
   .object(
     {
@@ -44,7 +46,7 @@ export const entryInput = z
         .refine(hasTwoDecimalsAtMost, 'Calories can have at most 2 decimal places')
         .optional(),
       // Typed-in food only: a stored food brings its own mark. Left out, the item keeps the mark its name had last.
-      isJunk: z.boolean({ error: 'The junk food flag is not valid' }).optional(),
+      isJunk: junkInput.optional(),
     },
     { error: 'The request body is not valid' },
   )
@@ -71,10 +73,12 @@ const nutrientValue = (label: string) =>
     .refine(hasTwoDecimalsAtMost, `${label} can have at most 2 decimal places`)
     .nullable();
 
-/** Numbers typed by hand for one item, per serving; null clears one. At least one is required. */
-export const nutrientsInput = z
+/** A change of one item: its amount, its junk food mark and numbers typed by hand, per serving (null clears one). */
+export const entryEditInput = z
   .object(
     {
+      servings: servingsInput.optional(),
+      isJunk: junkInput.optional(),
       calories: nutrientValue('Calories').optional(),
       carbs: nutrientValue('Carbs').optional(),
       protein: nutrientValue('Protein').optional(),
@@ -84,7 +88,10 @@ export const nutrientsInput = z
     },
     { error: 'The request body is not valid' },
   )
-  .refine((input) => nutrients.some((key) => input[key] !== undefined), 'Enter at least one value');
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    'Enter at least one value',
+  );
 
 type Nutrient = (typeof nutrients)[number];
 
@@ -267,22 +274,26 @@ export function mealsRouter(pool: Pool, estimator?: Estimator) {
 
   // Numbers typed by hand for one item replace an estimate, and an estimate never overwrites them. The mark
   // stands for the calories, so an estimated item stays estimated until those are typed (#536). An item still
-  // waiting becomes manual with any number, because a late estimate would replace all of them.
+  // waiting becomes manual with any number, because a late estimate would replace all of them. The amount and the
+  // junk food mark are not numbers of the food, so they leave the mark alone (#545).
   router.patch('/:date/entries/:id', async (req, res) => {
     const date = parseDate(req.params.date);
     const id = parseId(req.params.id, 'meal record');
-    const input = nutrientsInput.parse(req.body);
+    const { servings, isJunk, ...numbers } = entryEditInput.parse(req.body);
     const answer = await inTransaction(pool, async (client) => {
-      const given = nutrients.filter((key) => input[key] !== undefined);
+      const given = nutrients.filter((key) => numbers[key] !== undefined);
       const { rowCount } = await client.query(
-        `UPDATE meal_entries SET ${given.map((key, index) => `${key} = $${index + 3}`).join(', ')},
+        `UPDATE meal_entries SET servings = COALESCE($3, servings), is_junk = COALESCE($4, is_junk),
+           ${given.map((key, index) => `${key} = $${index + 5}, `).join('')}
            estimate_status = ${
-             input.calories === undefined
-               ? "CASE WHEN estimate_status = 'estimated' THEN 'estimated' ELSE 'manual' END"
-               : "'manual'"
+             numbers.calories !== undefined
+               ? "'manual'"
+               : given.length > 0
+                 ? "CASE WHEN estimate_status = 'estimated' THEN 'estimated' ELSE 'manual' END"
+                 : 'estimate_status'
            }
          WHERE id = $1 AND entry_date = $2`,
-        [id, date, ...given.map((key) => input[key])],
+        [id, date, servings ?? null, isJunk ?? null, ...given.map((key) => numbers[key])],
       );
       if (!rowCount) throw new HttpError(404, 'Meal record not found');
       return mealsOfDay(client, date);

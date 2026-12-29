@@ -28,5 +28,5 @@ The recent list does not answer a `foodId`, although the issue suggested it. Add
 
 ## Limits
 
-- Entries already recorded without the mark are not changed, and neither are stored foods that an earlier estimate saved without it. For such a food whose newest entry is unmarked, the box stays locked, so the mark cannot be set on the screen.
+- Entries already recorded without the mark are not changed, and neither are stored foods that an earlier estimate saved without it. For such a food whose newest entry is unmarked, the box stays locked, so the mark cannot be set on the screen. [#562](https://github.com/sirloinbh/health-log/issues/562) asks the user how to solve that.
 - Not checked in a real browser.

@@ -41,7 +41,6 @@ const emptyInSeed = [
   'plan_revisions',
   'reminders_done',
   'sub_goals',
-  'user_settings',
 ];
 
 before(async () => {
@@ -93,6 +92,11 @@ before(async () => {
   await from.query(
     `INSERT INTO meal_entries (entry_date, servings, name, calories, carbs, is_junk)
      VALUES ('1991-05-02', 1.5, '밥', 100.25, 10, true)`,
+  );
+  // The backup drops user_id and this table has no default for it, so the restore must write it (#528).
+  await from.query(
+    `INSERT INTO user_settings (user_id, time_zone, weight_unit, currency)
+     VALUES ('local', 'Europe/London', 'lb', 'GBP')`,
   );
   const food = await from.query<{ id: number }>('SELECT id FROM foods ORDER BY id LIMIT 1');
   const combo = await from.query<{ id: number }>(
@@ -152,6 +156,9 @@ test('a backup restored into an empty database reproduces every table', { skip }
       ]),
     );
   assert.deepEqual(sorted(restored.tables), sorted(saved.tables));
+  // makeBackup reads only the signed-in user's rows, so also check who owns the restored one.
+  const settings = await to.query('SELECT user_id, time_zone FROM user_settings');
+  assert.deepEqual(settings.rows, [{ user_id: 'local', time_zone: 'Europe/London' }]);
   // Two-decimal values come back exactly, and ids continue after the restored ones.
   const weight = await to.query(
     `SELECT weight_kg FROM body_records WHERE record_date = '1991-05-04'`,

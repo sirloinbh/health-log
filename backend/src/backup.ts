@@ -217,15 +217,17 @@ async function insertRows(
   upsertById = false,
 ) {
   if (rows.length === 0) return;
-  // user_id is left to its default (the signed-in user), whatever the file says.
-  const list = columns
-    .filter((column) => !column.generated && column.name !== 'user_id')
-    .map((column) => quote(column.name))
+  // user_id is always the signed-in user, whatever the file says. It is written here and not left to the column's
+  // default, because a table may have none (user_settings, #528).
+  const written = columns.filter((column) => !column.generated);
+  const list = written.map((column) => quote(column.name)).join(', ');
+  const values = written
+    .map((column) => (column.name === 'user_id' ? me : quote(column.name)))
     .join(', ');
   const target = quote(table);
   await client.query(
     `INSERT INTO ${target} (${list}) OVERRIDING SYSTEM VALUE
-     SELECT ${list} FROM jsonb_populate_recordset(NULL::${target}, $1::jsonb)${
+     SELECT ${values} FROM jsonb_populate_recordset(NULL::${target}, $1::jsonb)${
        upsertById
          ? ` ON CONFLICT (id) DO UPDATE SET ${list
              .split(', ')

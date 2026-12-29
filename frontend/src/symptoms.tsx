@@ -14,7 +14,6 @@ import { RequestError } from './lib/api';
 import { DeleteIcon, EditIcon } from './lib/icons';
 import { apiKey, useApiQuery } from './lib/query';
 import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
-import { createRetryKeys } from './lib/retry-keys';
 import { errorText } from './lib/use-notice';
 import {
   maxSymptomNote,
@@ -133,8 +132,6 @@ export function SymptomsCard({ date }: { date: string }) {
   const busy = write.isPending;
   const live = useRef(true);
   const [typed, setTyped] = useState('');
-  // The same note sent again after a failure keeps its key, so a lost answer does not store it twice (#538).
-  const [retryKeys] = useState(() => createRetryKeys());
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   useReportUnsaved(!busy && typed.trim() !== '');
@@ -154,10 +151,7 @@ export function SymptomsCard({ date }: { date: string }) {
     setError(null);
     const sent = typed;
     try {
-      const body = { note: sent.trim() };
-      const headers = { 'Idempotency-Key': retryKeys.keyFor(JSON.stringify([path, body])) };
-      await write.mutateAsync({ path, method: 'POST', body, headers });
-      retryKeys.answered();
+      await write.mutateAsync({ path, method: 'POST', body: { note: sent.trim() } });
       toast.success('Symptom noted');
       if (!live.current) return;
       // Anything typed while waiting is the next note, not this one.

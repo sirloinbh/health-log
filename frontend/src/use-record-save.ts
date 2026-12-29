@@ -2,15 +2,12 @@ import { type FormEvent, useState } from 'react';
 
 import { apiKey } from './lib/query';
 import { useApiWrite } from './lib/query-writes';
-import { createRetryKeys } from './lib/retry-keys';
 import { useNotice } from './lib/use-notice';
 
 /**
  * Saves one record from a dialog form. `read` returns the request body or the first reason it cannot be
  * sent. Enter in a field submits too, while a save may already be on its way (#98), so a second submit
- * is ignored until the first one ends. `onSaved` runs after a successful save. A new record is sent with an
- * Idempotency-Key that stays the same until it is saved: a failure may only be a lost answer, and pressing Save
- * again must not store the record twice (#538).
+ * is ignored until the first one ends. `onSaved` runs after a successful save.
  */
 export function useRecordSave({
   read,
@@ -24,7 +21,6 @@ export function useRecordSave({
   onSaved: () => void;
 }) {
   const [saving, setSaving] = useState(false);
-  const [retryKeys] = useState(() => createRetryKeys());
   const write = useApiWrite<unknown>(apiKey(path));
   const { notice, error, clear } = useNotice();
 
@@ -40,12 +36,7 @@ export function useRecordSave({
     clear();
     setSaving(true);
     try {
-      const headers =
-        method === 'POST'
-          ? { 'Idempotency-Key': retryKeys.keyFor(JSON.stringify([path, body])) }
-          : undefined;
-      await write.mutateAsync({ path, method, body, ...(headers ? { headers } : {}) });
-      retryKeys.answered();
+      await write.mutateAsync({ path, method, body });
       onSaved();
     } catch (cause) {
       error(cause);

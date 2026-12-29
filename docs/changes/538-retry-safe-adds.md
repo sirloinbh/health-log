@@ -10,12 +10,15 @@ When a save reached the server but its answer was lost, pressing Save again stor
 
 - `backend/src/visits.ts`, `medications.ts`, `labs.ts`, `symptoms.ts`: the POST routes run once per `Idempotency-Key`, with the helper and the table that meals use. A retry gets the first answer; the same key with another record is a 409. Without the header they work as before.
 - `backend/src/openapi.ts`, `docs/openapi.json`: the header and the 409 on these four routes.
-- `frontend/src/use-record-save.ts`, `symptoms.tsx`: a new record is sent with a key that stays the same until the save succeeds or the record is changed. `visit-dialog.tsx` had its own copy of the same save code and now uses `use-record-save.ts`.
+- `frontend/src/lib/query-writes.ts`: `useApiWrite` sends an `Idempotency-Key` with every POST. The key stays the same until that request succeeds or a different one is sent. Meals had their own code for this, which is gone together with `frontend/src/retry-key.ts`, a copy of the managed `lib/retry-keys.ts`.
+- `frontend/src/visit-dialog.tsx`: uses `use-record-save.ts` and `record-form.tsx` like the medicine and lab dialogs, instead of its own copies of the same code.
 
 ## Decisions
 
 - The key is kept after every failure, not only after no answer: a proxy can answer 502 for a save that went through. That is safe, because a refused request stores no key and simply runs again.
 - The table keeps its name `meal_request_keys`; a rename would need a migration for no gain.
+
+- The first version put the key into the two save paths. It passed the tests, but the JavaScript total went to 255.1 KiB, over the budget of 255. `main` was exactly at 255. One place for the key and the removed copies bring it back to 255.0.
 
 ## Verification
 

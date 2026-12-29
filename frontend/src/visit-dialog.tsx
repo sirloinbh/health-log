@@ -1,19 +1,17 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 
-import { Button } from './components/ui/button';
 import { Combobox } from './components/ui/combobox';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from './components/ui/dialog';
 import { Input } from './components/ui/input';
-import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { earliestDate, latestDate } from './daily-date';
+import { RecordDialogActions, RecordField } from './record-form';
 import { useRecordSave } from './use-record-save';
 import { type Draft, draftOf, readDraft } from './visit-form';
 import { type Visit, visitsPath } from './visit-text';
@@ -21,15 +19,6 @@ import { type Visit, visitsPath } from './visit-text';
 /** Reads a typed value; one per field, so every input shares the same change handler shape. */
 type OnText = (event: { target: { value: string } }) => void;
 type DraftField = keyof Draft;
-
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-    </div>
-  );
-}
 
 /** Clinics already used, to pick from. */
 export type VisitChoices = { clinics: string[] };
@@ -48,7 +37,7 @@ function VisitFields({
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field id="visit-date" label="Visit date">
+      <RecordField id="visit-date" label="Visit date">
         <Input
           id="visit-date"
           type="date"
@@ -57,8 +46,8 @@ function VisitFields({
           value={draft.date}
           onChange={set('date')}
         />
-      </Field>
-      <Field id="visit-next" label="Next appointment">
+      </RecordField>
+      <RecordField id="visit-next" label="Next appointment">
         <Input
           id="visit-next"
           type="date"
@@ -67,8 +56,8 @@ function VisitFields({
           value={draft.nextVisitOn}
           onChange={set('nextVisitOn')}
         />
-      </Field>
-      <Field id="visit-clinic" label="Clinic name">
+      </RecordField>
+      <RecordField id="visit-clinic" label="Clinic name">
         <Combobox
           id="visit-clinic"
           autoComplete="off"
@@ -77,50 +66,21 @@ function VisitFields({
           options={used.clinics}
           listLabel="Clinics already used"
         />
-      </Field>
-      <Field id="visit-reason" label="Reason">
+      </RecordField>
+      <RecordField id="visit-reason" label="Reason">
         <Input id="visit-reason" autoComplete="off" value={draft.reason} onChange={set('reason')} />
-      </Field>
+      </RecordField>
       <div className="sm:col-span-2">
-        <Field id="visit-treatment" label="Treatment">
+        <RecordField id="visit-treatment" label="Treatment">
           <Input
             id="visit-treatment"
             autoComplete="off"
             value={draft.treatment}
             onChange={set('treatment')}
           />
-        </Field>
+        </RecordField>
       </div>
     </div>
-  );
-}
-
-/** Cancel and Save; both keep focus while a save is on its way (#98). */
-function DialogActions({ saving, onCancel }: { saving: boolean; onCancel: () => void }) {
-  return (
-    <DialogFooter>
-      <Button
-        type="button"
-        variant="outline"
-        // Keeps focus while busy, like Save (#98).
-        aria-disabled={saving || undefined}
-        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-        onClick={() => {
-          if (!saving) onCancel();
-        }}
-      >
-        Cancel
-      </Button>
-      <Button
-        type="submit"
-        // aria-disabled, not disabled: a disabled button drops keyboard focus to the page (#98).
-        aria-disabled={saving || undefined}
-        aria-busy={saving || undefined}
-        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-      >
-        {saving ? 'Saving…' : 'Save'}
-      </Button>
-    </DialogFooter>
   );
 }
 
@@ -166,7 +126,7 @@ export function VisitDialog({
             used={used}
           />
           <Notice notice={notice} />
-          <DialogActions saving={saving} onCancel={onClose} />
+          <RecordDialogActions saving={saving} onClose={onClose} />
         </form>
       </DialogContent>
     </Dialog>

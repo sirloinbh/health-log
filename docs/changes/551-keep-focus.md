@@ -22,5 +22,5 @@ Closing an inline edit form, deleting a symptom, pressing a recent item and remo
 
 - `frontend/src/save-focus.test.tsx`: the four flows, with the cancel and the save of both forms.
 - The tests of every card that uses the shared hook passed.
-- BROWSER
+- Real Chrome at 390x844 and 1440x900, the built app on a scratch database with invented records (2026-12-30): the four flows from the keyboard keep focus in the card.
 - The full `npm run check` was not run locally, because the PC is short of memory. CI runs the full set.

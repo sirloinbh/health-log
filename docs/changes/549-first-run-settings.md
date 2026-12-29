@@ -19,5 +19,5 @@ The guide asked for a time zone, a weight unit and a currency, but no screen use
 
 - `frontend/src/first-run-guide.test.tsx`: no fields, the values that are saved, and a failed save.
 - `backend/test/user-settings.integration.test.ts` on a temporary PostgreSQL 17: a new user reads the defaults.
-- BROWSER
+- Real Chrome at 390x844 and 1440x900, the built app on a scratch database with invented records (2026-12-30): the guide has no fields and sends the defaults. The settings route was answered in the browser, because a local run without the sign-in has no user.
 - The full `npm run check` was not run locally, because the PC is short of memory. CI runs the full set.

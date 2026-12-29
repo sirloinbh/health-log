@@ -17,5 +17,5 @@ One failed background refresh replaced the loaded checklist with an error that h
 ## Verification
 
 - `frontend/src/daily-summary.test.tsx`: a failed refresh with data, Try again after a failed first read, and the loading label.
-- BROWSER
+- Real Chrome at 390x844 and 1440x900, the built app on a scratch database with invented records (2026-12-30): the checklist stays after a failed refresh, and Try again loads it after a failed first read.
 - The full `npm run check` was not run locally, because the PC is short of memory. CI runs the full set.

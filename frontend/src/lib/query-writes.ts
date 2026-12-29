@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { weekDays,weekStart } from '../components/period-nav/periods';
+import { weekDays, weekStart } from '../components/period-nav/periods';
 import { RequestError, requestJson } from './api';
 import { apiKey, type ApiRequest } from './query';
 import { createRetryKeys } from './retry-keys';

@@ -21,6 +21,7 @@ import { MealCard } from './meals';
 import { RemindersCard } from './reminders';
 import { SymptomsCard } from './symptoms';
 import { UnsavedFormsContext, useUnsavedForms } from './unsaved-forms';
+import { useLeaveGuard } from './use-leave-guard';
 import { VisitsCard } from './visit-card';
 import { WorkoutsCard } from './workouts';
 
@@ -78,10 +79,13 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
   // Every card starts again on another day, so its unsaved input would be lost (#534).
   const { unsaved, report } = useUnsavedForms();
   const { guard, dialogProps } = useUnsavedChanges({ dirty: unsaved });
+  // Every other way out as well: the menu, links in a card, the search, Back and Forward (#563).
+  useLeaveGuard(unsaved, guard);
   const page = useRef<HTMLElement>(null);
   const keepEditing = () => {
-    // A day picked in the calendar is gone with it, so focus goes back to the page instead.
-    if (!dialogProps.returnFocusRef.current?.isConnected)
+    // A day picked in the calendar is gone with it, and Back has no control, so focus goes to the page instead.
+    const opener = dialogProps.returnFocusRef.current;
+    if (!opener?.isConnected || opener === document.body)
       dialogProps.returnFocusRef.current = page.current;
     dialogProps.onKeepEditing();
   };
@@ -121,7 +125,7 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
       {health.state === 'error' ? (
         <Notice notice={{ kind: 'error', text: health.message }} />
       ) : null}
-      <DailyNav date={date} today={today} basePath={basePath} unsaved={unsaved} guard={guard} />
+      <DailyNav date={date} today={today} basePath={basePath} unsaved={unsaved} />
       <UnsavedChangesDialog {...dialogProps} onKeepEditing={keepEditing} />
       <DaySummaryBlock key={`summary-${date}`} date={date} />
       {/* An explicit column: an implicit one grows with its content, past the edge of a phone. */}

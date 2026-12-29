@@ -15,14 +15,14 @@ Two layers protect the records: **the server opens only to the IPs we name (offi
 - The firewall covers the whole shared server. The other apps on the same server use the same IP list.
 - The server uses IPv4 only. There is no way in over IPv6.
 
-## Current state (2026-11-18)
+## Current state (2026-12-30)
 
 - **Deploy contract:** `compose.yaml` follows the contract of the central deploy script (`deploy/remote-deploy.sh`) (#74).
   - Web port: `${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8103}`.
   - Image tags: `health-frontend:${IMAGE_TAG:-local}`, `health-backend:${IMAGE_TAG:-local}`. On the server a commit tag is added, so rollback and cleaning of old images work.
-- **Infrastructure is ready:** the registry lists health-log as active, DNS has `health-log.daysofme.com`, and the firewall already opens 443 to the allow list. No firewall change is needed for health-log.
-- **Not reachable yet:** health-log is not deployed to the server yet.
-- **What is left:** the first deploy, then the checks below (#74, #41, #167).
+- **Deployed:** the app runs at `https://health-log.daysofme.com` behind the shared proxy and the shared sign-in. The first after-deploy check is in the [#74 change record](changes/74-proxy-access.md#after-deploy-check-2026-11-22).
+- **Every merge to `main` is a production deploy:** `health-autodeploy.timer` on the server deploys a commit once all its CI runs have passed, and runs its migrations on the real records. `/api/health` shows the deployed commit.
+- **Records belong to a user (#422):** every table of user data has a `user_id` and row-level security, except the shared food catalog and the Level tables. As long as the API's database role skips row-level security (a superuser does), only the owner (`OWNER_USER_ID`) is let in; another signed-in account gets 403.
 
 ## Server setup
 
@@ -58,7 +58,7 @@ The way in from outside is **the shared HTTPS proxy** (project-standards ADR-001
 Check after the first deploy and after you change an IP, and record the result in the change record.
 
 - From an allowed IP, `https://health-log.daysofme.com` opens, sends a signed-out visitor to the sign-in, and `/api/health` answers 200.
-- From an allowed IP while signed out, a record API (`/api/sleep/<date>` and so on) answers 401.
+- From an allowed IP while signed out, a record API (`/api/meals/<date>` and so on) answers 401.
 - From a network that is not allowed (for example mobile data), the address does not respond (connection timeout).
 - On the server, `ss -ltn` shows `8103` only on `127.0.0.1`.
 - In the server firewall rules, no port has `/0` in `cidrs`, and `ipv6Cidrs` is empty. The query command (`aws lightsail get-instance-port-states`, with the instance name and the profile) is in the [operations document](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md) of `shared-aws-infrastructure`.

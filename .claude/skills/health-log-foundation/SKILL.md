@@ -10,7 +10,7 @@ This skill sets out how this app is developed, verified, and run so that it can 
 ## Baseline
 
 - The baseline document is `docs/project-setup.md`. Check the current package.json, lock files, API and SQL, Compose, and CI, and tell what is actually implemented from what is only recommended (not adopted). Do not install the whole recommended list automatically.
-- There is one user, and login is not a current requirement. Dates use Asia/Seoul.
+- Every API path except `/api/health` sits behind the shared sign-in, and every table of user data has a `user_id` and row-level security (#167, #422); a new table needs both. The owner is the only user let in for now. A merge to `main` deploys and runs its migrations on real medical records. Dates use Asia/Seoul.
 - When you change or add a tool, first write down the real problem, the effect on data, and how you will verify it. Install packages only after the user reconfirms.
 
 ## Steps

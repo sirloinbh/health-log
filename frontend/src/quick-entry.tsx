@@ -15,7 +15,12 @@ import { type Health, healthText } from './health';
 import { AddIcon } from './lib/icons';
 import { apiKey, useApiQuery } from './lib/query';
 import { errorText } from './lib/use-notice';
-import { useFoodSuggestions } from './use-food-suggestions';
+import {
+  againItem,
+  type NamedItem,
+  type RecentItem,
+  useFoodSuggestions,
+} from './use-food-suggestions';
 import { useMealAdd } from './use-meal-add';
 
 const recentKey = apiKey('/api/meals/recent');
@@ -24,22 +29,19 @@ const recentKey = apiKey('/api/meals/recent');
 function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
   const { add, adding } = useMealAdd(date);
   const client = useQueryClient();
-  const recent = useApiQuery<{ items: { name: string }[] }>(recentKey, '/api/meals/recent');
+  const recent = useApiQuery<{ items: RecentItem[] }>(recentKey, '/api/meals/recent');
   const [waiting, setWaiting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const suggestions = useFoodSuggestions(typed);
 
   /** Adds one serving; resolves to whether it was recorded, so the field can clear. */
-  const addItem = async (name: string, foodId?: number) => {
+  const addItem = async (name: string, item: NamedItem) => {
     if (adding) return false;
     setError(null);
     setWaiting(name);
     try {
-      // A name that is exactly one stored food adds that food, with its numbers.
-      const added = await add(
-        foodId === undefined ? { servings: 1, name } : { servings: 1, foodId },
-      );
+      const added = await add({ servings: 1, ...item });
       if (added) await client.invalidateQueries({ queryKey: recentKey, exact: true });
       return added;
     } catch (cause) {
@@ -58,7 +60,7 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
       return;
     }
     // Anything typed while waiting is the next item, not this one.
-    if (await addItem(name, suggestions.foodIdOf(name)))
+    if (await addItem(name, suggestions.itemOf(name)))
       setTyped((current) => (current === typed ? '' : current));
   };
 
@@ -116,19 +118,19 @@ function QuickMeal({ date, dailyPath }: { date: string; dailyPath: string }) {
         ) : null}
         {items?.length ? (
           <ul aria-label="Recent items" className="flex flex-col gap-2">
-            {items.map(({ name }) => (
-              <li key={name}>
+            {items.map((item) => (
+              <li key={item.name}>
                 <BusyButton
                   variant="outline"
                   size="lg"
                   className="h-auto min-h-14 w-full justify-between gap-3 py-2 text-left whitespace-normal"
                   busy={adding}
-                  aria-busy={waiting === name || undefined}
-                  aria-label={`Add ${name}`}
-                  onClick={() => void addItem(name)}
+                  aria-busy={waiting === item.name || undefined}
+                  aria-label={`Add ${item.name}`}
+                  onClick={() => void addItem(item.name, againItem(item))}
                 >
-                  <span className="wrap-anywhere">{name}</span>
-                  {waiting === name ? (
+                  <span className="wrap-anywhere">{item.name}</span>
+                  {waiting === item.name ? (
                     <Spinner size="sm" label="Recording" />
                   ) : (
                     <AddIcon aria-hidden />

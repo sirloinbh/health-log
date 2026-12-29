@@ -258,6 +258,26 @@ test('meal_entries has no slot column and meal_times is gone', { skip }, async (
   assert.equal((rows[0] as unknown as { t: string | null }).t, null);
 });
 
+test('a recent item has the junk food mark of its newest entry (#535)', { skip }, async () => {
+  await withApi(pool, async (call) => {
+    const add = (name: string, isJunk: boolean) =>
+      call(`/api/meals/${days[4]}`, { method: 'POST', body: { servings: 1, name, isJunk } });
+    await add('meal-test-mark-a', false);
+    await add('meal-test-mark-b', true);
+    await add('Meal-Test-Mark-A', true);
+    await add('Meal-Test-Mark-B', false);
+    const { data } = await call('/api/meals/recent');
+    const items = (data as unknown as { items: { name: string; isJunk: boolean }[] }).items;
+    assert.deepEqual(
+      items.filter(({ name }) => name.startsWith('Meal-Test-Mark')),
+      [
+        { name: 'Meal-Test-Mark-B', isJunk: false },
+        { name: 'Meal-Test-Mark-A', isJunk: true },
+      ],
+    );
+  });
+});
+
 test('recent items are the latest distinct names, newest first', { skip }, async () => {
   await withApi(pool, async (call) => {
     const add = (date: string, name: string) =>

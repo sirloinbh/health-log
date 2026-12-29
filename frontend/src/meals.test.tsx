@@ -67,7 +67,9 @@ const serve = ({
   day = [{ body: emptyDay }] as Reply[],
   write = [] as Reply[],
   recent = [] as string[],
-  foods = [] as { id: number; name: string; brand: string | null }[],
+  /** The recent items that were junk food last time. */
+  junk = [] as string[],
+  foods = [] as { id: number; name: string; brand: string | null; isJunk: boolean }[],
 } = {}) => {
   const sent: Sent[] = [];
   const reads = [...day];
@@ -90,7 +92,9 @@ const serve = ({
         );
       };
       if (url === '/api/meals/recent') {
-        return answer({ body: { items: recent.map((name) => ({ name })) } });
+        return answer({
+          body: { items: recent.map((name) => ({ name, isJunk: junk.includes(name) })) },
+        });
       }
       if (url.startsWith('/api/foods?q=')) return answer({ body: { foods, nextOffset: null } });
       if (method === 'GET') return answer(reads.length > 1 ? reads.shift() : reads[0]);
@@ -436,7 +440,7 @@ test('the Add food panel offers recent foods when the box is empty, and a tap fi
 test('stored foods that match what is typed are suggested and added by id', async () => {
   const sent = serve({
     write: [{ status: 201, body: oneEntry }],
-    foods: [{ id: 7, name: 'Ramen', brand: 'Nongshim' }],
+    foods: [{ id: 7, name: 'Ramen', brand: 'Nongshim', isJunk: false }],
   });
   renderWithQuery(<MealCard date={date} />);
   await openPanel();
@@ -451,6 +455,62 @@ test('stored foods that match what is typed are suggested and added by id', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(posts(sent)).toHaveLength(1));
   expect(at(posts(sent), 0).body).toEqual({ foodId: 7, servings: 1 });
+});
+
+test('a recent junk food is junk food again when tapped (#535)', async () => {
+  const sent = serve({
+    recent: ['Pizza', 'Rice'],
+    junk: ['Pizza'],
+    write: [{ status: 201, body: oneEntry }],
+  });
+  renderWithQuery(<MealCard date={date} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Pizza' }));
+  await waitFor(() => expect(posts(sent)).toHaveLength(1));
+  expect(at(posts(sent), 0).body).toEqual({ name: 'Pizza', servings: 1, isJunk: true });
+});
+
+test('typing a name eaten as junk food ticks the box, and clearing it is sent (#535)', async () => {
+  const sent = serve({
+    recent: ['Pizza'],
+    junk: ['Pizza'],
+    write: [
+      { status: 201, body: oneEntry },
+      { status: 201, body: oneEntry },
+    ],
+  });
+  renderWithQuery(<MealCard date={date} />);
+  await screen.findByRole('button', { name: 'Add Pizza' });
+  await openPanel();
+  type('What did you eat?', 'pizza');
+  expect(screen.getByRole('checkbox', { name: 'Junk food' })).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(posts(sent)).toHaveLength(1));
+  expect(at(posts(sent), 0).body).toEqual({ name: 'pizza', servings: 1, isJunk: true });
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await openPanel();
+  type('What did you eat?', 'pizza');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Junk food' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(posts(sent)).toHaveLength(2));
+  expect(at(posts(sent), 1).body).toEqual({ name: 'pizza', servings: 1, isJunk: false });
+});
+
+test('a stored food without the mark does not drop the mark it was last eaten with (#535)', async () => {
+  const sent = serve({
+    recent: ['Ramen'],
+    junk: ['Ramen'],
+    foods: [{ id: 9, name: 'Ramen', brand: null, isJunk: false }],
+    write: [{ status: 201, body: oneEntry }],
+  });
+  renderWithQuery(<MealCard date={date} />);
+  await openPanel();
+  type('What did you eat?', 'Ramen');
+  const box = await screen.findByRole('checkbox', { name: 'Junk food (set by the stored food)' });
+  expect(box).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await waitFor(() => expect(posts(sent)).toHaveLength(1));
+  expect(at(posts(sent), 0).body).toEqual({ name: 'Ramen', servings: 1, isJunk: true });
 });
 
 test('a name no stored food matches says it is added as typed, and is sent as a name', async () => {

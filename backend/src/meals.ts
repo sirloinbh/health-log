@@ -43,7 +43,7 @@ export const entryInput = z
         .max(maxAmount, 'Calories are too large')
         .refine(hasTwoDecimalsAtMost, 'Calories can have at most 2 decimal places')
         .optional(),
-      // Typed-in food only: a stored food brings its own mark.
+      // Typed-in food only: a stored food brings its own mark. Left out, the item keeps the mark its name had last.
       isJunk: z.boolean({ error: 'The junk food flag is not valid' }).optional(),
     },
     { error: 'The request body is not valid' },
@@ -193,16 +193,17 @@ const recentItemLimit = 8;
 export function mealsRouter(pool: Pool, estimator?: Estimator) {
   const router = Router();
 
-  // The last few different items eaten on any day, newest first, for one-tap suggestions. Names
+  // The last few different items eaten on any day, newest first, for one-tap suggestions, each with
+  // the junk food mark of its newest entry, so adding it again can carry the mark (#535). Names
   // match without regard to case; the newest spelling is the one shown. Before '/:date' so that
   // "recent" is not read as a date.
   router.get('/recent', async (_req, res) => {
-    const { rows } = await pool.query<{ name: string }>(
-      `SELECT name FROM (
-         SELECT DISTINCT ON (lower(name)) id, name FROM meal_entries ORDER BY lower(name), id DESC
+    const { rows } = await pool.query<{ name: string; isJunk: boolean }>(
+      `SELECT name, is_junk AS "isJunk" FROM (
+         SELECT DISTINCT ON (lower(name)) id, name, is_junk FROM meal_entries ORDER BY lower(name), id DESC
        ) latest ORDER BY id DESC LIMIT ${recentItemLimit}`,
     );
-    res.json({ items: rows.map(({ name }) => ({ name })) });
+    res.json({ items: rows.map(({ name, isJunk }) => ({ name, isJunk })) });
   });
 
   router.get('/:date', async (req, res) => {
@@ -239,13 +240,15 @@ export function mealsRouter(pool: Pool, estimator?: Estimator) {
           const typedIn = entry.calories !== undefined;
           const { rows } = await client.query<{ id: number }>(
             `INSERT INTO meal_entries (entry_date, servings, name, calories, is_junk, estimate_status)
-           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+           VALUES ($1, $2, $3, $4, COALESCE($5, (
+             SELECT is_junk FROM meal_entries WHERE lower(name) = lower($3) ORDER BY id DESC LIMIT 1
+           ), false), $6) RETURNING id`,
             [
               date,
               entry.servings,
               entry.name,
               entry.calories ?? null,
-              entry.isJunk ?? false,
+              entry.isJunk ?? null,
               typedIn ? 'manual' : estimator ? 'pending' : 'failed',
             ],
           );

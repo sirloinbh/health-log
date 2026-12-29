@@ -234,6 +234,27 @@ test(
   },
 );
 
+test('an item added again by name keeps the mark it had last (#535)', { skip }, async () => {
+  await withApi(pool, async (call) => {
+    const chicken = `${prefix}fried chicken`;
+    const again = { servings: 1, name: chicken.toUpperCase() };
+    await record(call, '1983-09-05', { servings: 1, name: chicken, calories: 700, isJunk: true });
+    const day = await record(call, '1983-09-06', { ...again, calories: 700 });
+    assert.deepEqual(
+      day.entries.map(({ isJunk }) => isJunk),
+      [true],
+    );
+    assert.deepEqual(counts(day.junk.week), { times: 2, days: 2, calories: 1400 });
+    assert.deepEqual(counts(day.junk.month), { times: 2, days: 2, calories: 1400 });
+
+    // A mark given with the item wins, and is the one the next add keeps.
+    await record(call, '1983-09-07', { ...again, isJunk: false });
+    const last = await record(call, '1983-09-08', again);
+    assert.equal(last.entries[0]!.isJunk, false);
+    assert.equal(last.junk.week.times, 2);
+  });
+});
+
 test('deleting an entry removes it from the counts', { skip }, async () => {
   await withApi(pool, async (call) => {
     const kebab = await addFood(call, 'kebab', true, 400);

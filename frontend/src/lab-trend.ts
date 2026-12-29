@@ -66,20 +66,18 @@ export function chartOf(points: TrendPoint[]) {
   const rows = trendRows(points);
   const latest = points[points.length - 1];
   const values = points.map((point) => point.value);
-  const hasRange = latest && (latest.refLow !== null || latest.refHigh !== null);
-  // A missing limit runs to the edge of the results.
-  const band = hasRange
-    ? {
-        from: latest.refLow ?? Math.min(...values),
-        to: latest.refHigh ?? Math.max(...values),
-        label: 'Latest range',
-      }
-    : undefined;
-  const all = band ? [...values, band.from, band.to] : values;
+  const limits = [latest?.refLow, latest?.refHigh].filter((limit) => typeof limit === 'number');
+  const all = [...values, ...limits];
   const low = Math.min(...all);
   const high = Math.max(...all);
   // A single level still needs a span to draw on; a little room keeps the extremes off the frame.
   const room = (high - low || Math.max(Math.abs(high), 1)) * 0.1;
+  const min = low - room;
+  const max = high + room;
+  // An open side runs to the edge of the chart: the results may all lie outside the range (#544).
+  const band = limits.length
+    ? { from: latest?.refLow ?? min, to: latest?.refHigh ?? max, label: 'Latest range' }
+    : undefined;
   return {
     data: rows.map((row) => ({
       label: row.date,
@@ -92,7 +90,7 @@ export function chartOf(points: TrendPoint[]) {
         : {}),
     })),
     band,
-    min: low - room,
-    max: high + room,
+    min,
+    max,
   };
 }

@@ -80,6 +80,20 @@ test('the chart data marks out-of-range results and carries the latest range as 
   expect(chart.max).toBeGreaterThan(250);
 });
 
+test('a one-sided range runs to the edge of the chart, also when every result is outside it (#544)', () => {
+  const results = [150, 170, 190];
+  const chart = (range: Partial<TrendPoint>) =>
+    chartOf(results.map((value, index) => point(index, `2024-01-0${index + 1}`, value, range)));
+
+  const upper = chart({ refLow: null, refHigh: 130 });
+  expect(upper.band).toEqual({ from: upper.min, to: 130, label: 'Latest range' });
+  expect(upper.min).toBeLessThan(130);
+
+  const lower = chart({ refLow: 200, refHigh: null });
+  expect(lower.band).toEqual({ from: 200, to: lower.max, label: 'Latest range' });
+  expect(lower.max).toBeGreaterThan(200);
+});
+
 test('a single result still gets a span to draw on, and no range means no band', () => {
   const chart = chartOf([point(1, '2024-01-01', 100, { refLow: null, refHigh: null })]);
   expect(chart.data).toHaveLength(1);

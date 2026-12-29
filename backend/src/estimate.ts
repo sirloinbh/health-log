@@ -34,11 +34,13 @@ export async function fillFromFood(db: Db, entryId: number, name: string) {
 
 const store = async (pool: Pool, entryId: number, name: string, estimate: Estimate) => {
   await inTransaction(pool, async (client) => {
-    // A food by this name that has no numbers (so it did not match) stays as it is.
+    // A food by this name that has no numbers (so it did not match) stays as it is. The new food takes the
+    // item's junk food mark, because adding the food again brings the food's mark (#535).
     const { rows } = await client.query<{ id: number }>(
       `INSERT INTO foods (name, serving_size, serving_unit, calories, carbs, protein, fat, sugars,
-         sodium, source_type)
-       VALUES ($1, 1, 'serving', $2, $3, $4, $5, $6, $7, 'estimate')
+         sodium, source_type, is_junk)
+       VALUES ($1, 1, 'serving', $2, $3, $4, $5, $6, $7, 'estimate',
+         COALESCE((SELECT is_junk FROM meal_entries WHERE id = $8), false))
        ON CONFLICT (name, (COALESCE(brand, ''))) DO NOTHING
        RETURNING id`,
       [
@@ -49,6 +51,7 @@ const store = async (pool: Pool, entryId: number, name: string, estimate: Estima
         estimate.fat,
         estimate.sugars,
         estimate.sodium,
+        entryId,
       ],
     );
     // Only an item still waiting takes it: a number typed by hand in the meantime stays.

@@ -23,12 +23,15 @@ type Sent = { url: string; method: string; body: unknown; headers: Headers };
 /** Answers the page's reads and writes; `sent` keeps every request in order. */
 const serve = ({
   items = recent,
+  junk = [],
   failMeal = false,
   foods = [],
 }: {
   items?: string[];
+  /** The recent items that were junk food last time. */
+  junk?: string[];
   failMeal?: boolean;
-  foods?: { id: number; name: string; brand: string | null }[];
+  foods?: { id: number; name: string; brand: string | null; isJunk: boolean }[];
 } = {}) => {
   const sent: Sent[] = [];
   vi.stubGlobal(
@@ -44,7 +47,8 @@ const serve = ({
       const reply = (body: unknown, status = 200) =>
         Promise.resolve(new Response(JSON.stringify(body), { status }));
       if (url.startsWith('/api/foods?q=')) return reply({ foods, nextOffset: null });
-      if (url === '/api/meals/recent') return reply({ items: items.map((name) => ({ name })) });
+      if (url === '/api/meals/recent')
+        return reply({ items: items.map((name) => ({ name, isJunk: junk.includes(name) })) });
       if (url === `/api/meals/${today}` && method === 'POST')
         return failMeal ? reply({ error: 'Server broke' }, 500) : reply(mealDay, 201);
       return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
@@ -95,6 +99,26 @@ test('a typed item is added with one serving and the field clears', async () => 
   await waitFor(() => expect(field).toHaveValue(''));
 });
 
+test.each(['a tap', 'typing the name'])(
+  'a junk food added again by %s is junk food again (#535)',
+  async (way) => {
+    const sent = serve({ junk: ['Ramen'] });
+    renderPage();
+    const button = await screen.findByRole('button', { name: 'Add Ramen' });
+    if (way === 'a tap') fireEvent.click(button);
+    else {
+      fireEvent.change(screen.getByLabelText('What did you eat?'), { target: { value: 'Ramen' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    }
+    await waitFor(() => expect(sent.some(({ method }) => method === 'POST')).toBe(true));
+    expect(sent.find(({ method }) => method === 'POST')?.body).toEqual({
+      servings: 1,
+      name: 'Ramen',
+      isJunk: true,
+    });
+  },
+);
+
 test('a failed add says why next to the items', async () => {
   serve({ failMeal: true });
   renderPage();
@@ -128,7 +152,7 @@ test('before the server gives today, nothing can be recorded', () => {
 });
 
 test('a stored food that matches what is typed is suggested and added by id', async () => {
-  const sent = serve({ foods: [{ id: 7, name: 'Ramen', brand: 'Nongshim' }] });
+  const sent = serve({ foods: [{ id: 7, name: 'Ramen', brand: 'Nongshim', isJunk: false }] });
   renderPage();
   await screen.findByRole('button', { name: 'Add Ramen' });
   fireEvent.change(screen.getByLabelText('What did you eat?'), { target: { value: 'nong' } });

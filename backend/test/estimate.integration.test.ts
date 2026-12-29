@@ -11,7 +11,15 @@ const skip = testDatabaseSkip(url);
 
 const prefix = 'estimate-test-';
 // Far from any real record; each test keeps to its own day.
-const days = ['1993-01-01', '1993-01-02', '1993-01-03', '1993-01-04', '1993-01-05', '1993-01-06'];
+const days = [
+  '1993-01-01',
+  '1993-01-02',
+  '1993-01-03',
+  '1993-01-04',
+  '1993-01-05',
+  '1993-01-06',
+  '1993-01-07',
+];
 
 type Entry = Record<string, unknown> & { id: number; name: string; estimate: string | null };
 type Day = {
@@ -113,6 +121,30 @@ test(
         assert.equal(item['calories'], 500);
         assert.notEqual(item['foodId'], null);
         assert.equal(calls.length, 1, 'no second call');
+      },
+      { estimator },
+    );
+  },
+);
+
+test(
+  'the food an estimate saves takes the junk food mark of its item (#535)',
+  { skip },
+  async () => {
+    const { estimator } = stub(ramen);
+    await withApi(
+      pool,
+      async (call) => {
+        const path = `/api/meals/${days[6]}`;
+        const name = `${prefix}fries`;
+        await call(path, { method: 'POST', body: { servings: 1, name, isJunk: true } });
+        const foodId = (await settled(call, days[6]!)).entries[0]!['foodId'];
+        const again = await call(path, { method: 'POST', body: { servings: 1, foodId } });
+        assert.equal(again.status, 201);
+        assert.deepEqual(
+          (again.data as unknown as Day).entries.map((entry) => entry['isJunk']),
+          [true, true],
+        );
       },
       { estimator },
     );

@@ -12,6 +12,7 @@ import { errorText, type NoticeValue } from './lib/use-notice';
 import { EntryRow, JunkSummary, MealDay, NutrientKey, Totals } from './meal-parts';
 import { keyOf, pathOf } from './meal-paths';
 import { useAddItem } from './use-add-item';
+import { againItem } from './use-food-suggestions';
 import { useMealAdd } from './use-meal-add';
 
 const AddFoodPanel = lazy(() =>
@@ -41,17 +42,17 @@ function AddItem({
       </Suspense>
       {recent.data?.items.length ? (
         <ul aria-label="Recent items" className="flex flex-wrap gap-2">
-          {recent.data.items.map(({ name: item }) => (
-            <li key={item}>
+          {recent.data.items.map((item) => (
+            <li key={item.name}>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={adding}
-                aria-label={`Add ${item}`}
-                onClick={() => void send(item, 1, false)}
+                aria-label={`Add ${item.name}`}
+                onClick={() => void send(againItem(item), 1)}
               >
-                {item}
+                {item.name}
               </Button>
             </li>
           ))}

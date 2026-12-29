@@ -9,7 +9,7 @@ import { checkInput } from './checks.js';
 import { contentSearchQuery } from './content-search.js';
 import { daySummary } from './day-summary.js';
 import { exportQuery } from './export.js';
-import { foodInput, searchQuery } from './foods.js';
+import { searchQuery } from './foods.js';
 import { intakeInput } from './intake.js';
 import { labInput, labListQuery, trendQuery } from './labs.js';
 import { entryEditInput, entryInput, mealDay } from './meals.js';
@@ -52,20 +52,6 @@ export const operations: Record<string, Operation> = {
     summary: 'Search or list stored foods, one page at a time',
     query: searchQuery,
     status: [200, 400],
-  },
-  'GET /api/foods/recent': {
-    summary: 'List stored foods by when they were last recorded',
-    status: [200],
-  },
-  'POST /api/foods': {
-    summary: 'Add a food',
-    body: ['Food', foodInput],
-    status: [201, 400],
-  },
-  'PUT /api/foods/:id': {
-    summary: 'Replace a food',
-    body: ['Food', foodInput],
-    status: [200, 400, 404],
   },
 
   'GET /api/meals/recent': {

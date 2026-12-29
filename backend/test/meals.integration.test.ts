@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import { Pool } from 'pg';
 
 import { operations } from '../src/openapi.js';
-import { testDatabaseSkip, withApi as withPlainApi } from './helpers.js';
+import { insertFood, testDatabaseSkip, withApi as withPlainApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
 const url = process.env['TEST_DATABASE_URL'];
@@ -65,17 +65,8 @@ after(async () => {
   await pool.end();
 });
 
-const addFood = async (name: string, nutrients: Record<string, number> = {}, brand?: string) => {
-  let id = 0;
-  await withApi(pool, async (call) => {
-    const { data } = await call('/api/foods', {
-      method: 'POST',
-      body: { name: `${prefix}${name}`, brand, servingSize: 100, servingUnit: 'g', ...nutrients },
-    });
-    id = Number(data['id']);
-  });
-  return id;
-};
+const addFood = (name: string, nutrients: Record<string, number> = {}, brand?: string) =>
+  insertFood(pool, { name: `${prefix}${name}`, brand, ...nutrients });
 
 test('a day with nothing eaten has no totals rather than zero', { skip }, async () => {
   await withApi(pool, async (call) => {
@@ -122,11 +113,11 @@ test('editing a food later leaves past days as they were', { skip }, async () =>
       method: 'POST',
       body: { servings: 2, foodId },
     });
-    const edited = await call(`/api/foods/${foodId}`, {
-      method: 'PUT',
-      body: { name: `${prefix}renamed`, servingSize: 50, servingUnit: 'ml', calories: 999 },
-    });
-    assert.equal(edited.status, 200);
+    await pool.query(
+      `UPDATE foods SET name = $2, brand = NULL, serving_size = 50, serving_unit = 'ml', calories = 999,
+         protein = NULL WHERE id = $1`,
+      [foodId, `${prefix}renamed`],
+    );
 
     const { data } = await call(`/api/meals/${days[2]}`);
     const day = data as unknown as Day;

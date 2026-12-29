@@ -35,16 +35,9 @@ Food nutrition values must be verifiable later. These rules apply to the researc
 
 ## Adding research data
 
+No screen and no API route changes a stored food (#531): foods are shared by every account. They come from migrations and from stored estimates, so a wrong value, an estimate included, is corrected with a migration (see below).
+
 Add research data with a `database/migrations/NNN_foods_<name>.sql` migration. The form below does not create a duplicate food with the same name and brand when it runs again, and it changes the values **only when the checked date of the research is newer than the checked date of the existing values**.
-
-What happens to a value fixed on the screen after a rerun depends on what was fixed.
-
-| What was fixed on the screen                      | When the same research is run again           |
-| ------------------------------------------------- | --------------------------------------------- |
-| Checked date left as it is or made newer          | The fixed value stays                         |
-| Checked date cleared                              | The fixed value stays                         |
-| Checked date changed to earlier than the research | Overwritten with the research value           |
-| Name or brand changed                             | One more food appears from the research value |
 
 ```sql
 INSERT INTO foods (name, brand, category, serving_size, serving_unit, calories, carbs, protein, fat, sugars, sodium, source_type, source_url, checked_on, is_junk, search_alias)
@@ -67,10 +60,10 @@ ON CONFLICT (name, COALESCE(brand, '')) DO UPDATE SET
 WHERE EXCLUDED.checked_on > foods.checked_on;
 ```
 
-- **The junk food flag (`is_junk`, #38) is set only on the first insert.** Franchise fast food menu items (burger, pizza, and chicken franchises and so on) go in as `true`, and other foods as `false`. Do not put it in `DO UPDATE SET`. That way a flag the user changed on the screen stays when a new research updates the food. A meal record keeps its own flag from when it was recorded, so changing the flag does not change the totals of past records.
+- **The junk food flag (`is_junk`, #38) is set only on the first insert.** Franchise fast food menu items (burger, pizza, and chicken franchises and so on) go in as `true`, and other foods as `false`. Do not put it in `DO UPDATE SET`. That way a flag corrected by a later migration stays when a new research updates the food. A meal record keeps its own flag from when it was recorded, so changing the flag does not change the totals of past records.
 - `backend/test/foods.integration.test.ts` runs the example above as it is and checks it. If you change the form, check the test too.
 - **Write a checked date in research data whatever the source type is.** Without a date, a later research cannot update it.
-- **A food with no date is not changed by research data.** This protects values entered by hand on the screen. To change it to the research value, use the correction method below.
+- **A food with no date is not changed by research data.** This covers stored estimates and foods added by hand while the app still had a Foods screen. To change it to the research value, use the correction method below.
 - **Do not use the form above to correct a value with the same date.** With the same date the row is ignored without an error, and the wrong value stays. Correct it with an `UPDATE` migration as below, with a condition so that it changes only when the wrong value is still there. That way a value fixed later is kept when it runs again.
 
   ```sql
@@ -78,7 +71,7 @@ WHERE EXCLUDED.checked_on > foods.checked_on;
   WHERE name = 'Example' AND brand = 'Brand' AND calories = 500;
   ```
 
-- **`search_alias` (#351) is the hidden Korean search text.** The food search reads it together with the brand and name, and no screen or API response shows it. Write the Korean `brand name` as the screens used to show it (the example's alias spells 브랜드 예시, "brand example"), and leave it out of `DO UPDATE SET`, as with `is_junk`. It is NULL for a food a person adds.
+- **`search_alias` (#351) is the hidden Korean search text.** The food search reads it together with the brand and name, and no screen or API response shows it. Write the Korean `brand name` as the screens used to show it (the example's alias spells 브랜드 예시, "brand example"), and leave it out of `DO UPDATE SET`, as with `is_junk`. It is NULL for a stored estimate.
 - Write Korean in SQL as `U&'\C608\C2DC'` (the word 예시, "example"), with one backslash before each code value. Only `search_alias` needs it.
 
 When you apply it to an existing DB, **a food of the same name with an earlier date is changed to the research value.** If there is user data, check the foods whose names overlap before you apply it. The values of meal records that are already registered do not change.

@@ -136,6 +136,39 @@ export async function withApi(
   }
 }
 
+/** Stores a food for a test, as a migration would; no route adds one (#531). Resolves to its id. */
+export async function insertFood(
+  pool: Pool,
+  food: {
+    name: string;
+    brand?: string | undefined;
+    servingSize?: number;
+    servingUnit?: string;
+    calories?: number | null;
+    isJunk?: boolean;
+  } & Partial<Record<'carbs' | 'protein' | 'fat' | 'sugars' | 'sodium', number>>,
+) {
+  const { rows } = await pool.query<{ id: number }>(
+    `INSERT INTO foods (name, brand, serving_size, serving_unit, calories, carbs, protein, fat, sugars,
+       sodium, is_junk)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [
+      food.name,
+      food.brand ?? null,
+      food.servingSize ?? 100,
+      food.servingUnit ?? 'g',
+      food.calories ?? null,
+      food.carbs ?? null,
+      food.protein ?? null,
+      food.fat ?? null,
+      food.sugars ?? null,
+      food.sodium ?? null,
+      food.isJunk ?? false,
+    ],
+  );
+  return Number(at(rows, 0).id);
+}
+
 /** The item at `index` of a list a test expects to be long enough; fails the test with a clear message if it is not. */
 export function at<T>(list: readonly T[], index: number): T {
   const item = list[index];

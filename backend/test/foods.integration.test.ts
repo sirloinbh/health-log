@@ -4,13 +4,12 @@ import { after, before, test } from 'node:test';
 
 import { Pool } from 'pg';
 
-import { at, testDatabaseSkip, withApi } from './helpers.js';
+import { at, insertFood, testDatabaseSkip, withApi } from './helpers.js';
 
 const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
 
 const prefix = 'integration-test-';
-const base = { servingSize: 100, servingUnit: 'g' };
 
 let pool: Pool;
 
@@ -403,48 +402,31 @@ test('the database refuses a claimed source without an address or date', { skip 
   await assert.rejects(insert('javascript:alert(1)', '2026-10-31', 'manual'), { code: '23514' });
 });
 
-test('an unknown nutrient stays "no value" and a known zero stays zero', { skip }, async () => {
+test('an unknown nutrient stays "no value", and a known zero a number', { skip }, async () => {
+  await insertFood(pool, { name: `${prefix}unknown`, calories: 0, protein: 12.25 });
   await withApi(pool, async (call) => {
-    const { status, data } = await call('/api/foods', {
-      method: 'POST',
-      body: { ...base, name: `${prefix}unknown`, calories: 0 },
-    });
-    assert.equal(status, 201);
-    assert.equal(data['calories'], 0);
-    assert.equal(data['sodium'], null);
-
-    const { rows } = await pool.query<{ calories: string; sodium: string | null }>(
-      'SELECT calories, sodium FROM foods WHERE id = $1',
-      [data['id']],
+    const { data } = await call(`/api/foods?q=${encodeURIComponent(`${prefix}unknown`)}`);
+    const food = at(data['foods'] as Record<string, unknown>[], 0);
+    assert.deepEqual(
+      [food['calories'], food['protein'], food['sodium'], food['servingSize']],
+      [0, 12.25, null, 100],
     );
-    assert.equal(Number(rows[0]!.calories), 0);
-    assert.equal(rows[0]!.sodium, null);
   });
 });
 
 test('the same name and brand conflict, while another brand does not', { skip }, async () => {
-  await withApi(pool, async (call) => {
-    const food = { ...base, name: `${prefix}duplicate`, brand: 'A' };
-    assert.equal((await call('/api/foods', { method: 'POST', body: food })).status, 201);
-
-    const again = await call('/api/foods', { method: 'POST', body: food });
-    assert.equal(again.status, 409);
-    assert.equal(again.data['error'], 'This item already exists');
-
-    const other = await call('/api/foods', { method: 'POST', body: { ...food, brand: 'B' } });
-    assert.equal(other.status, 201);
-
-    const noBrand = { ...base, name: `${prefix}no-brand` };
-    assert.equal((await call('/api/foods', { method: 'POST', body: noBrand })).status, 201);
-    assert.equal((await call('/api/foods', { method: 'POST', body: noBrand })).status, 409);
-  });
+  const name = `${prefix}duplicate`;
+  await insertFood(pool, { name, brand: 'A' });
+  await assert.rejects(insertFood(pool, { name, brand: 'A' }), { code: '23505' });
+  await insertFood(pool, { name, brand: 'B' });
+  await insertFood(pool, { name });
+  await assert.rejects(insertFood(pool, { name }), { code: '23505' });
 });
 
 test('search matches name and brand and treats % as a character', { skip }, async () => {
   await withApi(pool, async (call) => {
-    const add = (body: object) => call('/api/foods', { method: 'POST', body });
-    await add({ ...base, name: `${prefix}search-100%-grain` });
-    await add({ ...base, name: `${prefix}search-plain`, brand: `${prefix}brand-match` });
+    await insertFood(pool, { name: `${prefix}search-100%-grain` });
+    await insertFood(pool, { name: `${prefix}search-plain`, brand: `${prefix}brand-match` });
 
     const names = async (q: string) => {
       const { data } = await call(`/api/foods?q=${encodeURIComponent(q)}`);
@@ -459,15 +441,9 @@ test('search matches name and brand and treats % as a character', { skip }, asyn
 
 // #198: the screens show "brand name", so typing it that way must find the food.
 test('search finds a food by the brand and name as the screen shows them', { skip }, async () => {
+  await insertFood(pool, { name: `${prefix}shown-bulgogi`, brand: `${prefix}shown-brand` });
+  await insertFood(pool, { name: `${prefix}shown-no-brand` });
   await withApi(pool, async (call) => {
-    const add = (body: object) => call('/api/foods', { method: 'POST', body });
-    assert.equal(
-      (await add({ ...base, name: `${prefix}shown-bulgogi`, brand: `${prefix}shown-brand` }))
-        .status,
-      201,
-    );
-    assert.equal((await add({ ...base, name: `${prefix}shown-no-brand` })).status, 201);
-
     const names = async (q: string) => {
       const { data } = await call(`/api/foods?q=${encodeURIComponent(q)}`);
       return (data['foods'] as { name: string }[]).map((food) => food.name);
@@ -484,33 +460,6 @@ test('search finds a food by the brand and name as the screen shows them', { ski
     assert.deepEqual(await names(`${prefix}shown-no-brand`), [`${prefix}shown-no-brand`]);
     // The words in the other order are not what the screen shows.
     assert.deepEqual(await names(`${prefix}shown-bulgogi ${prefix}shown-brand`), []);
-  });
-});
-
-test('editing replaces the food and returns numbers, not strings', { skip }, async () => {
-  await withApi(pool, async (call) => {
-    const created = await call('/api/foods', {
-      method: 'POST',
-      body: { ...base, name: `${prefix}edit`, calories: 100.5 },
-    });
-    assert.equal(created.data['calories'], 100.5);
-    assert.equal(created.data['servingSize'], 100);
-
-    const edited = await call(`/api/foods/${String(created.data['id'])}`, {
-      method: 'PUT',
-      body: {
-        ...base,
-        name: `${prefix}edit`,
-        protein: 12.25,
-        sourceType: 'official',
-        sourceUrl: 'https://example.com/menu',
-        checkedOn: '2026-10-31',
-      },
-    });
-    assert.equal(edited.status, 200);
-    assert.equal(edited.data['calories'], null);
-    assert.equal(edited.data['protein'], 12.25);
-    assert.equal(edited.data['checkedOn'], '2026-10-31');
   });
 });
 

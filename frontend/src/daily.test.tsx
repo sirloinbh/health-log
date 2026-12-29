@@ -123,11 +123,9 @@ const dayCard = (url: string) =>
                 ? noChecks()
                 : url.startsWith('/api/goals/days/')
                   ? noGoals(url)
-                  : url === '/api/foods/recent'
-                    ? new Response(JSON.stringify({ foods: [] }))
-                    : url === '/api/reminders'
-                      ? new Response(JSON.stringify(noReminders))
-                      : null;
+                  : url === '/api/reminders'
+                    ? new Response(JSON.stringify(noReminders))
+                    : null;
 
 const health = (body: object, status = 200) =>
   vi.stubGlobal(

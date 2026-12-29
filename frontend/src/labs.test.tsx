@@ -275,6 +275,31 @@ test('more results load after the ones shown', async () => {
   expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
 });
 
+test('filters that match no loaded result still offer the next page (#542)', async () => {
+  serve(
+    (url) =>
+      url.includes('offset=1')
+        ? json({ results: [plain], more: false })
+        : json({ results: [high], more: true }),
+    [
+      { name: high.name, count: 1, latest: high.date },
+      { name: plain.name, count: 1, latest: plain.date },
+    ],
+  );
+  open();
+  await screen.findByRole('heading', { name: '가상콜레스테롤' });
+  const tests = screen.getByRole('group', { name: 'Test name' });
+  fireEvent.click(within(tests).getByRole('button', { name: plain.name }));
+  expect(
+    await screen.findByText(
+      'No loaded test result matches these filters. Show more to look further back.',
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+  expect(await screen.findByRole('heading', { name: '가상혈당' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+});
+
 test('a failed read shows the reason and can be tried again', async () => {
   let calls = 0;
   // Only the list read fails first; the trend card reads its own paths.

@@ -654,6 +654,100 @@ test('swiping sideways on the cards moves to the day before or after', async () 
   expect(await screen.findByText('Sunday, March 15, 2026')).toBeInTheDocument();
 });
 
+/** Opens the day and answers one question of its daily check, without saving. */
+const answerOneCheck = async () => {
+  health({ today: '2026-03-15' });
+  open('/daily/2026-03-15');
+  const water = await screen.findByRole('group', { name: 'How was your water?' });
+  fireEvent.click(within(water).getByRole('button', { name: 'Enough' }));
+  return within(water).getByRole('button', { name: 'Enough' });
+};
+const dayShown = () => window.location.pathname;
+const question = { name: 'Discard unsaved changes?' };
+
+test('a swipe over a half-filled daily check keeps the day and the answers (#534)', async () => {
+  const answer = await answerOneCheck();
+  expect(answer).toHaveAttribute('aria-pressed', 'true');
+  const swipe = () => {
+    fireEvent.touchStart(answer, { touches: [{ clientX: 300, clientY: 100 }] });
+    fireEvent.touchEnd(answer, { changedTouches: [{ clientX: 100, clientY: 104 }] });
+  };
+  swipe();
+  expect(dayShown()).toBe('/daily/2026-03-15');
+  expect(answer).toBeInTheDocument();
+  expect(answer).toHaveAttribute('aria-pressed', 'true');
+
+  // Back to the answers it started with, there is nothing to lose and the same swipe moves again.
+  const water = screen.getByRole('group', { name: 'How was your water?' });
+  fireEvent.click(at(within(water).getAllByRole('button'), 0));
+  swipe();
+  expect(await screen.findByText('Monday, March 16, 2026')).toBeInTheDocument();
+});
+
+test.each([
+  ['the next day link', () => screen.getByRole('link', { name: 'Next day' }), '2026-03-16'],
+  ['the week strip', () => screen.getByRole('link', { name: /Wed18/ }), '2026-03-18'],
+  ['a chip', () => chip('Yesterday'), '2026-03-14'],
+])('%s asks before unsaved input is dropped (#534)', async (_, control, day) => {
+  const answer = await answerOneCheck();
+  await screen.findByRole('button', { name: 'Yesterday' });
+  fireEvent.click(control());
+  await screen.findByRole('dialog', question);
+  expect(dayShown()).toBe('/daily/2026-03-15');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(dayShown()).toBe('/daily/2026-03-15');
+  expect(answer).toHaveAttribute('aria-pressed', 'true');
+
+  fireEvent.click(control());
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(dayShown()).toBe(`/daily/${day}`));
+  // The new day starts with nothing unsaved, so the next move does not ask.
+  fireEvent.click(screen.getByRole('link', { name: 'Next day' }));
+  await waitFor(() => expect(dayShown()).not.toBe(`/daily/${day}`));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('a typed date asks too, and the field shows the day on screen again (#534)', async () => {
+  await answerOneCheck();
+  const field = screen.getByLabelText('Choose date');
+  fireEvent.change(field, { target: { value: '2026-03-02' } });
+  await screen.findByRole('dialog', question);
+  expect(field).toHaveValue('2026-03-15');
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(await screen.findByText('Monday, March 2, 2026')).toBeInTheDocument();
+});
+
+test.each([
+  ['body', 'Weight (kg)', '70'],
+  ['symptom', 'Add a pain or symptom', 'Headache'],
+])('unsaved input in the %s form is asked about as well (#534)', async (_, label, value) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      Promise.resolve(
+        dayCard(url) ??
+          new Response(
+            JSON.stringify(
+              url.startsWith('/api/body?')
+                ? { records: [] }
+                : url.startsWith('/api/body/')
+                  ? { record: null }
+                  : { today: '2026-03-15' },
+            ),
+          ),
+      ),
+    ),
+  );
+  open('/daily/2026-03-15');
+  fireEvent.change(await screen.findByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole('link', { name: 'Next day' }));
+  await screen.findByRole('dialog', question);
+  expect(screen.getByLabelText(label)).toHaveValue(value);
+  expect(dayShown()).toBe('/daily/2026-03-15');
+});
+
 test('a chip outside the range stays disabled at the end of the range', async () => {
   health({ today: '2000-01-01' });
   open('/daily/2000-01-01');

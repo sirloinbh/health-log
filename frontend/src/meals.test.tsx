@@ -6,6 +6,7 @@ import { MealCard } from './meals';
 import { at } from './test/at';
 import { findLive, queryLive } from './test/live';
 import { renderWithQuery } from './test/query';
+import { UnsavedFormsContext } from './unsaved-forms';
 
 const date = '2026-03-15';
 const noTotal = { value: null, missing: 0 };
@@ -388,6 +389,26 @@ test('numbers typed by hand are sent per serving and replace the estimate', asyn
   await waitFor(() => expect(success).toHaveBeenCalledWith('Numbers saved'));
   expect(screen.queryByRole('form', { name: 'Numbers for Ramen' })).not.toBeInTheDocument();
   success.mockRestore();
+});
+
+test('changed item numbers count as unsaved input until they are put back (#534)', async () => {
+  serve({ day: [{ body: estimated() }] });
+  const settled = vi.fn();
+  const report = vi.fn(() => settled);
+  renderWithQuery(
+    <UnsavedFormsContext value={report}>
+      <MealCard date={date} />
+    </UnsavedFormsContext>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit numbers of Ramen' }));
+  const calories = screen.getByLabelText<HTMLInputElement>('Calories (kcal)');
+  const first = calories.value;
+  expect(report).not.toHaveBeenCalled();
+  fireEvent.change(calories, { target: { value: '800' } });
+  expect(report).toHaveBeenCalledTimes(1);
+  expect(settled).not.toHaveBeenCalled();
+  fireEvent.change(calories, { target: { value: first } });
+  expect(settled).toHaveBeenCalledTimes(1);
 });
 
 test('a number that cannot be read is explained and nothing is sent', async () => {

@@ -42,6 +42,7 @@ import { RequestError } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
 import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
+import { formChanged, useReportUnsaved } from './unsaved-forms';
 
 const pathOf = (date: string) => `/api/checks/${date}`;
 const keyOf = (date: string) => apiKey(pathOf(date));
@@ -78,7 +79,7 @@ function CheckForm({
   onSaved: (day: CheckDay) => void;
   onCancel?: (() => void) | undefined;
 }) {
-  const [form, setForm] = useState<Form>(() => ({
+  const [initial] = useState<Form>(() => ({
     dietLevel: record?.dietLevel ?? null,
     waterLevel: record?.waterLevel ?? null,
     smoked: record?.smoked ?? null,
@@ -90,12 +91,14 @@ function CheckForm({
     stress: record?.stress ?? null,
     memo: record?.memo ?? '',
   }));
+  const [form, setForm] = useState(initial);
   const client = useQueryClient();
   // The answer is the whole day with its new rates; it goes into the cache even after the card is gone.
   const save = useApiWrite<CheckDay>(keyOf(date), {
     onSuccess: (saved) => putAnswer(client, keyOf(date), saved),
   });
   const saving = save.isPending;
+  useReportUnsaved(!saving && formChanged(form, initial));
   const { notice, error, clear } = useNotice();
   const mounted = useRef(true);
 

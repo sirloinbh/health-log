@@ -16,6 +16,7 @@ import { plural } from './lib/format';
 import { DeleteIcon, EditIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { hasTwoDecimalsAtMost, parseAmount, unreadableAmount } from './number-input';
+import { useReportUnsaved } from './unsaved-forms';
 
 const nutrients = [
   { key: 'calories', label: 'Calories', unit: 'kcal' },
@@ -153,6 +154,7 @@ function EditNumbers({
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  useReportUnsaved(!saving && nutrients.some(({ key }) => values[key] !== wholeItem(entry, key)));
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

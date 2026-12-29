@@ -95,6 +95,36 @@ export const entryEditInput = z
 
 type Nutrient = (typeof nutrients)[number];
 
+const perNutrient = <T extends z.ZodType>(value: T) =>
+  z.object(Object.fromEntries(nutrients.map((key) => [key, value])) as Record<Nutrient, T>);
+const junkPeriod = z.object({
+  from: z.string(),
+  to: z.string(),
+  times: z.number().int(),
+  days: z.number().int(),
+  calories: z.object({ value: z.number().nullable(), missing: z.number().int() }),
+});
+
+/** What the meal routes answer with: the whole day, with each number for the servings eaten. */
+export const mealDay = z.object({
+  entries: z.array(
+    z.object({
+      id: z.number().int(),
+      foodId: z.number().int().nullable(),
+      name: z.string(),
+      brand: z.string().nullable(),
+      servings: z.number(),
+      servingSize: z.number().nullable(),
+      servingUnit: z.string().nullable(),
+      isJunk: z.boolean(),
+      estimate: z.enum(['pending', 'estimated', 'failed', 'manual']).nullable(),
+      ...perNutrient(z.number().nullable()).shape,
+    }),
+  ),
+  totals: perNutrient(z.object({ value: z.number().nullable(), missing: z.number().int() })),
+  junk: z.object({ week: junkPeriod, month: junkPeriod }),
+});
+
 // Each row is one entry under its API names, plus the day's totals in the window columns.
 // NUMERIC and int8 columns both come back as numbers (the pool's type parsers, app.ts).
 type DayRow = {

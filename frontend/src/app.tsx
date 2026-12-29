@@ -15,6 +15,7 @@ import { labsPagePath } from './lab-text';
 import { requestJson } from './lib/api';
 import { DashboardIcon, DayLogIcon, SettingsIcon } from './lib/icons';
 import { apiKey, createQueryClient } from './lib/query';
+import { PageBoundary } from './load-boundary';
 import { medicationsPagePath } from './med-text';
 import {
   BackupCard,
@@ -153,6 +154,24 @@ export function App({ queryClient: given }: { queryClient?: QueryClient } = {}) 
   );
 }
 
+/** The page area: a page that is loading or failed takes its place there, not the whole app's (#533). */
+function PageArea({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return (
+    <PageBoundary path={pathname}>
+      <Suspense
+        fallback={
+          <div role="status" aria-label="Loading the page">
+            <Skeleton className="h-40 w-full" />
+          </div>
+        }
+      >
+        {children}
+      </Suspense>
+    </PageBoundary>
+  );
+}
+
 function Routed() {
   const health = useServerHealth();
   // Fetch the other pages' chunks once the first screen has settled (#425).
@@ -174,13 +193,7 @@ function Routed() {
             actions={<AccountActions />}
             searchContent={searchContent}
           >
-            <Suspense
-              fallback={
-                <div role="status" aria-label="Loading the page">
-                  <Skeleton className="h-40 w-full" />
-                </div>
-              }
-            >
+            <PageArea>
               <Routes>
                 <Route
                   path={pages.quick}
@@ -220,7 +233,7 @@ function Routed() {
                 />
                 <Route path="*" element={<Navigate to={pages.start} replace />} />
               </Routes>
-            </Suspense>
+            </PageArea>
           </AppShell>
           <Toaster />
         </FirstRunGuide>

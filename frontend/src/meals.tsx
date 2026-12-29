@@ -1,22 +1,25 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 
+import { RetryButton } from './components/load-state/load-state';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Notice } from './components/ui/notice';
 import { SkeletonText } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { RequestError } from './lib/api';
+import { lazyPage } from './lib/lazy-page';
 import { useApiQuery } from './lib/query';
 import { useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue } from './lib/use-notice';
+import { LoadBoundary } from './load-boundary';
 import { EntryRow, JunkSummary, MealDay, NutrientKey, Totals } from './meal-parts';
 import { keyOf, pathOf } from './meal-paths';
 import { useAddItem } from './use-add-item';
 import { againItem } from './use-food-suggestions';
 import { useMealAdd } from './use-meal-add';
 
-const AddFoodPanel = lazy(() =>
-  import('./add-food-panel').then((module) => ({ default: module.AddFoodPanel })),
+const AddFoodPanel = lazyPage(() =>
+  import('./add-food-panel').then((module) => module.AddFoodPanel),
 );
 
 /**
@@ -37,9 +40,23 @@ function AddItem({
   return (
     <div className="flex flex-col gap-3">
       {/* The panel (sheet, drawer, stepper) loads as its own chunk, so the entry chunk stays small. */}
-      <Suspense fallback={null}>
-        <AddFoodPanel form={form} adding={adding} open={open} onOpenChange={setOpen} />
-      </Suspense>
+      <LoadBoundary
+        fallback={(retry) => (
+          <>
+            <Notice
+              notice={{
+                kind: 'error',
+                text: 'Could not load the form for adding food. Try again, or reload the page.',
+              }}
+            />
+            <RetryButton className="self-start" onRetry={retry} />
+          </>
+        )}
+      >
+        <Suspense fallback={null}>
+          <AddFoodPanel form={form} adding={adding} open={open} onOpenChange={setOpen} />
+        </Suspense>
+      </LoadBoundary>
       {recent.data?.items.length ? (
         <ul aria-label="Recent items" className="flex flex-wrap gap-2">
           {recent.data.items.map((item) => (

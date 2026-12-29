@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 
 import { BodyCard } from './body';
@@ -7,6 +7,8 @@ import { Reveal } from './components/motion/reveal';
 import { addDays } from './components/period-nav/periods';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
+import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
+import { useUnsavedChanges } from './components/unsaved-changes/use-unsaved-changes';
 import { cardIds } from './daily-card-ids';
 import { dailyRangeText, formatDate, inDailyRange, isValidDate } from './daily-date';
 import { DailyNav } from './daily-nav';
@@ -18,6 +20,7 @@ import { IntakeCard } from './intake';
 import { MealCard } from './meals';
 import { RemindersCard } from './reminders';
 import { SymptomsCard } from './symptoms';
+import { UnsavedFormsContext, useUnsavedForms } from './unsaved-forms';
 import { VisitsCard } from './visit-card';
 import { WorkoutsCard } from './workouts';
 
@@ -72,7 +75,19 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
   if (shown.date !== date) {
     setShown({ date, motion: date > shown.date ? 'slide-end' : 'slide-start' });
   }
+  // Every card starts again on another day, so its unsaved input would be lost (#534).
+  const { unsaved, report } = useUnsavedForms();
+  const { guard, dialogProps } = useUnsavedChanges({ dirty: unsaved });
+  const page = useRef<HTMLElement>(null);
+  const keepEditing = () => {
+    // A day picked in the calendar is gone with it, so focus goes back to the page instead.
+    if (!dialogProps.returnFocusRef.current?.isConnected)
+      dialogProps.returnFocusRef.current = page.current;
+    dialogProps.onKeepEditing();
+  };
   const swipe = useDaySwipe((step) => {
+    // Not asked about: a sideways move of the thumb while answering is rarely meant as a swipe.
+    if (unsaved) return;
     const to = addDays(date, step);
     if (inDailyRange(to)) void navigate(`${basePath}/${to}`);
   });
@@ -96,12 +111,18 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
 
   const today = health.state === 'ok' ? health.today : null;
   return (
-    <section aria-labelledby="page-title" className="flex flex-col gap-6">
+    <section
+      ref={page}
+      tabIndex={-1}
+      aria-labelledby="page-title"
+      className="flex flex-col gap-6 outline-none"
+    >
       <DailyHeader description={formatDate(date)} />
       {health.state === 'error' ? (
         <Notice notice={{ kind: 'error', text: health.message }} />
       ) : null}
-      <DailyNav date={date} today={today} basePath={basePath} />
+      <DailyNav date={date} today={today} basePath={basePath} unsaved={unsaved} guard={guard} />
+      <UnsavedChangesDialog {...dialogProps} onKeepEditing={keepEditing} />
       <DaySummaryBlock key={`summary-${date}`} date={date} />
       {/* An explicit column: an implicit one grows with its content, past the edge of a phone. */}
       <Reveal
@@ -110,22 +131,24 @@ export function DailyPage({ basePath, health }: { basePath: string; health: Heal
         {...swipe}
         className="grid grid-cols-1 gap-4 md:grid-cols-2"
       >
-        {/* Coming days are counted from the real today, so only today's page shows them (#48). */}
-        {lastToday === date ? <RemindersCard key={`reminders-${date}`} /> : null}
-        <CardAnchor id={cardIds.meals}>
-          <MealCard key={`meal-${date}`} date={date} />
-        </CardAnchor>
-        <CardAnchor id={cardIds.body}>
-          <BodyCard key={`body-${date}`} date={date} />
-        </CardAnchor>
-        <IntakeCard key={`intake-${date}`} date={date} />
-        <CardAnchor id={cardIds.check}>
-          <ChecksCard key={`checks-${date}`} date={date} />
-        </CardAnchor>
-        <GoalsCard key={`goals-${date}`} date={date} />
-        <SymptomsCard key={`symptoms-${date}`} date={date} />
-        <VisitsCard key={`visits-${date}`} date={date} />
-        <WorkoutsCard key={`workouts-${date}`} date={date} />
+        <UnsavedFormsContext value={report}>
+          {/* Coming days are counted from the real today, so only today's page shows them (#48). */}
+          {lastToday === date ? <RemindersCard key={`reminders-${date}`} /> : null}
+          <CardAnchor id={cardIds.meals}>
+            <MealCard key={`meal-${date}`} date={date} />
+          </CardAnchor>
+          <CardAnchor id={cardIds.body}>
+            <BodyCard key={`body-${date}`} date={date} />
+          </CardAnchor>
+          <IntakeCard key={`intake-${date}`} date={date} />
+          <CardAnchor id={cardIds.check}>
+            <ChecksCard key={`checks-${date}`} date={date} />
+          </CardAnchor>
+          <GoalsCard key={`goals-${date}`} date={date} />
+          <SymptomsCard key={`symptoms-${date}`} date={date} />
+          <VisitsCard key={`visits-${date}`} date={date} />
+          <WorkoutsCard key={`workouts-${date}`} date={date} />
+        </UnsavedFormsContext>
       </Reveal>
     </section>
   );

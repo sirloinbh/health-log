@@ -34,6 +34,7 @@ import { apiKey, useApiQuery } from './lib/query';
 import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { hasTwoDecimalsAtMost, parseAmount, unreadableAmount } from './number-input';
+import { formChanged, useReportUnsaved } from './unsaved-forms';
 
 const pathOf = (date: string) => `/api/body/${date}`;
 const keyOf = (date: string) => apiKey(pathOf(date));
@@ -155,9 +156,11 @@ function BodyForm({
   onSaved: (record: BodyRecord) => void;
   onCancel?: (() => void) | undefined;
 }) {
-  const [form, setForm] = useState(() => formOf(record));
+  const [initial] = useState(() => formOf(record));
+  const [form, setForm] = useState(initial);
   const save = useBodyWrite(date, (data) => data as BodyRecord);
   const saving = save.isPending;
+  useReportUnsaved(!saving && formChanged(form, initial));
   const { notice, error, clear } = useNotice();
   const mounted = useRef(true);
 

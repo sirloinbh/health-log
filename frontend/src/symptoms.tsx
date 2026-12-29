@@ -22,6 +22,7 @@ import {
   type SymptomNote,
   symptomsPath,
 } from './symptom-text';
+import { useReportUnsaved } from './unsaved-forms';
 
 /** One note with its edit form. A failed save keeps the form and the focus, and says why next to the field. */
 function NoteRow({
@@ -38,6 +39,7 @@ function NoteRow({
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(note.note);
   const [error, setError] = useState<string | null>(null);
+  useReportUnsaved(editing && !busy && text.trim() !== note.note);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -132,6 +134,7 @@ export function SymptomsCard({ date }: { date: string }) {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  useReportUnsaved(!busy && typed.trim() !== '');
 
   useEffect(() => {
     live.current = true;

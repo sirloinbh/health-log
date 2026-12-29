@@ -42,7 +42,6 @@ test('a NUL character anywhere in a body or query is refused before the database
     for (const [method, path, body] of [
       ['PUT', '/api/body/2026-03-15', { weightKg: 70, memo: 'a\u0000b' }],
       ['PUT', '/api/checks/2026-03-15', { memo: 'a\u0000b' }],
-      ['POST', '/api/foods', { name: '김\u0000밥', servingSize: 1, servingUnit: 'g' }],
       ['POST', '/api/combos', { name: '아침\u0000', items: [{ foodId: 1, servings: 1 }] }],
       ['POST', '/api/meals/2026-03-15', { name: '\u0000', calories: 1, servings: 1 }],
       ['PUT', '/api/checks/2026-03-15', { cigarettes: 1, drinks: [{ kind: '\u0000' }] }],
@@ -122,23 +121,8 @@ test('a deeply nested or very long body is checked without failing, and a NUL in
 
 test('food and meal text past its limit by one emoji is refused, counted in characters', async () => {
   const { pool, queries } = recording();
-  const food = { name: '김밥', servingSize: 1, servingUnit: 'g' };
   await withApi(pool, async (call) => {
     for (const [method, path, body, message] of [
-      [
-        'POST',
-        '/api/foods',
-        { ...food, name: '🍙'.repeat(101) },
-        'food name must be 100 characters or fewer',
-      ],
-      ['POST', '/api/foods', { ...food, brand: '🍙'.repeat(51) }, '50 characters or fewer'],
-      ['POST', '/api/foods', { ...food, category: '🍙'.repeat(31) }, '30 characters or fewer'],
-      [
-        'POST',
-        '/api/foods',
-        { ...food, servingUnit: '🍙'.repeat(11) },
-        'unit must be 10 characters or fewer',
-      ],
       [
         'POST',
         '/api/meals/2026-03-15',
@@ -176,16 +160,6 @@ test('food and meal text filled to its limit with emoji passes the checks and is
     );
 
   await withApi(pool, async (call) => {
-    await call('/api/foods', {
-      method: 'POST',
-      body: {
-        name,
-        brand: '🍙'.repeat(50),
-        category: '🍙'.repeat(30),
-        servingSize: 1,
-        servingUnit: '🍙'.repeat(10),
-      },
-    });
     await call('/api/meals/2026-03-15', {
       method: 'POST',
       body: { name, calories: 1, servings: 1 },
@@ -193,6 +167,5 @@ test('food and meal text filled to its limit with emoji passes the checks and is
     const search = await call(`/api/foods?q=${encodeURIComponent('🍙'.repeat(100))}`);
     assert.ok(search.status !== 400, JSON.stringify(search.data));
   });
-  assert.ok(wrote('foods'), 'the food was written');
   assert.ok(wrote('meal_entries'), 'the meal entry was written');
 });

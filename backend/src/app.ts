@@ -86,7 +86,7 @@ export function createApp(
     await pool.query('SELECT 1');
     res.json({ ok: true, service: 'health-log', today: today(), commit: appCommit() });
   });
-  app.use('/api/foods', foodsRouter(pool, today));
+  app.use('/api/foods', foodsRouter(pool));
   app.use('/api/meals', mealsRouter(pool, options.estimator));
   app.use('/api/body', bodyRouter(pool));
   app.use('/api/intake', intakeRouter(pool, today));

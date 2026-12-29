@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 
 import { Pool } from 'pg';
 
-import { testDatabaseSkip, withApi } from './helpers.js';
+import { insertFood, testDatabaseSkip, withApi } from './helpers.js';
 
 const url = process.env['TEST_DATABASE_URL'];
 const skip = testDatabaseSkip(url);
@@ -47,27 +47,13 @@ after(async () => {
   await pool.end();
 });
 
-const food = (name: string, isJunk: boolean | undefined, calories: number | null = 500) => ({
-  name: `${prefix}${name}`,
-  servingSize: 1,
-  servingUnit: '개',
-  calories,
-  ...(isJunk === undefined ? {} : { isJunk }),
+const addFood = async (name: string, isJunk?: boolean, calories: number | null = 500) => ({
+  id: await insertFood(pool, {
+    name: `${prefix}${name}`,
+    calories,
+    ...(isJunk === undefined ? {} : { isJunk }),
+  }),
 });
-
-const addFood = async (
-  call: Call,
-  name: string,
-  isJunk: boolean | undefined,
-  calories?: number | null,
-) => {
-  const { status, data } = await call('/api/foods', {
-    method: 'POST',
-    body: food(name, isJunk, calories),
-  });
-  assert.equal(status, 201);
-  return data as unknown as { id: number; isJunk: boolean };
-};
 
 const record = async (call: Call, date: string, body: object) => {
   const { status, data } = await call(`/api/meals/${date}`, { method: 'POST', body });
@@ -85,10 +71,8 @@ test(
   { skip },
   async () => {
     await withApi(pool, async (call) => {
-      const burger = await addFood(call, 'burger', true);
-      const salad = await addFood(call, 'salad', undefined, 150);
-      assert.equal(burger.isJunk, true);
-      assert.equal(salad.isJunk, false, 'a food left unmarked is not junk food');
+      const burger = await addFood('burger', true);
+      const salad = await addFood('salad', undefined, 150);
 
       const before = await read(call, '1983-01-10');
       assert.deepEqual(counts(before.junk.week), { times: 0, days: 0, calories: null });
@@ -136,27 +120,14 @@ test(
   { skip },
   async () => {
     await withApi(pool, async (call) => {
-      const pizza = await addFood(call, 'pizza', true);
-      const ramen = await addFood(call, 'ramen', false);
+      const pizza = await addFood('pizza', true);
+      const ramen = await addFood('ramen', false);
       await record(call, '1983-04-11', { servings: 1, foodId: pizza.id });
       await record(call, '1983-04-11', { servings: 1, foodId: ramen.id });
 
-      const unmark = await call(`/api/foods/${pizza.id}`, {
-        method: 'PUT',
-        body: food('pizza', false),
-      });
-      assert.equal(unmark.data['isJunk'], false);
-      const mark = await call(`/api/foods/${ramen.id}`, {
-        method: 'PUT',
-        body: food('ramen', true),
-      });
-      assert.equal(mark.data['isJunk'], true);
-      // An edit that leaves the mark out keeps it.
-      const kept = await call(`/api/foods/${ramen.id}`, {
-        method: 'PUT',
-        body: food('ramen', undefined),
-      });
-      assert.equal(kept.data['isJunk'], true);
+      await pool.query('UPDATE foods SET is_junk = NOT is_junk WHERE id = ANY($1)', [
+        [pizza.id, ramen.id],
+      ]);
 
       const past = await read(call, '1983-04-11');
       assert.deepEqual(
@@ -182,7 +153,7 @@ test(
 
 test('weeks run Monday to Sunday and months stop at their last day', { skip }, async () => {
   await withApi(pool, async (call) => {
-    const fries = await addFood(call, 'fries', true, 300);
+    const fries = await addFood('fries', true, 300);
     // Sunday of one week, then Monday and Tuesday of the next; Tuesday is the first of March.
     for (const date of ['1983-02-27', '1983-02-28', '1983-03-01'])
       await record(call, date, { servings: 1, foodId: fries.id });
@@ -213,8 +184,8 @@ test(
   { skip },
   async () => {
     await withApi(pool, async (call) => {
-      const mystery = await addFood(call, 'mystery', true, null);
-      const donut = await addFood(call, 'donut', true, 250);
+      const mystery = await addFood('mystery', true, null);
+      const donut = await addFood('donut', true, 250);
       const only = await record(call, '1983-06-13', {
         servings: 1,
         foodId: mystery.id,
@@ -257,7 +228,7 @@ test('an item added again by name keeps the mark it had last (#535)', { skip }, 
 
 test('deleting an entry removes it from the counts', { skip }, async () => {
   await withApi(pool, async (call) => {
-    const kebab = await addFood(call, 'kebab', true, 400);
+    const kebab = await addFood('kebab', true, 400);
     const day = await record(call, '1983-07-11', { servings: 1, foodId: kebab.id });
     assert.equal(day.junk.week.times, 1);
     const { rows } = await pool.query<{ id: string }>(

@@ -35,9 +35,9 @@ test('writes count toward the limit too', async () => {
   await withApi(
     pool,
     async (call) => {
-      const body = { name: 'x', servingSize: 1, servingUnit: 'g' };
-      await call('/api/foods/abc', { method: 'PUT', body });
-      assert.equal((await call('/api/foods', { method: 'POST', body })).status, 429);
+      await call('/api/meals/2026-01-01/entries/abc', { method: 'DELETE' });
+      const body = { name: 'x', servings: 1 };
+      assert.equal((await call('/api/meals/2026-01-01', { method: 'POST', body })).status, 429);
     },
     { requestsPerMinute: 1 },
   );

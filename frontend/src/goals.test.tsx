@@ -284,7 +284,7 @@ test('only saves that can change this day read again', async () => {
   await save('/api/meals/2026-11-05');
   await save('/api/checks/2026-11-09');
   await save('/api/checks/2026-11-01');
-  await save('/api/foods/12');
+  await save('/api/visits/12');
   // Any day of this week's alcohol checks count toward sober days; so do this day's checks and the goals.
   // Each read is waited for before the next save, so a read that nothing should start shows up out
   // of place in the log. The last save checks that no earlier one reads again later.

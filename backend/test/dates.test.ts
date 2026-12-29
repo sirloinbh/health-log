@@ -50,18 +50,6 @@ test('the other places that take a date use the same ends', async () => {
     for (const [method, path, body, message] of [
       ['GET', '/api/body?from=1899-12-31&to=1900-01-02', undefined, 'The date is not valid'],
       ['GET', '/api/body?from=2999-12-30&to=3000-01-01', undefined, 'The date is not valid'],
-      [
-        'POST',
-        '/api/foods',
-        {
-          name: '김밥',
-          servingSize: 1,
-          servingUnit: 'g',
-          sourceType: 'label',
-          checkedOn: '9999-12-31',
-        },
-        'The verified date is not valid',
-      ],
     ] as const) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, path);

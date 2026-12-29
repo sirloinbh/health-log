@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useEffect, useRef, useState } from 'react';
 
 import { RetryButton } from './components/load-state/load-state';
@@ -9,7 +10,7 @@ import { toast } from './components/ui/sonner';
 import { RequestError } from './lib/api';
 import { lazyPage } from './lib/lazy-page';
 import { useApiQuery } from './lib/query';
-import { useReadAfterWrites } from './lib/query-writes';
+import { refreshAfter, useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue } from './lib/use-notice';
 import { LoadBoundary } from './load-boundary';
 import { EntryRow, JunkSummary, MealDay, NutrientKey, Totals } from './meal-parts';
@@ -103,6 +104,21 @@ export function MealCard({ date }: { date: string }) {
     const timer = setInterval(() => void query.refetch({ cancelRefetch: false }), 2500);
     return () => clearInterval(timer);
   }, [waiting, query]);
+
+  // The add was judged while the numbers were unknown, so their arrival counts as a change of the day (#541).
+  const client = useQueryClient();
+  const entries = day?.entries;
+  const pending = useRef<number[]>([]);
+  useEffect(() => {
+    if (!entries) return;
+    const arrived = entries.some(
+      (entry) => entry.estimate !== 'pending' && pending.current.includes(entry.id),
+    );
+    pending.current = entries
+      .filter((entry) => entry.estimate === 'pending')
+      .map((entry) => entry.id);
+    if (arrived) refreshAfter(client, pathOf(date));
+  }, [entries, client, date]);
 
   // The delete button is gone by now, and a closing dialog restores focus on a timer first.
   useEffect(() => {

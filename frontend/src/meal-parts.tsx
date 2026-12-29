@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { calorieText, kcalText } from './calorie-text';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
@@ -12,6 +10,7 @@ import { type JunkPeriod, junkText } from './junk-text';
 import { plural } from './lib/format';
 import { DeleteIcon, EditIcon } from './lib/icons';
 import { type Entry, type EntryEdit, type NutrientKey, nutrients } from './meal-entry';
+import { useInlineEdit } from './use-inline-edit';
 
 export type MealDay = {
   entries: Entry[];
@@ -118,7 +117,8 @@ export function EntryRow({
   onDelete: () => Promise<unknown>;
   onSave: (body: EntryEdit) => Promise<void>;
 }) {
-  const [editing, setEditing] = useState(false);
+  const locked = disabled || entry.estimate === 'pending';
+  const { editing, editButton, toggle, close } = useInlineEdit(locked);
   const serving =
     entry.servingSize === null ? null : ` · Serving ${entry.servingSize}${entry.servingUnit ?? ''}`;
   const others = nutrientLine(entry);
@@ -137,12 +137,13 @@ export function EntryRow({
       </div>
       <div className="flex items-center">
         <Button
+          ref={editButton}
           variant="ghost"
           size="icon"
-          disabled={disabled || entry.estimate === 'pending'}
+          disabled={locked}
           aria-label={`Edit ${fullName(entry)}`}
           aria-expanded={editing}
-          onClick={() => setEditing((open) => !open)}
+          onClick={toggle}
         >
           <EditIcon aria-hidden />
         </Button>
@@ -164,9 +165,7 @@ export function EntryRow({
           }
         />
       </div>
-      {editing ? (
-        <EditItem entry={entry} onSave={onSave} onClose={() => setEditing(false)} />
-      ) : null}
+      {editing ? <EditItem entry={entry} onSave={onSave} onClose={close} /> : null}
     </li>
   );
 }

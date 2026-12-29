@@ -96,3 +96,47 @@ test('a failed read says so instead of showing nothing', async () => {
   show(() => new Response(JSON.stringify({ error: 'Server error' }), { status: 500 }));
   expect(await screen.findByText(/Server error|went wrong|could not/i)).toBeInTheDocument();
 });
+
+test('a failed refresh keeps the checklist on screen', async () => {
+  let broken = false;
+  const { client, fetchMock } = show(() =>
+    broken
+      ? new Response(JSON.stringify({ error: 'Server error' }), { status: 500 })
+      : answer({ meals: true, body: false, check: false, sleep: false }, 0),
+  );
+  await screen.findByText('1 of 4 records for this day');
+  broken = true;
+  act(() => refreshAfter(client, '/api/meals/2026-03-15'));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  await waitFor(() =>
+    expect(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.status),
+    ).toEqual(['error']),
+  );
+  expect(screen.getByText('1 of 4 records for this day')).toBeInTheDocument();
+  expect(screen.queryByText('Server error')).not.toBeInTheDocument();
+});
+
+test('Try again reads the day after a failed first read', async () => {
+  let broken = true;
+  show(() =>
+    broken
+      ? new Response(JSON.stringify({ error: 'Server error' }), { status: 500 })
+      : answer({ meals: true, body: false, check: false, sleep: false }, 0),
+  );
+  const again = await screen.findByRole('button', { name: 'Try again' });
+  broken = false;
+  fireEvent.click(again);
+  expect(await screen.findByText('1 of 4 records for this day')).toBeInTheDocument();
+});
+
+test('loading is announced as a labelled status', async () => {
+  show(() => answer({ meals: false, body: false, check: false, sleep: false }, 0));
+  const name = 'Loading what this day has';
+  expect(screen.getByRole('status', { name })).toHaveAttribute('aria-busy', 'true');
+  await screen.findByText('0 of 4 records for this day');
+  expect(screen.queryByRole('status', { name })).not.toBeInTheDocument();
+});

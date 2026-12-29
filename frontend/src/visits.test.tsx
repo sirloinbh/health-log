@@ -187,36 +187,53 @@ test('searching sends the encoded words and says when nothing matches', async ()
   expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('/api/visits?q=100%25');
 });
 
-test('deleting hides the visit at once, offers Undo and deletes when the toast ends', async () => {
-  let deleted = false;
-  const fetchMock = serve((_url, init) => {
-    if (init?.method === 'DELETE') {
-      deleted = true;
-      return json(null, 204);
-    }
-    return json({ visits: deleted ? [] : [visit], more: false });
-  });
-  open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete 2026-03-10 가상피부과' }));
+/** The Delete button people see, in the row; the swipe one with the same name sits behind it (#548). */
+const visibleDelete = async (name: string) => {
+  const found = await screen.findAllByRole('button', { name: `Delete ${name}` });
+  return found.find((button) => button.closest('[data-slot="swipe-to-delete-row"]'))!;
+};
+const swipeDelete = async (name: string) => {
+  const found = await screen.findAllByRole('button', { name: `Delete ${name}` });
+  return found.find((button) => !button.closest('[data-slot="swipe-to-delete-row"]'))!;
+};
+const deletes = [
+  ['the button in the row', visibleDelete],
+  ['the button behind the row', swipeDelete],
+] as const;
 
-  expect(await screen.findByText('No clinic records')).toBeInTheDocument();
-  expect(writes(fetchMock)).toHaveLength(0);
-  const toastOptions = lastUndo();
-  expect(toastOptions.message).toBe('Visit deleted');
-  await waitFor(() =>
-    expect(screen.getByRole('heading', { level: 2, name: 'Visits' })).toHaveFocus(),
-  );
+test.each(deletes)(
+  '%s: deleting hides the visit at once, offers Undo and deletes when the toast ends',
+  async (_which, button) => {
+    let deleted = false;
+    const fetchMock = serve((_url, init) => {
+      if (init?.method === 'DELETE') {
+        deleted = true;
+        return json(null, 204);
+      }
+      return json({ visits: deleted ? [] : [visit], more: false });
+    });
+    open();
+    fireEvent.click(await button('2026-03-10 가상피부과'));
 
-  toastOptions.expire();
-  await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
-  expect(at(writes(fetchMock), 0)[0]).toBe('/api/visits/7');
-  expect(screen.getByText('No clinic records')).toBeInTheDocument();
-});
+    expect(await screen.findByText('No clinic records')).toBeInTheDocument();
+    expect(writes(fetchMock)).toHaveLength(0);
+    const toastOptions = lastUndo();
+    expect(toastOptions.message).toBe('Visit deleted');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 2, name: 'Visits' })).toHaveFocus(),
+    );
+
+    toastOptions.expire();
+    await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
+    expect(at(writes(fetchMock), 0)[0]).toBe('/api/visits/7');
+    expect(screen.getByText('No clinic records')).toBeInTheDocument();
+  },
+);
 
 test('Undo brings the visit back and sends no delete', async () => {
   const fetchMock = serve(() => json({ visits: [visit], more: false }));
   open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete 2026-03-10 가상피부과' }));
+  fireEvent.click(await visibleDelete('2026-03-10 가상피부과'));
   expect(await screen.findByText('No clinic records')).toBeInTheDocument();
 
   lastUndo().undo();
@@ -232,7 +249,7 @@ test('a failed delete after the undo window puts the visit back with the reason'
   );
   const error = vi.spyOn(toast, 'error');
   open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete 2026-03-10 가상피부과' }));
+  fireEvent.click(await visibleDelete('2026-03-10 가상피부과'));
   expect(await screen.findByText('No clinic records')).toBeInTheDocument();
 
   lastUndo().expire();
@@ -330,7 +347,7 @@ test('deleting a visit on the second page reads both pages again', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Show more results' }));
   expect(await screen.findByText('Showing 40 visits. There are more.')).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Delete 2026-03-10 가상의원 30' }));
+  fireEvent.click(await visibleDelete('2026-03-10 가상의원 30'));
   lastUndo().expire();
 
   // 40 left, all read again: page one alone would say "Showing 20 visits".

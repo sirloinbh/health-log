@@ -1,140 +1,58 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { WelcomeScreen } from './components/onboarding/welcome-screen';
-import { Button } from './components/ui/button';
-import { Input } from './components/ui/input';
-import { Label } from './components/ui/label';
-import { NativeSelect } from './components/ui/native-select';
-import {
-  getSettings,
-  saveSettings,
-  suggestSettings,
-  type UserSettings,
-  type WeightUnit,
-} from './lib/user-settings';
+import { getSettings, saveSettings, type UserSettings } from './lib/user-settings';
 
-// The first-run guide (#499, project-standards#1327): until a person has saved their settings, show what the app does,
-// then the settings form with the browser's time zone filled in. The server says `saved: false` for a user who has
-// chosen nothing. "Skip for now" is remembered in this browser only, so the person is not asked on every visit; the
-// owner's defaults stay in force. A failed load never blocks the app: the guide only shows on a clear `saved: false`.
-export const SKIPPED_KEY = 'health-log:first-run-skipped';
+// The first-run guide (#499, project-standards#1327): show what the app does until a person has seen it. It asks for no
+// settings, because no screen uses the time zone, the weight unit or the currency yet (#549). The server says
+// `saved: false` for a user it has no settings of. "Get started" saves the values it answered, its defaults, so the
+// guide stays away in other browsers too; this browser remembers it even if that save fails. A failed load never
+// blocks the app: the guide only shows on a clear `saved: false`.
+export const SEEN_KEY = 'health-log:first-run-skipped';
 
-type Step = 'checking' | 'welcome' | 'form' | 'done';
-
-function skipped(): boolean {
+function seen(): boolean {
   try {
-    return localStorage.getItem(SKIPPED_KEY) === '1';
+    return localStorage.getItem(SEEN_KEY) === '1';
   } catch {
     return false;
   }
 }
 
 export function FirstRunGuide({ children }: { children: ReactNode }) {
-  const [step, setStep] = useState<Step>('checking');
+  // The defaults of a user who has not seen the guide yet. While the first answer is on its way the app shows as usual:
+  // most people have seen it, so they never see a blank screen.
+  const [defaults, setDefaults] = useState<UserSettings | null>(null);
   useEffect(() => {
     let live = true;
     getSettings()
-      .then(({ saved }) => {
-        if (live) setStep(saved || skipped() ? 'done' : 'welcome');
+      .then(({ settings, saved }) => {
+        if (live && !saved && !seen()) setDefaults(settings);
       })
-      .catch(() => {
-        if (live) setStep('done');
-      });
+      .catch(() => undefined);
     return () => {
       live = false;
     };
   }, []);
 
-  // While the first answer is on its way the app shows as usual: most people have saved their settings, so they
-  // never see a blank screen, and a new person sees the guide as soon as the server says `saved: false`.
-  if (step === 'done' || step === 'checking') return children;
-  if (step === 'welcome') {
-    return (
-      <WelcomeScreen
-        title="Welcome to Diet, Sleep and Health Log"
-        description="Record your meals, sleep, body and clinic visits in one place, and see how your habits add up."
-        highlights={[
-          'Log meals, water, sleep and symptoms for each day',
-          'Keep clinic visits, medicines and lab results together',
-          'Follow your goals on the dashboard and the Level page',
-        ]}
-        onStart={() => setStep('form')}
-        onSkip={() => {
-          try {
-            localStorage.setItem(SKIPPED_KEY, '1');
-          } catch {
-            // The guide may show again next visit.
-          }
-          setStep('done');
-        }}
-      />
-    );
-  }
-  return <SettingsForm onSaved={() => setStep('done')} />;
-}
-
-function SettingsForm({ onSaved }: { onSaved: () => void }) {
-  const [values, setValues] = useState<UserSettings>(() => suggestSettings());
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await saveSettings({ ...values, currency: values.currency.trim().toUpperCase() });
-      onSaved();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'The settings could not be saved.');
-      setBusy(false);
-    }
-  }
-
+  if (!defaults) return children;
   return (
-    <form
-      onSubmit={(event) => void submit(event)}
-      className="mx-auto flex max-w-md flex-col gap-4 py-8"
-    >
-      <h1 className="text-title font-semibold">Your settings</h1>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="settings-time-zone">Time zone</Label>
-        <Input
-          id="settings-time-zone"
-          value={values.timeZone}
-          onChange={(event) => setValues({ ...values, timeZone: event.target.value })}
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="settings-weight-unit">Weight unit</Label>
-        <NativeSelect
-          id="settings-weight-unit"
-          value={values.weightUnit}
-          onChange={(event) =>
-            setValues({ ...values, weightUnit: event.target.value as WeightUnit })
-          }
-        >
-          <option value="kg">kg</option>
-          <option value="lb">lb</option>
-        </NativeSelect>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="settings-currency">Currency</Label>
-        <Input
-          id="settings-currency"
-          value={values.currency}
-          maxLength={3}
-          onChange={(event) => setValues({ ...values, currency: event.target.value })}
-        />
-      </div>
-      {error ? (
-        <p role="alert" className="text-body-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-      <Button type="submit" disabled={busy}>
-        Save and continue
-      </Button>
-    </form>
+    <WelcomeScreen
+      title="Welcome to Diet, Sleep and Health Log"
+      description="Record your meals, sleep, body and clinic visits in one place, and see how your habits add up."
+      highlights={[
+        'Log meals, water, sleep and symptoms for each day',
+        'Keep clinic visits, medicines and lab results together',
+        'Follow your goals on the dashboard and the Level page',
+      ]}
+      onStart={() => {
+        try {
+          localStorage.setItem(SEEN_KEY, '1');
+        } catch {
+          // The save below is enough.
+        }
+        void saveSettings(defaults).catch(() => undefined);
+        setDefaults(null);
+      }}
+    />
   );
 }

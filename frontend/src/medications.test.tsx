@@ -256,32 +256,49 @@ test('a visit’s link opens a medicine linked to it, starting on its day', asyn
   expect(window.location.search).toBe('?view=medications');
 });
 
-test('deleting hides the medicine, offers Undo, deletes when the toast ends and keeps focus', async () => {
-  let deleted = false;
-  const fetchMock = serve((_url, init) => {
-    if (init?.method === 'DELETE') {
-      deleted = true;
-      return json(null, 204);
-    }
-    return json(lists({ past: deleted ? [] : [finished] }));
-  });
-  open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete 가상캡슐' }));
+/** The Delete button people see, in the row; the swipe one with the same name sits behind it (#548). */
+const visibleDelete = async (name: string) => {
+  const found = await screen.findAllByRole('button', { name: `Delete ${name}` });
+  return found.find((button) => button.closest('[data-slot="swipe-to-delete-row"]'))!;
+};
+const swipeDelete = async (name: string) => {
+  const found = await screen.findAllByRole('button', { name: `Delete ${name}` });
+  return found.find((button) => !button.closest('[data-slot="swipe-to-delete-row"]'))!;
+};
+const deletes = [
+  ['the button in the row', visibleDelete],
+  ['the button behind the row', swipeDelete],
+] as const;
 
-  expect(await screen.findByText('No finished medication.')).toBeInTheDocument();
-  expect(writes(fetchMock)).toHaveLength(0);
-  await waitFor(() =>
-    expect(screen.getByRole('heading', { level: 2, name: 'Medications' })).toHaveFocus(),
-  );
-  lastUndo().expire();
-  await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
-  expect(at(writes(fetchMock), 0)[0]).toBe('/api/medications/4');
-});
+test.each(deletes)(
+  '%s: deleting hides the medicine, offers Undo, deletes when the toast ends and keeps focus',
+  async (_which, button) => {
+    let deleted = false;
+    const fetchMock = serve((_url, init) => {
+      if (init?.method === 'DELETE') {
+        deleted = true;
+        return json(null, 204);
+      }
+      return json(lists({ past: deleted ? [] : [finished] }));
+    });
+    open();
+    fireEvent.click(await button('가상캡슐'));
+
+    expect(await screen.findByText('No finished medication.')).toBeInTheDocument();
+    expect(writes(fetchMock)).toHaveLength(0);
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 2, name: 'Medications' })).toHaveFocus(),
+    );
+    lastUndo().expire();
+    await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
+    expect(at(writes(fetchMock), 0)[0]).toBe('/api/medications/4');
+  },
+);
 
 test('Undo brings the medicine back and sends no delete', async () => {
   const fetchMock = serve(() => json(lists({ past: [finished] })));
   open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete 가상캡슐' }));
+  fireEvent.click(await visibleDelete('가상캡슐'));
   expect(await screen.findByText('No finished medication.')).toBeInTheDocument();
 
   lastUndo().undo();

@@ -1,4 +1,5 @@
 import { Streak } from './components/achievement/streak';
+import { RetryButton } from './components/load-state/load-state';
 import { SetupChecklist, type SetupStep } from './components/onboarding/setup-checklist';
 import { SuccessCheckmark } from './components/success/success-checkmark';
 import { Notice } from './components/ui/notice';
@@ -56,11 +57,23 @@ export function DaySummaryBlock({ date }: { date: string }) {
   const reduced = useReducedMotion();
   const summary = useApiQuery<DaySummary>(apiKey(summaryPath, date), `${summaryPath}/${date}`);
 
-  if (summary.isError) {
-    return <Notice notice={{ kind: 'error', text: errorText(summary.error) }} />;
-  }
+  // A failed refresh keeps the checklist that is already on screen (#550).
   const data = summary.data;
-  if (!data) return <SkeletonText aria-label="Loading what this day has" />;
+  if (!data) {
+    return summary.isError ? (
+      <div className="flex flex-col items-start gap-3">
+        <Notice notice={{ kind: 'error', text: errorText(summary.error) }} />
+        <RetryButton
+          pending={summary.isFetching}
+          onRetry={() => void summary.refetch({ cancelRefetch: false })}
+        />
+      </div>
+    ) : (
+      <div role="status" aria-busy="true" aria-label="Loading what this day has">
+        <SkeletonText />
+      </div>
+    );
+  }
 
   const complete = data.done === data.total;
   return (

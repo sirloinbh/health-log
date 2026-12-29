@@ -19,6 +19,7 @@ const days = [
   '1993-01-05',
   '1993-01-06',
   '1993-01-07',
+  '1993-01-08',
 ];
 
 type Entry = Record<string, unknown> & { id: number; name: string; estimate: string | null };
@@ -230,6 +231,66 @@ test(
         assert.equal(day.entries[0]!['protein'], 10);
       },
       { estimator },
+    );
+  },
+);
+
+test(
+  'an estimate stays marked when its food is added by id or another nutrient is corrected (#536)',
+  { skip },
+  async () => {
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO foods (name, serving_size, serving_unit, calories, sodium, source_type)
+     VALUES ($1, 1, 'serving', 700, 1500, 'estimate'), ($2, 1, 'serving', 200, 10, 'manual') RETURNING id`,
+      [`${prefix}guess`, `${prefix}known`],
+    );
+    await withApi(pool, async (call) => {
+      const path = `/api/meals/${days[7]}`;
+      const entries = (answer: { data: unknown }) => (answer.data as Day).entries;
+      for (const { id: foodId } of rows)
+        await call(path, { method: 'POST', body: { servings: 1, foodId } });
+      const [guess, known] = entries(await call(path)) as [Entry, Entry];
+      assert.equal(guess.estimate, 'estimated');
+      assert.equal(known.estimate, null);
+
+      const patch = async (id: number, body: object) =>
+        entries(await call(`${path}/entries/${id}`, { method: 'PATCH', body })).find(
+          (entry) => entry.id === id,
+        )!;
+      const salted = await patch(guess.id, { sodium: 900 });
+      assert.equal(salted['sodium'], 900);
+      assert.equal(salted['calories'], 700);
+      assert.equal(salted.estimate, 'estimated');
+      assert.equal((await patch(known.id, { sodium: 20 })).estimate, 'manual');
+      assert.equal((await patch(guess.id, { calories: 650 })).estimate, 'manual');
+      // Once the calories are typed, a later correction does not bring the mark back.
+      assert.equal((await patch(guess.id, { sodium: 800 })).estimate, 'manual');
+    });
+  },
+);
+
+test(
+  'one nutrient typed while the estimate is on its way keeps the estimate out',
+  { skip },
+  async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await withApi(
+      pool,
+      async (call) => {
+        const added = await add(call, days[7]!, `${prefix}waiting`);
+        const { id } = (added.data as unknown as Day).entries.at(-1)!;
+        await call(`/api/meals/${days[7]}/entries/${id}`, {
+          method: 'PATCH',
+          body: { sodium: 100 },
+        });
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        const day = (await call(`/api/meals/${days[7]}`)).data as unknown as Day;
+        const item = day.entries.find((entry) => entry.id === id)!;
+        assert.deepEqual([item.estimate, item['sodium'], item['calories']], ['manual', 100, null]);
+      },
+      { estimator: () => gate.then(() => ramen) },
     );
   },
 );

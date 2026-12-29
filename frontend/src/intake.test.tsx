@@ -73,13 +73,113 @@ test('plus adds a drink, minus removes one, and the answer replaces the counts',
   expect(screen.getByRole('button', { name: 'Remove one coffee' })).toBeDisabled();
 });
 
-test('a failed tap shows the reason and keeps the counts', async () => {
-  const error = vi.spyOn(toast, 'error').mockImplementation(() => '');
-  server({ body: dayOf({ tea: 1 }) }, { status: 500, body: { error: 'Server broke' } });
+/** A server with a day of its own. Each write waits until the test calls `next` with its number. */
+const dayServer = (start: number, answer: (write: number) => 'ok' | 'lost' | 'refused') => {
+  const state = { coffee: start, writes: 0 };
+  const seen = new Set<string | null>();
+  const keys: (string | null)[] = [];
+  const open: (() => void)[] = [];
+  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET';
+    if (method === 'GET') return new Response(JSON.stringify(dayOf({ coffee: state.coffee })));
+    state.writes += 1;
+    const result = answer(state.writes);
+    await new Promise<void>((resolve) => open.push(resolve));
+    if (result !== 'refused') {
+      if (method === 'DELETE') state.coffee -= 1;
+      else {
+        const key = new Headers(init?.headers).get('Idempotency-Key');
+        keys.push(key);
+        if (!seen.has(key)) state.coffee += 1;
+        seen.add(key);
+      }
+    }
+    return result === 'ok'
+      ? new Response(JSON.stringify(dayOf({ coffee: state.coffee })), { status: 201 })
+      : new Response(JSON.stringify({ error: 'Bad gateway' }), { status: 502 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const next = async (write: number) => {
+    await waitFor(() => expect(state.writes).toBe(write));
+    open.shift()?.();
+  };
+  return { state, keys, next };
+};
+const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+test('two quick taps run one after another and end with the count the server holds', async () => {
+  const { state, keys, next } = dayServer(0, () => 'ok');
   renderWithQuery(<IntakeCard date={date} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Add one tea' }));
-  await waitFor(() => expect(error).toHaveBeenCalledWith('Server broke'));
-  expect(screen.getByText('Caffeine 40 mg')).toBeInTheDocument();
+  await screen.findByText('Caffeine 0 mg');
+  tap('Add one coffee');
+  tap('Add one coffee');
+  await waitFor(() => expect(state.writes).toBe(1));
+  // The second tap waits for the first answer, so no older answer can land after a newer one.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(state.writes).toBe(1);
+  await next(1);
+  await next(2);
+  expect(await screen.findByText('Caffeine 190 mg')).toBeInTheDocument();
+  expect(state.coffee).toBe(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).not.toBe(keys[0]);
+});
+
+test('a refused tap shows the reason and keeps the count', async () => {
+  const error = vi.spyOn(toast, 'error').mockImplementation(() => '');
+  const { next } = dayServer(1, () => 'refused');
+  renderWithQuery(<IntakeCard date={date} />);
+  await screen.findByText('Caffeine 95 mg');
+  tap('Add one coffee');
+  await next(1);
+  await waitFor(() => expect(error).toHaveBeenCalledWith('Bad gateway'));
+  expect(screen.getByText('Caffeine 95 mg')).toBeInTheDocument();
+});
+
+test('a tap whose answer was lost shows the stored drink, and the next tap adds another', async () => {
+  vi.spyOn(toast, 'error').mockImplementation(() => '');
+  const { state, next } = dayServer(0, (write) => (write === 1 ? 'lost' : 'ok'));
+  renderWithQuery(<IntakeCard date={date} />);
+  await screen.findByText('Caffeine 0 mg');
+  tap('Add one coffee');
+  await next(1);
+  expect(await screen.findByText('Caffeine 95 mg')).toBeInTheDocument();
+  tap('Add one coffee');
+  await next(2);
+  expect(await screen.findByText('Caffeine 190 mg')).toBeInTheDocument();
+  expect(state.coffee).toBe(2);
+});
+
+test('a tap repeated before the count was read again stores one drink', async () => {
+  vi.spyOn(toast, 'error').mockImplementation(() => '');
+  const { state, keys, next } = dayServer(0, (write) => (write === 1 ? 'lost' : 'ok'));
+  renderWithQuery(<IntakeCard date={date} />);
+  await screen.findByText('Caffeine 0 mg');
+  tap('Add one coffee');
+  // Pressed again while the card still shows 0.
+  tap('Add one coffee');
+  await next(1);
+  await next(2);
+  expect(await screen.findByText('Caffeine 95 mg')).toBeInTheDocument();
+  expect(state.coffee).toBe(1);
+  expect(keys[1]).toBe(keys[0]);
+});
+
+test('an add after a lost add and a remove is a new drink', async () => {
+  vi.spyOn(toast, 'error').mockImplementation(() => '');
+  const { state, next } = dayServer(1, (write) => (write === 1 ? 'lost' : 'ok'));
+  renderWithQuery(<IntakeCard date={date} />);
+  await screen.findByText('Caffeine 95 mg');
+  tap('Add one coffee');
+  await next(1);
+  await screen.findByText('Caffeine 190 mg');
+  tap('Remove one coffee');
+  await next(2);
+  await screen.findByText('Caffeine 95 mg');
+  tap('Add one coffee');
+  await next(3);
+  expect(await screen.findByText('Caffeine 190 mg')).toBeInTheDocument();
+  expect(state.coffee).toBe(2);
 });
 
 test('a failed read says why and Try again reads again', async () => {

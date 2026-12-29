@@ -228,9 +228,9 @@ export function mealsRouter(pool: Pool, estimator?: Estimator) {
         if (entry.foodId !== undefined) {
           const { rowCount } = await client.query(
             `INSERT INTO meal_entries (entry_date, servings, food_id, name, brand, serving_size,
-             serving_unit, calories, carbs, protein, fat, sugars, sodium, is_junk)
+             serving_unit, calories, carbs, protein, fat, sugars, sodium, is_junk, estimate_status)
            SELECT $1, $2, id, name, brand, serving_size, serving_unit, calories, carbs, protein,
-             fat, sugars, sodium, is_junk
+             fat, sugars, sodium, is_junk, CASE WHEN source_type = 'estimate' THEN 'estimated' END
            FROM foods WHERE id = $3`,
             [date, entry.servings, entry.foodId],
           );
@@ -265,7 +265,9 @@ export function mealsRouter(pool: Pool, estimator?: Estimator) {
     res.status(201).json(answer);
   });
 
-  // Numbers typed by hand for one item replace an estimate, and an estimate never overwrites them.
+  // Numbers typed by hand for one item replace an estimate, and an estimate never overwrites them. The mark
+  // stands for the calories, so an estimated item stays estimated until those are typed (#536). An item still
+  // waiting becomes manual with any number, because a late estimate would replace all of them.
   router.patch('/:date/entries/:id', async (req, res) => {
     const date = parseDate(req.params.date);
     const id = parseId(req.params.id, 'meal record');
@@ -274,7 +276,11 @@ export function mealsRouter(pool: Pool, estimator?: Estimator) {
       const given = nutrients.filter((key) => input[key] !== undefined);
       const { rowCount } = await client.query(
         `UPDATE meal_entries SET ${given.map((key, index) => `${key} = $${index + 3}`).join(', ')},
-           estimate_status = 'manual'
+           estimate_status = ${
+             input.calories === undefined
+               ? "CASE WHEN estimate_status = 'estimated' THEN 'estimated' ELSE 'manual' END"
+               : "'manual'"
+           }
          WHERE id = $1 AND entry_date = $2`,
         [id, date, ...given.map((key) => input[key])],
       );

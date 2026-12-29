@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { isRealDate } from './dates.js';
+import { type Db, inTransaction } from './db.js';
+import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
 import { oneRow } from './rows.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount } from './text.js';
@@ -107,8 +109,8 @@ const unknownVisit = (error: unknown) => {
 export function medicationsRouter(pool: Pool, today: () => string) {
   const router = Router();
 
-  const read = async (id: number) => {
-    const { rows } = await pool.query<Medication>(medicationSql('WHERE m.id = $1', 'm.id'), [id]);
+  const read = async (db: Db, id: number) => {
+    const { rows } = await db.query<Medication>(medicationSql('WHERE m.id = $1', 'm.id'), [id]);
     return rows[0];
   };
 
@@ -165,14 +167,21 @@ export function medicationsRouter(pool: Pool, today: () => string) {
 
   router.post('/', async (req, res) => {
     const item = medicationInput.parse(req.body);
-    const { rows } = await write(() =>
-      pool.query<{ id: number }>(
-        `INSERT INTO medications (name, dose, directions, start_on, end_on, note, visit_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        values(item),
+    const key = requestKeyOf(req);
+    // A retry whose answer was lost gets the first answer, not a second medicine (#538).
+    const saved = await write(() =>
+      inTransaction(pool, (client) =>
+        oncePerKey(client, key, fingerprintOf(req, item), async () => {
+          const { rows } = await client.query<{ id: number }>(
+            `INSERT INTO medications (name, dose, directions, start_on, end_on, note, visit_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+            values(item),
+          );
+          return read(client, oneRow(rows).id);
+        }),
       ),
     );
-    res.status(201).json(await read(oneRow(rows).id));
+    res.status(201).json(saved);
   });
 
   router.put('/:id', async (req, res) => {
@@ -187,7 +196,7 @@ export function medicationsRouter(pool: Pool, today: () => string) {
       ),
     );
     if (!rowCount) throw new HttpError(404, 'Medication record not found');
-    res.json(await read(id));
+    res.json(await read(pool, id));
   });
 
   router.delete('/:id', async (req, res) => {

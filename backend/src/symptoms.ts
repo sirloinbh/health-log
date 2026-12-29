@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
+import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
 import { oneRow } from './rows.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount } from './text.js';
@@ -51,23 +52,29 @@ export function symptomsRouter(pool: Pool) {
 
   router.post('/:date', async (req, res) => {
     const date = parseDate(req.params.date);
-    const { note } = symptomInput.parse(req.body);
-    const day = await inTransaction(pool, async (client) => {
-      // Adds of one day take turns, so the limit below holds when two arrive together.
-      await client.query("SELECT pg_advisory_xact_lock(hashtext('symptoms:' || $1::text))", [date]);
-      const { rows } = await client.query<{ count: number }>(
-        'SELECT count(*) AS count FROM symptom_notes WHERE note_date = $1',
-        [date],
-      );
-      if (oneRow(rows).count >= maxPerDay) {
-        throw new HttpError(409, `A day can hold at most ${maxPerDay} symptom notes`);
-      }
-      await client.query('INSERT INTO symptom_notes (note_date, note) VALUES ($1, $2)', [
-        date,
-        note,
-      ]);
-      return readDay(client, date);
-    });
+    const input = symptomInput.parse(req.body);
+    const key = requestKeyOf(req);
+    // A retry whose answer was lost gets the first answer, not a second note (#538).
+    const day = await inTransaction(pool, (client) =>
+      oncePerKey(client, key, fingerprintOf(req, input), async () => {
+        // Adds of one day take turns, so the limit below holds when two arrive together.
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('symptoms:' || $1::text))", [
+          date,
+        ]);
+        const { rows } = await client.query<{ count: number }>(
+          'SELECT count(*) AS count FROM symptom_notes WHERE note_date = $1',
+          [date],
+        );
+        if (oneRow(rows).count >= maxPerDay) {
+          throw new HttpError(409, `A day can hold at most ${maxPerDay} symptom notes`);
+        }
+        await client.query('INSERT INTO symptom_notes (note_date, note) VALUES ($1, $2)', [
+          date,
+          input.note,
+        ]);
+        return readDay(client, date);
+      }),
+    );
     res.status(201).json(day);
   });
 

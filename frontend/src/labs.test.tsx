@@ -152,6 +152,38 @@ test('a new result is sent as typed with the visit link', async () => {
   });
 });
 
+test('Save again after a lost answer sends the same key, and the next result a new one (#538)', async () => {
+  let posts = 0;
+  const fetchMock = serve((_url, init) => {
+    if (init?.method !== 'POST') return json({ results: [], more: false });
+    posts += 1;
+    if (posts === 1) return Promise.reject(new TypeError('Failed to fetch'));
+    return posts === 2 ? json({ error: 'Bad gateway' }, 502) : json(high, 201);
+  });
+  open();
+  const save = () => fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
+  const add = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Add test result' }));
+    fill('Test name', '가상콜레스테롤');
+    fill('Result', '230.5');
+    save();
+  };
+  await add();
+  expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Cannot reach the server');
+  save();
+  await waitFor(() => expect(within(dialog()).getByRole('alert')).toHaveTextContent('Bad gateway'));
+  save();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await add();
+  await waitFor(() => expect(writes(fetchMock)).toHaveLength(4));
+  const keys = writes(fetchMock).map(([, init]) =>
+    new Headers(init?.headers).get('Idempotency-Key'),
+  );
+  expect(keys[0]).toBeTruthy();
+  expect(keys.slice(0, 3)).toEqual([keys[0], keys[0], keys[0]]);
+  expect(keys[3]).not.toBe(keys[0]);
+});
+
 test('a test name and unit already used are picked from a list (#352)', async () => {
   serve(() => json({ results: [{ ...high, name: 'Hemoglobin', unit: 'g/dL' }], more: false }));
   open();

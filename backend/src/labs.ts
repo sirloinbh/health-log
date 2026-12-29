@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { isRealDate } from './dates.js';
+import { type Db, inTransaction } from './db.js';
+import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
 import { oneRow } from './rows.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount, likePattern } from './text.js';
@@ -130,8 +132,8 @@ export function labsRouter(pool: Pool) {
     lab.visitId,
   ];
 
-  const read = async (id: number) => {
-    const { rows } = await pool.query<LabRow>(`${select} WHERE l.id = $1`, [id]);
+  const read = async (db: Db, id: number) => {
+    const { rows } = await db.query<LabRow>(`${select} WHERE l.id = $1`, [id]);
     return rows[0];
   };
 
@@ -187,15 +189,21 @@ export function labsRouter(pool: Pool) {
 
   router.post('/', async (req, res) => {
     const lab = labInput.parse(req.body);
-    const id = await write(async () => {
-      const { rows } = await pool.query<{ id: number }>(
-        `INSERT INTO lab_results (test_date, name, value, unit, ref_low, ref_high, note, visit_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        values(lab),
-      );
-      return oneRow(rows).id;
-    });
-    res.status(201).json(await read(id));
+    const key = requestKeyOf(req);
+    // A retry whose answer was lost gets the first answer, not a second result (#538).
+    const saved = await write(() =>
+      inTransaction(pool, (client) =>
+        oncePerKey(client, key, fingerprintOf(req, lab), async () => {
+          const { rows } = await client.query<{ id: number }>(
+            `INSERT INTO lab_results (test_date, name, value, unit, ref_low, ref_high, note, visit_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+            values(lab),
+          );
+          return read(client, oneRow(rows).id);
+        }),
+      ),
+    );
+    res.status(201).json(saved);
   });
 
   router.put('/:id', async (req, res) => {
@@ -210,7 +218,7 @@ export function labsRouter(pool: Pool) {
       ),
     );
     if (!rowCount) throw new HttpError(404, 'Lab result not found');
-    res.json(await read(id));
+    res.json(await read(pool, id));
   });
 
   router.delete('/:id', async (req, res) => {

@@ -3,6 +3,8 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod/v4';
 
 import { isRealDate } from './dates.js';
+import { inTransaction } from './db.js';
+import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
 import { oneRow } from './rows.js';
 import { HttpError, parseId } from './standard/http.js';
 import { charCount, likePattern } from './text.js';
@@ -128,12 +130,19 @@ export function visitsRouter(pool: Pool) {
 
   router.post('/', async (req, res) => {
     const visit = visitInput.parse(req.body);
-    const { rows } = await pool.query<{ id: number }>(
-      `INSERT INTO clinic_visits (visit_date, clinic, reason, treatment, next_visit_on)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      values(visit),
+    const key = requestKeyOf(req);
+    // A retry whose answer was lost gets the first answer, not a second visit (#538).
+    const saved = await inTransaction(pool, (client) =>
+      oncePerKey(client, key, fingerprintOf(req, visit), async () => {
+        const { rows } = await client.query<{ id: number }>(
+          `INSERT INTO clinic_visits (visit_date, clinic, reason, treatment, next_visit_on)
+           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+          values(visit),
+        );
+        return read(client, oneRow(rows).id);
+      }),
     );
-    res.status(201).json(await read(pool, oneRow(rows).id));
+    res.status(201).json(saved);
   });
 
   router.put('/:id', async (req, res) => {

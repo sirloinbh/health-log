@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { addDays, weekDays } from '../components/period-nav/periods';
 import { RequestError, requestJson } from './api';
 import { apiKey, type ApiRequest } from './query';
+import { createRetryKeys } from './retry-keys';
 
 const goalsDays = '/api/goals/days';
 const keyPath = (key: QueryKey | undefined) => (typeof key?.[0] === 'string' ? key[0] : undefined);
@@ -43,6 +44,10 @@ export function refreshGoalsAfter(client: QueryClient, path: string) {
  * mutationKey. After it succeeds, `invalidate` keys are read again and the write stays pending until they are (reads
  * on their way are cancelled first, so none answers with data from before the write), and the goal results it
  * changes are marked old without waiting for them.
+ *
+ * A POST adds a record, so it carries an Idempotency-Key (#196, #538): a failure may only be a lost answer, and sending
+ * the same request again must not store it twice. The key stays until that request succeeds or another one is sent; a
+ * refused request stored nothing under it and simply runs again. Routes that do not use the key ignore it.
  */
 export function useApiWrite<TData = unknown>(
   writes: QueryKey,
@@ -53,10 +58,20 @@ export function useApiWrite<TData = unknown>(
   } = {},
 ) {
   const client = useQueryClient();
-  return useMutation<TData, RequestError, ApiRequest>({
+  const [retryKeys] = useState(() => createRetryKeys());
+  return useMutation<TData, RequestError, Omit<ApiRequest, 'headers'>>({
     mutationKey: writes,
-    mutationFn: ({ path, method = 'POST', body, headers }) =>
-      requestJson<TData>(path, { method, body, ...(headers ? { headers } : {}) }),
+    mutationFn: async ({ path, method = 'POST', body }) => {
+      if (method !== 'POST') return requestJson<TData>(path, { method, body });
+      const key = retryKeys.keyFor(JSON.stringify([path, body]));
+      const data = await requestJson<TData>(path, {
+        method,
+        body,
+        headers: { 'Idempotency-Key': key },
+      });
+      retryKeys.answered();
+      return data;
+    },
     onError: (error) => options.onError?.(error),
     onSuccess: async (data, request) => {
       await Promise.all(

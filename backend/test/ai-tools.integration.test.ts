@@ -117,6 +117,24 @@ test('AI tools: list_meals with scopes, signatures and audit rows', { skip }, as
       path: '/',
     });
 
+    // #537: unknown calories are never 0, and a total that leaves an item out says so.
+    const caloriesNow = async () => {
+      const auth = token('health-log:read', 'today_summary');
+      const { result } = (await (await call('today_summary', auth, { date })).json()) as {
+        result: { items: { label: string; value: string }[] };
+      };
+      return result.items.find((item) => item.label === 'Calories')?.value;
+    };
+    await pool.query(
+      'INSERT INTO meal_entries (entry_date, servings, name, calories) VALUES ($1, 1, $2, NULL)',
+      [date, name],
+    );
+    assert.equal(await caloriesNow(), '300 kcal or more');
+    await pool.query('DELETE FROM meal_entries WHERE entry_date = $1 AND calories IS NOT NULL', [
+      date,
+    ]);
+    assert.equal(await caloriesNow(), 'Unknown');
+
     const rows = (
       await pool.query(
         "SELECT action,result,tool,entity,client,actor_type FROM audit_log WHERE actor_type='ai-tool' AND actor_id=$1 ORDER BY id",
@@ -129,6 +147,8 @@ test('AI tools: list_meals with scopes, signatures and audit rows', { skip }, as
         ['list_meals', 'read', 'denied'],
         ['list_meals', 'read', 'ok'],
         ['list_meals', 'read', 'error'],
+        ['today_summary', 'read', 'ok'],
+        ['today_summary', 'read', 'ok'],
         ['today_summary', 'read', 'ok'],
       ],
     );

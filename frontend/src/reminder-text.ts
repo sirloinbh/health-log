@@ -52,7 +52,7 @@ export const reminderDetail = (item: Reminder) =>
 export const reminderPage = (item: Reminder) =>
   item.kind === 'visit'
     ? { to: visitsPagePath, label: 'Clinic records' }
-    : { to: visitsPagePath, label: 'Medication records' };
+    : { to: `${visitsPagePath}?view=medications`, label: 'Medication records' };
 
 /** Stable across reloads, and apart for a visit and a medicine with the same id. */
 export const reminderKey = (item: Reminder) => `${item.kind}-${item.id}-${item.dueOn}`;

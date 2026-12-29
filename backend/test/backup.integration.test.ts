@@ -171,6 +171,96 @@ test('a backup restored into an empty database reproduces every table', { skip }
   assert.ok(Number(next.rows[0]!.id) > Math.max(...ids));
 });
 
+test('a food that exists under another id is matched by name and brand', { skip }, async () => {
+  const saved = await makeBackup(from);
+  const seeded = saved.tables['foods']!;
+  const first = seeded[0]!;
+  const second = seeded[1]!;
+  const top = Math.max(...seeded.map((row) => Number(row['id'])));
+  const food = (id: number, name: string, brand: string | null, calories: number) => ({
+    ...first,
+    id,
+    name,
+    brand,
+    calories,
+  });
+  // The target numbered its own foods: one id of the file holds another food there, and the file's foods are elsewhere.
+  await to.query(
+    `INSERT INTO foods (id, name, brand, serving_size, serving_unit, calories) OVERRIDING SYSTEM VALUE
+     VALUES ($1, 'Only here', NULL, 1, 'serving', 1), ($2, 'Test stew', NULL, 1, 'serving', 2),
+       ($3, 'Test stew', 'Brand', 1, 'serving', 3)`,
+    [top + 1, top + 2, top + 3],
+  );
+  await to.query(
+    `SELECT setval(pg_get_serial_sequence('foods', 'id'), (SELECT max(id) FROM foods))`,
+  );
+  const meal = saved.tables['meal_entries']![0]!;
+  const item = saved.tables['meal_combo_items']![0]!;
+  const file = {
+    ...saved,
+    tables: {
+      ...saved.tables,
+      foods: [
+        ...seeded,
+        food(top + 1, 'Test stew', null, 500),
+        food(top + 2, 'Test stew', 'Brand', 600),
+        food(top + 3, 'New dish', null, 700),
+        food(top + 4, 'Newer dish', null, 800),
+      ],
+      meal_entries: [1, 2, 3, 4].map((n) => ({
+        ...meal,
+        id: Number(meal['id']) + n,
+        food_id: top + n,
+        name: `meal ${n}`,
+      })),
+      meal_combo_items: [{ ...item, food_id: top + 1 }],
+    },
+  };
+  await withApi(to, async (call) => {
+    const restore = (body: unknown) => call('/api/backup/restore', { method: 'POST', body });
+    // A second restore of the same file finds every food by name and adds none.
+    for (let round = 0; round < 2; round += 1) {
+      const { status, data } = await restore(file);
+      assert.equal(status, 200, String(data['error']));
+      const meals = await to.query(
+        `SELECT m.name AS meal, f.name, f.brand, f.calories FROM meal_entries m JOIN foods f ON f.id = m.food_id
+         ORDER BY m.name`,
+      );
+      assert.deepEqual(
+        meals.rows.map((row) => [row.meal, row.name, row.brand, Number(row.calories)]),
+        [
+          ['meal 1', 'Test stew', null, 500],
+          ['meal 2', 'Test stew', 'Brand', 600],
+          ['meal 3', 'New dish', null, 700],
+          ['meal 4', 'Newer dish', null, 800],
+        ],
+      );
+      const combo = await to.query(
+        'SELECT f.name, f.brand FROM meal_combo_items i JOIN foods f ON f.id = i.food_id',
+      );
+      assert.deepEqual(combo.rows, [{ name: 'Test stew', brand: null }]);
+      // Other users' meals may point at a food the file does not know: it keeps its id and its name.
+      const kept = await to.query('SELECT name FROM foods WHERE id = $1', [top + 1]);
+      assert.deepEqual(kept.rows, [{ name: 'Only here' }]);
+      const count = await to.query('SELECT count(*)::int AS n FROM foods');
+      assert.equal(count.rows[0].n, seeded.length + 5);
+    }
+    const withFoods = (foods: unknown[]) => ({ ...file, tables: { ...file.tables, foods } });
+    for (const double of [
+      { ...second, id: top + 9 },
+      { ...second, name: 'Same id' },
+    ]) {
+      const { status, data } = await restore(withFoods([...file.tables.foods, double]));
+      assert.equal(status, 400);
+      assert.match(String(data['error']), /tables\.foods: two rows have the same key/);
+    }
+    // Without its food in the file, a meal must not land on whatever food holds that id here.
+    const { status, data } = await restore(withFoods(seeded));
+    assert.equal(status, 400);
+    assert.match(String(data['error']), /food_id: a row refers to a row that is not in the backup/);
+  });
+});
+
 test('GET /api/backup answers the whole backup file', { skip }, async () => {
   await withApi(from, async (call) => {
     const { status, data } = await call('/api/backup');

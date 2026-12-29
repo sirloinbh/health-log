@@ -30,7 +30,15 @@ const hasUser = (columns: Column[] | undefined) =>
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 type Column = { name: string; generated: boolean; sequence: boolean };
-type Layout = { tables: string[]; columns: Map<string, Column[]> };
+type Layout = {
+  tables: string[];
+  columns: Map<string, Column[]>;
+  /** Per table, the columns that hold the id of a food. */
+  foodColumns: Map<string, string[]>;
+};
+
+/** The shared table that other users' rows point at: restored by adding, never by emptying it. */
+const sharedCatalog = 'foods';
 
 /** Every table in the current schema except the migration bookkeeping, parents before the tables that refer to them. */
 export async function readLayout(db: Db): Promise<Layout> {
@@ -65,14 +73,18 @@ export async function readLayout(db: Db): Promise<Layout> {
 
   // child -> parents, for the foreign keys between two different backed-up tables.
   const parents = new Map<string, Set<string>>(names.map((name) => [name, new Set()]));
-  const keys = await db.query<{ child: string; parent: string }>(
-    `SELECT conrelid::regclass::text AS child, confrelid::regclass::text AS parent
-     FROM pg_constraint
-     WHERE contype = 'f' AND connamespace = current_schema()::regnamespace`,
+  const foodColumns = new Map<string, string[]>();
+  const keys = await db.query<{ child: string; parent: string; column: string }>(
+    `SELECT k.conrelid::regclass::text AS child, k.confrelid::regclass::text AS parent, a.attname AS "column"
+     FROM pg_constraint k
+     JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+     WHERE k.contype = 'f' AND k.connamespace = current_schema()::regnamespace`,
   );
-  for (const { child, parent } of keys.rows) {
+  for (const { child, parent, column } of keys.rows) {
     const bare = (table: string) => table.replace(/^.*\./, '').replaceAll('"', '');
     if (child !== parent) parents.get(bare(child))?.add(bare(parent));
+    if (bare(parent) === sharedCatalog)
+      foodColumns.set(bare(child), [...(foodColumns.get(bare(child)) ?? []), column]);
   }
   const ordered: string[] = [];
   const pending = new Set(names);
@@ -86,7 +98,7 @@ export async function readLayout(db: Db): Promise<Layout> {
       pending.delete(name);
     }
   }
-  return { tables: ordered, columns };
+  return { tables: ordered, columns, foodColumns };
 }
 
 /** The newest applied migration: a backup restores only into the same schema. */
@@ -105,9 +117,6 @@ type Backup = {
 };
 
 /** Reads every table at one moment (a repeatable-read snapshot), so related tables agree. */
-/** The shared table that other users' rows point at: restored by adding, never by emptying it. */
-const sharedCatalog = 'foods';
-
 export async function makeBackup(pool: Pool): Promise<Backup> {
   return inTransaction(
     pool,
@@ -240,6 +249,77 @@ async function insertRows(
   );
 }
 
+type Row = Record<string, unknown>;
+
+/**
+ * Gives each food of the file the id it has in this database (#539). A database that was rebuilt holds the same foods
+ * under other ids, and (name, brand) is unique, so a food is matched by that pair and never by its id. A food this
+ * database does not have keeps its id when that is free and gets a new one when another food holds it.
+ * Returns the rows with their new ids and the map from the file's id to the new one.
+ */
+async function matchFoods(client: PoolClient, rows: Row[]) {
+  const foods = quote(sharedCatalog);
+  const found = await client.query<{ row: number; target: string | null; taken: boolean }>(
+    `SELECT (f.n - 1)::int AS row, t.id::text AS target,
+        EXISTS (SELECT 1 FROM ${foods} o WHERE o.id = f.id) AS taken
+     FROM (SELECT e.n, r.id, r.name, r.brand
+           FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY AS e (value, n),
+             jsonb_populate_record(NULL::${foods}, e.value) AS r) f
+     LEFT JOIN ${foods} t ON t.name = f.name AND COALESCE(t.brand, '') = COALESCE(f.brand, '')
+     ORDER BY f.n`,
+    [JSON.stringify(rows)],
+  );
+  const fileIds = new Set(rows.map((row) => String(row['id'])));
+  const homeless = found.rows.filter((row) => row.target === null && row.taken).length;
+  // The sequence may run into ids the file uses itself, so enough are taken to skip all of those.
+  const fresh =
+    homeless === 0
+      ? []
+      : (
+          await client.query<{ id: string }>(
+            `SELECT nextval(pg_get_serial_sequence($1, 'id'))::text AS id FROM generate_series(1, $2::int)`,
+            [foods, homeless + fileIds.size],
+          )
+        ).rows
+          .map((row) => row.id)
+          .filter((id) => !fileIds.has(id));
+  const ids = new Map<string, unknown>();
+  const used = new Set<string>();
+  const placed = found.rows.map(({ row, target, taken }) => {
+    const food = rows[row]!;
+    const id = target ?? (taken ? fresh.shift() : food['id']);
+    // The insert reports a food without an id; it is not a duplicate.
+    if (id === undefined || id === null) return food;
+    // Two rows with one id, or with one name and brand, would silently become one food.
+    if (ids.has(String(food['id'])) || used.has(String(id)))
+      throw new HttpError(400, `tables.${sharedCatalog}: two rows have the same key`);
+    ids.set(String(food['id']), id);
+    used.add(String(id));
+    return { ...food, id };
+  });
+  return { rows: placed, ids };
+}
+
+/** The rows with every food id replaced by the one from `matchFoods`. */
+function pointAtFoods(table: string, rows: Row[], columns: string[], ids: Map<string, unknown>) {
+  if (columns.length === 0) return rows;
+  return rows.map((row) => {
+    const moved = { ...row };
+    for (const column of columns) {
+      const old = row[column];
+      if (old === undefined || old === null) continue;
+      // Left as it is, the id could belong to some other food of this database.
+      if (!ids.has(String(old)))
+        throw new HttpError(
+          400,
+          `tables.${table}.${column}: a row refers to a row that is not in the backup`,
+        );
+      moved[column] = ids.get(String(old));
+    }
+    return moved;
+  });
+}
+
 /**
  * Replaces every table with the file's rows in one transaction: a file that fails anywhere changes nothing.
  * Returns how many rows each table now holds.
@@ -251,8 +331,8 @@ async function restoreBackup(pool: Pool, input: RestoreInput) {
     if (problems.length > 0) throw toProblem(problems);
     // Replace this user's rows, children before the tables they point to; the shared tables (the Level module, the
     // owner's alone) are emptied as before. Other users' rows stay (#422).
-    // foods is shared too, but other users' meals point at it, so it is never emptied: the file's foods are written by
-    // id (added, or overwritten when the id exists).
+    // foods is shared too, but other users' meals point at it, so it is never emptied: the file's foods are added,
+    // or overwrite the food with the same name and brand (matchFoods).
     const shared = layout.tables.filter(
       (table) => !hasUser(layout.columns.get(table)) && table !== sharedCatalog,
     );
@@ -263,11 +343,14 @@ async function restoreBackup(pool: Pool, input: RestoreInput) {
     }
     if (shared.length > 0) await client.query(`TRUNCATE ${shared.map(quote).join(', ')}`);
     const counts: Record<string, number> = {};
+    let foodIds = new Map<string, unknown>();
     for (const table of layout.tables) {
       const columns = layout.columns.get(table) ?? [];
-      const rows = input.tables[table] ?? [];
+      let rows = input.tables[table] ?? [];
       // A refused table becomes one named problem; the transaction's rollback undoes everything before it.
       try {
+        if (table === sharedCatalog) ({ rows, ids: foodIds } = await matchFoods(client, rows));
+        else rows = pointAtFoods(table, rows, layout.foodColumns.get(table) ?? [], foodIds);
         await insertRows(client, table, columns, rows, table === sharedCatalog);
       } catch (error) {
         const problem = rowsProblem(table, error);

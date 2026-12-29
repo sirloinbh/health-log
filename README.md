@@ -17,8 +17,8 @@ The app runs at `health-log.<root domain>` behind the shared owner-only sign-in,
 ## Features
 
 - **Daily record**: meals with calories and nutrients, daily checks (diet, water, sleep, smoking, alcohol, sugar), mood, energy and stress scores, caffeine, body measurements, and the day's workouts read from workout-memo.
-- **Quick entry**: add a meal or a drink in a couple of taps, including pasted text.
-- **Foods**: a food list with nutrition per serving and a source for each value; a missing food is estimated with an AI model and marked as an estimate.
+- **Quick entry**: add what you ate in a couple of taps, with suggestions as you type.
+- **Food numbers**: a typed food takes its calories and nutrients from a store of foods, each with a source; a food that is not in it is estimated with an AI model and marked as an estimate.
 - **Clinic and medicines**: clinic visits, medicines with start and end dates, symptoms, and in-app reminders for the next visit and the last day of a medicine.
 - **Lab results**: values with reference ranges and a trend per test.
 - **Goals and dashboard**: daily and weekly goals (for example, sober days), and a report by week, month or 12 weeks.
@@ -51,8 +51,25 @@ The app runs at `health-log.<root domain>` behind the shared owner-only sign-in,
 
 ## Run
 
+On your own PC, without the sign-in. The packages come from GitHub Packages, so `NODE_AUTH_TOKEN` must hold a GitHub token that can read them.
+
 ```powershell
-Copy-Item .env.example .env   # change the password, then run
+Copy-Item .env.example .env   # change the password (twice) and uncomment AUTH_DISABLED=1
+npm ci
+docker compose up -d db
+npm run db:migrate
+npm run dev
+```
+
+Open http://localhost:5203 .
+
+As containers, the way the server runs it, with the sign-in. This needs a running [shared-auth](https://github.com/sirloinbh/shared-auth), `OWNER_USER_ID` in `.env` (the comment there says where to find it) and `NODE_AUTH_TOKEN` for the image build.
+
+```powershell
+docker network create shared-auth   # once; skip a network that already exists
+docker network create shared-ai
+docker compose up -d db
+npm run db:migrate                  # the images do not run migrations
 docker compose up --build -d
 ```
 

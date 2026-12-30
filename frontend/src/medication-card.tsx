@@ -15,7 +15,7 @@ export function MedicationCard({
 }) {
   const how = howText(item);
   return (
-    <SwipeToDelete itemLabel={item.name} onDelete={onDelete} className="rounded-xl">
+    <SwipeToDelete itemLabel={item.name} onDelete={onDelete} hasOwnDelete className="rounded-xl">
       <Card>
         <CardHeader>
           <CardTitle asHeading="h3" className="wrap-anywhere">

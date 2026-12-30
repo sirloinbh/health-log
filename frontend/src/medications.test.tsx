@@ -256,7 +256,7 @@ test('a visit’s link opens a medicine linked to it, starting on its day', asyn
   expect(window.location.search).toBe('?view=medications');
 });
 
-/** The Delete button people see, in the row; the swipe one with the same name sits behind it (#548). */
+/** The Delete button people see, in the row; the swipe one with the same name sits behind it (#548) and is inert until a swipe opens the row (#586). */
 const visibleDelete = async (name: string) => {
   const found = await screen.findAllByRole('button', { name: `Delete ${name}` });
   return found.find((button) => button.closest('[data-slot="swipe-to-delete-row"]'))!;
@@ -294,6 +294,13 @@ test.each(deletes)(
     expect(at(writes(fetchMock), 0)[0]).toBe('/api/medications/4');
   },
 );
+
+test('only the visible Delete of a closed row can be reached (#586)', async () => {
+  serve(() => json(lists({ past: [finished] })));
+  open();
+  expect((await swipeDelete('가상캡슐')).closest('[inert]')).not.toBeNull();
+  expect((await visibleDelete('가상캡슐')).closest('[inert]')).toBeNull();
+});
 
 test('Undo brings the medicine back and sends no delete', async () => {
   const fetchMock = serve(() => json(lists({ past: [finished] })));

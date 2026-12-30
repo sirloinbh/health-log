@@ -23,6 +23,8 @@ import {
   symptomsPath,
 } from './symptom-text';
 import { useReportUnsaved } from './unsaved-forms';
+import { useHeadingFocus } from './use-heading-focus';
+import { useInlineEdit } from './use-inline-edit';
 
 /** One note with its edit form. A failed save keeps the form and the focus, and says why next to the field. */
 function NoteRow({
@@ -36,7 +38,7 @@ function NoteRow({
   onSave: (text: string) => Promise<void>;
   onDelete: () => Promise<unknown>;
 }) {
-  const [editing, setEditing] = useState(false);
+  const { editing, editButton, toggle, close } = useInlineEdit(busy);
   const [text, setText] = useState(note.note);
   const [error, setError] = useState<string | null>(null);
   useReportUnsaved(editing && !busy && text.trim() !== note.note);
@@ -49,7 +51,7 @@ function NoteRow({
     setError(null);
     try {
       await onSave(text.trim());
-      setEditing(false);
+      close();
     } catch (cause) {
       setError(errorText(cause));
     }
@@ -61,6 +63,7 @@ function NoteRow({
         <span className="wrap-anywhere whitespace-pre-wrap">{note.note}</span>
         <div className="flex items-center">
           <Button
+            ref={editButton}
             variant="ghost"
             size="icon"
             disabled={busy}
@@ -69,7 +72,7 @@ function NoteRow({
             onClick={() => {
               setText(note.note);
               setError(null);
-              setEditing((open) => !open);
+              toggle();
             }}
           >
             <EditIcon aria-hidden />
@@ -107,7 +110,7 @@ function NoteRow({
             <BusyButton type="submit" busy={busy}>
               Save
             </BusyButton>
-            <Button type="button" variant="outline" onClick={() => setEditing(false)}>
+            <Button type="button" variant="outline" onClick={close}>
               Cancel
             </Button>
           </div>
@@ -134,6 +137,7 @@ export function SymptomsCard({ date }: { date: string }) {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const { heading, focusHeading } = useHeadingFocus();
   useReportUnsaved(!busy && typed.trim() !== '');
 
   useEffect(() => {
@@ -179,12 +183,15 @@ export function SymptomsCard({ date }: { date: string }) {
       await query.refetch({ cancelRefetch: false });
     }
     toast.success('Deleted');
+    focusHeading();
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle asHeading="h2">Symptoms</CardTitle>
+        <div ref={heading} tabIndex={-1} className="outline-none">
+          <CardTitle asHeading="h2">Symptoms</CardTitle>
+        </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {query.isError && !day ? (

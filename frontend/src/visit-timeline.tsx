@@ -7,13 +7,13 @@ import { Timeline, TimelineItem } from './components/list/timeline';
 import { SwipeToDelete } from './components/touch-actions/swipe-to-delete';
 import { Button } from './components/ui/button';
 import { formatDate } from './daily-date';
-import { EditIcon } from './lib/icons';
+import { DeleteIcon, EditIcon } from './lib/icons';
 import { groupByMonth } from './visit-groups';
 import { type Visit, visitsPagePath } from './visit-text';
 
 /**
- * Visits as a timeline under a sticky heading per month (#438). A visit's Delete button sits behind
- * the row: swipe it left, or Tab to it. It deletes after an undo window, which the page owns.
+ * Visits as a timeline under a sticky heading per month (#438). Delete is a button beside Edit (#548), and also sits
+ * behind the row for a swipe to the left. It deletes after an undo window, which the page owns.
  */
 export function VisitTimeline({
   visits,
@@ -86,6 +86,15 @@ export function VisitTimeline({
                         >
                           <EditIcon aria-hidden />
                           Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Delete ${visit.date} ${visit.clinic}`}
+                          onClick={() => onDelete(visit)}
+                        >
+                          <DeleteIcon aria-hidden />
+                          Delete
                         </Button>
                       </div>
                     </div>

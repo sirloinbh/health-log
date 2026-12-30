@@ -18,6 +18,7 @@ import { EntryRow, JunkSummary, type MealDay, Totals } from './meal-parts';
 import { keyOf, pathOf } from './meal-paths';
 import { useAddItem } from './use-add-item';
 import { againItem } from './use-food-suggestions';
+import { useHeadingFocus } from './use-heading-focus';
 import { useMealAdd } from './use-meal-add';
 
 const AddFoodPanel = lazyPage(() =>
@@ -67,9 +68,12 @@ function AddItem({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={adding}
+                // Not `disabled`, which would drop the focus of the pressed button.
+                aria-disabled={adding || undefined}
                 aria-label={`Add ${item.name}`}
-                onClick={() => void send(againItem(item), 1)}
+                onClick={() => {
+                  if (!adding) void send(againItem(item), 1);
+                }}
               >
                 {item.name}
               </Button>
@@ -83,8 +87,7 @@ function AddItem({
 
 // The daily page gives this a key per date, so nothing here outlives the day it was loaded for.
 export function MealCard({ date }: { date: string }) {
-  const [moveFocus, setMoveFocus] = useState(0);
-  const heading = useRef<HTMLDivElement>(null);
+  const { heading, focusHeading } = useHeadingFocus();
   const { write, adding, add, live } = useMealAdd(date);
   // A meal added before leaving this day may still be on its way; read after it lands.
   const ready = useReadAfterWrites(pathOf(date));
@@ -121,13 +124,6 @@ export function MealCard({ date }: { date: string }) {
     if (arrived) refreshAfter(client, pathOf(date));
   }, [entries, client, date]);
 
-  // The delete button is gone by now, and a closing dialog restores focus on a timer first.
-  useEffect(() => {
-    if (!moveFocus) return;
-    const timer = setTimeout(() => heading.current?.focus(), 0);
-    return () => clearTimeout(timer);
-  }, [moveFocus]);
-
   const remove = async (id: number) => {
     try {
       await write.mutateAsync({ path: `${pathOf(date)}/entries/${id}`, method: 'DELETE' });
@@ -141,7 +137,7 @@ export function MealCard({ date }: { date: string }) {
       if (live.current && !(await load())) return;
     }
     toast.success('Deleted');
-    setMoveFocus((count) => count + 1);
+    focusHeading();
   };
 
   const saveItem = async (id: number, body: EntryEdit) => {
@@ -170,7 +166,7 @@ export function MealCard({ date }: { date: string }) {
             onClick={() => {
               void load();
               // Trying again removes this button, which would drop keyboard focus to the page.
-              setMoveFocus((count) => count + 1);
+              focusHeading();
             }}
           >
             Try again

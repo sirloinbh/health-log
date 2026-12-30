@@ -1,11 +1,11 @@
 import { type QueryKey, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
 
 import { toast } from './components/ui/sonner';
 import { RequestError } from './lib/api';
 import { useApiWrite } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { useReturnFocus } from './return-focus';
+import { useHeadingFocus } from './use-heading-focus';
 
 // The state the medication and lab result pages share: the words about a read, where focus goes after a
 // dialog closes or a card is deleted, and the delete itself (#426).
@@ -29,19 +29,8 @@ export function useRecordPage({
       ? { kind: 'error', text: errorText(failure.error) }
       : undefined;
   const notice = failed ?? said;
-  const heading = useRef<HTMLHeadingElement>(null);
+  const { heading, focusHeading: refocus } = useHeadingFocus<HTMLHeadingElement>();
   const { remember, returnFocus } = useReturnFocus(heading);
-  const [moveFocus, setMoveFocus] = useState(0);
-
-  // A deleted record takes its buttons with it, and a closing dialog restores focus on a timer first.
-  useEffect(() => {
-    if (!moveFocus) return;
-    const timer = setTimeout(() => heading.current?.focus(), 0);
-    return () => clearTimeout(timer);
-  }, [moveFocus]);
-
-  /** Moves focus to the heading once the button that held it is gone. */
-  const refocus = () => setMoveFocus((count) => count + 1);
 
   /** After a save or a delete: the lists read again. */
   const reload = () => {

@@ -22,7 +22,7 @@ import { buildOpenApi, type Operation } from './standard/openapi.js';
 import { symptomInput } from './symptoms.js';
 import { listQuery, visitInput } from './visits.js';
 
-// The routes that add a record take a retry key (#196, #538).
+// The routes that add a record take a retry key (#196, #538, #540).
 const retryKey = {
   [requestKeyHeader]: {
     description:
@@ -117,7 +117,8 @@ export const operations: Record<string, Operation> = {
     params: { date: z.iso.date() },
     summary: 'Add one caffeine drink to a day: it adds its default mg (at most 50 per kind)',
     body: ['Intake', intakeInput],
-    status: [201, 400],
+    headers: retryKey,
+    status: [201, 400, 409],
   },
   'DELETE /api/intake/:date/:kind': {
     params: { date: z.iso.date() },

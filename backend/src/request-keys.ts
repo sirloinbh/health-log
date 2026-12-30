@@ -7,8 +7,8 @@ import { z } from 'zod/v4';
 import { HttpError } from './standard/http.js';
 
 // Safe retries for the POST routes that add a record (#196 meals, #538 visits, medicines, lab results and symptom
-// notes; the table keeps its first name, meal_request_keys), as docs/project-setup.md 6.2 describes: the screen sends
-// one UUID `Idempotency-Key` per user action. The first request stores its answer under the key in the
+// notes, #540 caffeine drinks; the table keeps its first name, meal_request_keys), as docs/project-setup.md 6.2
+// describes: the screen sends one UUID `Idempotency-Key` per user action. The first request stores its answer under the key in the
 // same transaction as its rows; a retry with the same key and the same request gets that answer back and
 // adds nothing. The same key with a different request is a 409. Without the header a request runs as
 // before.

@@ -19,6 +19,7 @@ import { cn } from './lib/utils';
 import { MoreFoodsButton } from './more-foods-button';
 import { remindersPath } from './reminder-text';
 import { useReturnFocus } from './return-focus';
+import { useHeadingFocus } from './use-heading-focus';
 import { VisitDialog } from './visit-dialog';
 import { type Visit, visitsPath } from './visit-text';
 import { VisitTimeline } from './visit-timeline';
@@ -76,17 +77,9 @@ export function VisitsPage({ today }: { today: string | null | undefined }) {
   useEffect(() => {
     askedWords.current = words;
   }, [words]);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const { heading, focusHeading } = useHeadingFocus<HTMLHeadingElement>();
   const status = useRef<HTMLParagraphElement>(null);
   const { remember, returnFocus } = useReturnFocus(heading);
-  const [moveFocus, setMoveFocus] = useState(0);
-
-  // A deleted visit takes its buttons with it, and a closing dialog restores focus on a timer first.
-  useEffect(() => {
-    if (!moveFocus) return;
-    const timer = setTimeout(() => heading.current?.focus(), 0);
-    return () => clearTimeout(timer);
-  }, [moveFocus]);
 
   /** Reads the list for `next` from its first page; the same words read it again. */
   const search = (next: string) => {
@@ -196,7 +189,7 @@ export function VisitsPage({ today }: { today: string | null | undefined }) {
   const remove = (visit: Visit) => {
     setHidden((current) => new Set(current).add(visit.id));
     // The pressed Delete button goes away with the visit, so focus moves to the heading.
-    setMoveFocus((count) => count + 1);
+    focusHeading();
     toastWithUndo({
       message: 'Visit deleted',
       onUndo: () => unhide(visit.id),

@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 
 import { parseDate } from './dates.js';
 import { type Db, inTransaction, snapshotRead } from './db.js';
+import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
 import { oneRow } from './rows.js';
 
 /** Caffeine drinks, one per cup or can. Water is a daily level in the daily check (#371). */
@@ -49,24 +50,30 @@ export function intakeRouter(pool: Pool, today: () => string) {
     res.json(await inTransaction(pool, (client) => readDay(client, date), { setup: snapshotRead }));
   });
 
-  // Plus: add one drink of a kind.
+  // Plus: add one drink of a kind. A retry whose answer was lost adds nothing (#540). The key stores no day: other taps
+  // may have changed it since, so a retry too answers the day as it is now.
   router.post('/:date', async (req, res) => {
     const date = parseDate(req.params.date);
-    const { kind } = intakeInput.parse(req.body);
+    const input = intakeInput.parse(req.body);
+    const { kind } = input;
+    const key = requestKeyOf(req);
     const day = await inTransaction(pool, async (client) => {
       // Taps of one day and kind take turns, so the limit below holds when two arrive together.
       await client.query("SELECT pg_advisory_xact_lock(hashtext('intake:' || $1::text))", [date]);
-      const { rows } = await client.query<{ count: number }>(
-        'SELECT count(*) AS count FROM intake_entries WHERE record_date = $1 AND kind = $2',
-        [date, kind],
-      );
-      if (oneRow(rows).count < maxPerKind) {
-        await client.query(
-          `INSERT INTO intake_entries (record_date, kind, amount, consumed_at)
-           VALUES ($1, $2, $3, CASE WHEN $1::date = $4::date THEN now() END)`,
-          [date, kind, intakeAmounts[kind], today()],
+      await oncePerKey(client, key, fingerprintOf(req, input), async () => {
+        const { rows } = await client.query<{ count: number }>(
+          'SELECT count(*) AS count FROM intake_entries WHERE record_date = $1 AND kind = $2',
+          [date, kind],
         );
-      }
+        if (oneRow(rows).count < maxPerKind) {
+          await client.query(
+            `INSERT INTO intake_entries (record_date, kind, amount, consumed_at)
+             VALUES ($1, $2, $3, CASE WHEN $1::date = $4::date THEN now() END)`,
+            [date, kind, intakeAmounts[kind], today()],
+          );
+        }
+        return { done: true };
+      });
       return readDay(client, date);
     });
     res.status(201).json(day);

@@ -6,7 +6,9 @@ import { BodyCard } from './body';
 import { ChecksCard } from './checks';
 import { BusyButton } from './components/busy-button/busy-button';
 import { GoalsSettings } from './goals-settings';
+import { IntakeCard } from './intake';
 import { MealCard } from './meals';
+import { SymptomsCard } from './symptoms';
 import { findLive, queryLive } from './test/live';
 import { renderWithQuery } from './test/query';
 
@@ -207,4 +209,139 @@ test('a busy button ignores presses and does not submit its form', () => {
   fireEvent.click(button);
   expect(pressed).toHaveBeenCalledOnce();
   expect(submitted).toHaveBeenCalledOnce();
+});
+
+// #551: an inline form, a deleted row and a one-tap button must not drop the focus to the page either.
+
+const noTotals = Object.fromEntries(
+  ['calories', 'carbs', 'protein', 'fat', 'sugars', 'sodium'].map((key) => [key, noTotal]),
+);
+const mealDay = {
+  entries: [
+    {
+      id: 1,
+      name: 'Ramen',
+      brand: null,
+      servings: 1,
+      servingSize: null,
+      servingUnit: null,
+      calories: 450,
+      carbs: null,
+      protein: null,
+      fat: null,
+      sugars: null,
+      sodium: null,
+      isJunk: false,
+    },
+  ],
+  totals: noTotals,
+  junk: { week: { ...week, ...noJunk }, month: { ...month, ...noJunk } },
+};
+const symptomDay = { date, notes: [{ id: 1, note: 'made-up ache' }] };
+const caffeineDay = (coffee: number) => ({
+  date,
+  kinds: {
+    coffee: { count: coffee, amount: coffee * 95 },
+    tea: { count: 0, amount: 0 },
+    energy: { count: 0, amount: 0 },
+    other_caffeine: { count: 0, amount: 0 },
+  },
+  caffeineMg: coffee * 95,
+});
+
+/** Reads answer with `read`, writes with `written` after a moment, so the busy state is on screen in between. */
+const answers = (read: (url: string) => unknown, written: unknown) =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response(JSON.stringify(read(url)));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return new Response(JSON.stringify(written));
+    }),
+  );
+const press = (button: HTMLElement) => {
+  button.focus();
+  fireEvent.click(button);
+};
+
+const inlineForms = [
+  {
+    name: 'meal item',
+    ui: <MealCard date={date} />,
+    read: (url: string) => (url === '/api/meals/recent' ? { items: [] } : mealDay),
+    written: mealDay,
+    edit: 'Edit Ramen',
+    form: () => screen.getByRole('form', { name: 'Edit Ramen' }),
+    field: 'Amount',
+    value: '2',
+  },
+  {
+    name: 'symptom',
+    ui: <SymptomsCard date={date} />,
+    read: () => symptomDay,
+    written: symptomDay,
+    edit: 'Edit note: made-up ache',
+    form: () => screen.getByLabelText('Edit symptom').closest('form') as HTMLElement,
+    field: 'Edit symptom',
+    value: 'made-up ache, better',
+  },
+];
+
+test.each(inlineForms)(
+  '$name: closing the edit form returns focus to its Edit button',
+  async ({ ui, read, written, edit, form, field, value }) => {
+    answers(read, written);
+    renderWithQuery(ui);
+    const button = await screen.findByRole('button', { name: edit });
+
+    press(button);
+    press(within(form()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(button).toHaveFocus());
+
+    press(button);
+    fireEvent.change(within(form()).getByLabelText(field), { target: { value } });
+    press(within(form()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(button).toHaveAttribute('aria-expanded', 'false'));
+    await waitFor(() => expect(button).toHaveFocus());
+    // A browser cannot focus a disabled button, though jsdom may keep focus on one.
+    expect(button).toBeEnabled();
+  },
+);
+
+test('deleting a symptom moves focus to the card heading', async () => {
+  answers(() => symptomDay, { date, notes: [] });
+  renderWithQuery(<SymptomsCard date={date} />);
+  press(await screen.findByRole('button', { name: 'Delete note: made-up ache' }));
+  press(await screen.findByRole('button', { name: 'Delete' }));
+  await screen.findByText('No symptoms noted for this day.');
+  const heading = screen.getByRole('heading', { name: 'Symptoms' });
+  await waitFor(() => expect(heading.parentElement).toHaveFocus());
+});
+
+test('a recent item keeps focus while it is added, and a second press adds nothing', async () => {
+  answers(
+    (url) =>
+      url === '/api/meals/recent' ? { items: [{ name: 'Ramen', isJunk: false }] } : mealDay,
+    mealDay,
+  );
+  renderWithQuery(<MealCard date={date} />);
+  const chip = await screen.findByRole('button', { name: 'Add Ramen' });
+  press(chip);
+  await waitFor(() => expect(chip).toHaveAttribute('aria-disabled', 'true'));
+  expect(chip).toBeEnabled();
+  fireEvent.click(chip);
+  await waitFor(() => expect(chip).not.toHaveAttribute('aria-disabled'));
+  expect(chip).toHaveFocus();
+  const adds = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST');
+  expect(adds).toHaveLength(1);
+});
+
+test('removing the last drink keeps focus on the minus button', async () => {
+  answers(() => caffeineDay(1), caffeineDay(0));
+  renderWithQuery(<IntakeCard date={date} />);
+  const minus = await screen.findByRole('button', { name: 'Remove one coffee' });
+  press(minus);
+  await waitFor(() => expect(minus).toHaveAttribute('aria-disabled', 'true'));
+  expect(minus).toBeEnabled();
+  expect(minus).toHaveFocus();
 });

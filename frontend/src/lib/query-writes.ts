@@ -72,7 +72,10 @@ export function refreshAfter(client: QueryClient, path: string) {
  *
  * A POST adds a record, so it carries an Idempotency-Key (#196, #538): a failure may only be a lost answer, and sending
  * the same request again must not store it twice. The key stays until that request succeeds or another one is sent; a
- * refused request stored nothing under it and simply runs again. Routes that do not use the key ignore it.
+ * refused request stored nothing under it and simply runs again. Routes that do not use the key ignore it. Where the same
+ * request can also be a new action, `attempt` tells them apart: another value gets another key.
+ *
+ * With `inOrder`, writes with the same `writes` key run one after another, also those of a card that is gone.
  */
 export function useApiWrite<TData = unknown>(
   writes: QueryKey,
@@ -80,15 +83,17 @@ export function useApiWrite<TData = unknown>(
     invalidate?: readonly QueryKey[];
     onSuccess?: (data: TData) => void;
     onError?: (error: RequestError) => void;
+    inOrder?: boolean;
   } = {},
 ) {
   const client = useQueryClient();
   const [retryKeys] = useState(() => createRetryKeys());
-  return useMutation<TData, RequestError, Omit<ApiRequest, 'headers'>>({
+  return useMutation<TData, RequestError, Omit<ApiRequest, 'headers'> & { attempt?: string }>({
     mutationKey: writes,
-    mutationFn: async ({ path, method = 'POST', body }) => {
+    ...(options.inOrder && { scope: { id: JSON.stringify(writes) } }),
+    mutationFn: async ({ path, method = 'POST', body, attempt }) => {
       if (method !== 'POST') return requestJson<TData>(path, { method, body });
-      const key = retryKeys.keyFor(JSON.stringify([path, body]));
+      const key = retryKeys.keyFor(JSON.stringify([path, body, attempt]));
       const data = await requestJson<TData>(path, {
         method,
         body,

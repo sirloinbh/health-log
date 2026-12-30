@@ -35,6 +35,7 @@ import { putAnswer, useApiWrite, useReadAfterWrites } from './lib/query-writes';
 import { errorText, type NoticeValue, useNotice } from './lib/use-notice';
 import { hasTwoDecimalsAtMost, parseAmount, unreadableAmount } from './number-input';
 import { formChanged, useReportUnsaved } from './unsaved-forms';
+import { useHeadingFocus } from './use-heading-focus';
 
 const pathOf = (date: string) => `/api/body/${date}`;
 const keyOf = (date: string) => apiKey(pathOf(date));
@@ -348,8 +349,7 @@ function BodyChanges({ date, records }: { date: string; records: BodyRecord[] })
 // The daily page gives this a key per date, so nothing here outlives the day it was loaded for.
 export function BodyCard({ date }: { date: string }) {
   const [editing, setEditing] = useState(false);
-  const [moveFocus, setMoveFocus] = useState(0);
-  const heading = useRef<HTMLDivElement>(null);
+  const { heading, focusHeading } = useHeadingFocus();
   const [retryingChanges, setRetryingChanges] = useState(false);
   const client = useQueryClient();
   const remover = useBodyWrite(date, () => null);
@@ -386,24 +386,17 @@ export function BodyCard({ date }: { date: string }) {
     void historyQuery.refetch({ cancelRefetch: false });
   };
 
-  // The button that was pressed is gone by now, and a closing dialog restores focus on a timer first.
-  useEffect(() => {
-    if (!moveFocus) return;
-    const timer = setTimeout(() => heading.current?.focus(), 0);
-    return () => clearTimeout(timer);
-  }, [moveFocus]);
-
   const retryChanges = async () => {
     setRetryingChanges(true);
     await historyQuery.refetch({ cancelRefetch: false });
     setRetryingChanges(false);
     // The pressed button was disabled and may be gone, which would drop keyboard focus.
-    setMoveFocus((count) => count + 1);
+    focusHeading();
   };
 
   const finish = () => {
     setEditing(false);
-    setMoveFocus((count) => count + 1);
+    focusHeading();
   };
 
   const remove = async () => {
@@ -438,7 +431,7 @@ export function BodyCard({ date }: { date: string }) {
             onClick={() => {
               load();
               // Trying again removes this button, which would drop keyboard focus to the page.
-              setMoveFocus((count) => count + 1);
+              focusHeading();
             }}
           >
             Try again
@@ -465,7 +458,7 @@ export function BodyCard({ date }: { date: string }) {
             record={record}
             onEdit={() => {
               setEditing(true);
-              setMoveFocus((count) => count + 1);
+              focusHeading();
             }}
             onDelete={remove}
           />

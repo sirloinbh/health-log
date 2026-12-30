@@ -45,6 +45,7 @@ export function VisitTimeline({
                   <SwipeToDelete
                     itemLabel={`${visit.date} ${visit.clinic}`}
                     onDelete={() => onDelete(visit)}
+                    hasOwnDelete
                   >
                     <div className="flex flex-col gap-3 py-1">
                       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">

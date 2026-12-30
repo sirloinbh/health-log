@@ -187,7 +187,7 @@ test('searching sends the encoded words and says when nothing matches', async ()
   expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('/api/visits?q=100%25');
 });
 
-/** The Delete button people see, in the row; the swipe one with the same name sits behind it (#548). */
+/** The Delete button people see, in the row; the swipe one with the same name sits behind it (#548) and is inert until a swipe opens the row (#586). */
 const visibleDelete = async (name: string) => {
   const found = await screen.findAllByRole('button', { name: `Delete ${name}` });
   return found.find((button) => button.closest('[data-slot="swipe-to-delete-row"]'))!;

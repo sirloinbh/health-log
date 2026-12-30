@@ -1,10 +1,11 @@
 #!/bin/bash
 # Managed file. Edit it in sirloinbh/project-standards templates/deploy/deploy/
-# Runs on the Lightsail server from /opt/health-log, started by scripts/deploy.ps1 or
-# by autodeploy.sh.
+# Runs on the Lightsail server from /opt/health-log, started by autodeploy.sh or by hand.
 #   deploy <ref>  build the commit, back up, migrate, start, health check; on failure
 #                 start the previous images again
 #   rollback [tag] start the previously deployed images again, or the images of an earlier commit tag
+# A deploy that fails before it changes a container exits with 75 ("try again later"), so autodeploy.sh can try the same
+# commit again after a network or SSM error (#1825). Every other failure has another code.
 # Images are tagged by commit, so a rollback does not rebuild. Migrations are
 # forward-only; restoring data from the pre-deploy dump is a separate, manual step.
 # compose.yaml must tag the images `health-backend health-frontend` as <image>:${IMAGE_TAG} and publish the web
@@ -141,6 +142,8 @@ current=$(cat .deployed 2>/dev/null || true)
 case "${1:-}" in
   deploy)
     ref=${2:?usage: remote-deploy.sh deploy <git ref>}
+    untouched=1
+    trap 'code=$?; if [ "$code" -ne 0 ] && [ -n "$untouched" ]; then echo "the deploy failed before it changed a container" >&2; exit 75; fi' EXIT
     git fetch --quiet --tags origin
     git checkout --quiet --detach "$ref"
     load_ssm_env
@@ -154,6 +157,7 @@ case "${1:-}" in
       IMAGE_TAG="$tag" docker compose build
     fi
     if [ -n "$current" ]; then backup; fi
+    untouched=
     ensure_networks
     IMAGE_TAG="$tag" docker compose up -d --wait db
     # Apps migrate as a step with the migrations mounted; a shared service's image runs them when it starts.

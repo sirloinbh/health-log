@@ -1,7 +1,7 @@
 <!-- Managed file. Edit it in sirloinbh/project-standards templates/app/ -->
 # Health Log Project Instructions
 
-A personal service for recording diet, sleep, and health by date and seeing how they change. There is one user (me) and no login. Before any public exposure, design private access or authentication first.
+A personal service for recording diet, sleep, and health by date and seeing how they change. Sign-in is the shared one (sirloinbh/shared-auth): the API answers only the owner, and tables of user data have a user_id and row-level security.
 
 This file holds the instructions shared by all apps. **Always read and follow [AGENTS.project.md](AGENTS.project.md) as well**; it has the rules that apply only to this project (domain rules, extra verification commands, project-specific skills). If the two files differ, AGENTS.project.md wins.
 
